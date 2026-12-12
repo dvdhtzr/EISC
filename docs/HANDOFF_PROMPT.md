@@ -85,28 +85,42 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Last merged milestone: M0 formally accepted and closed (PR #1 and corrective PR #2).
-Accepted PR head: 01e3cc9de5555e6b2b8b2cb3d83489531e77f13c
-Accepted merge commit: 0617eac0dd6c807bbdeec3c48164de9a9d928c48
-Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48978775680 (all six jobs passed); local validation passed; user approved merge and closure on 2026-12-12.
-Open branch: claude/m1-rules
-Open PR: none yet; M1 implementation local only pending consolidated qualification.
-Failing acceptance tests: T01, T03, T05, T07 and T10 locally pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Domain and policy contracts refined; ordinary local tests pass. Run tests/mutation/Test-M1Mutation.ps1 and require at least 80% actual mutant kills. Automatically filtered block-removal mutants remain in the denominator; other ignored or unresolved statuses fail qualification. Review retained evidence, complete consolidated validation and CI acceptance. Do not close M1 until every exit criterion passes. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
+Last merged milestone: M1 formally accepted and closed (PR #4).
+Accepted PR head: 09f10facba523d3e56e9bd12fb915a6869da3898
+Accepted merge commit: 08297de65be72d71ec2d7e3ed2a006e781fe8a20
+Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48987646109
+Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48989019191
+Mutation qualification: Stryker.NET 4.16.0; 271/332 actual kills; strict kill rate 81.6265%; threshold 80%.
+Open branch: none for M2 yet.
+Open PR: none for M2 yet.
+Acceptance tests: T01, T03, T05, T07 and T10 pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
+Open TODOs: Begin M2 from accepted main after closeout CI. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Milestone: M1 — Domain model and rule engine (deadlines, consent).
-Active branch created from accepted main: `claude/m1-rules`.
-Scope and exit criteria: see `docs/roadmap.md` § M1.
-Tests to unblock: T01, T03, T05, T07, T10.
-Interview the user only for genuinely unresolved choices. Start with the
-entity model (agency, person, case, event, task) and deadline module; then
-implement evidence, billing-hold, consent, transition and authorization rules
-with their corresponding tests. Do not wait for consent-dependent tests to
-pass before implementing consent rules. All M1 exit criteria remain mandatory.
+Milestone: M2 — Data layer, bi-temporal store, seed.
+Branch to create from accepted main: claude/m2-data.
+Scope and exit criteria: docs/roadmap.md M2 and docs/spec.md section 4.1.
+Test to unblock: T02.
+
+Implementation sequence:
+1. Review domain contracts and every section 4.1 table.
+2. Implement EF Core 9 persistence, migrations, agency-scoped relationships,
+   append-only events and business-effective/system-known timestamps.
+3. Implement effective_as_of(case_id, ts) and local MinIO blob storage,
+   content hashing and signed links.
+4. Seed the complete synthetic DEMO-001 case covering every T01-T11 fact.
+5. Implement the tamper-evident audit-event chain.
+6. Unblock T02, test 10,000 randomized insert/correct pairs for historical
+   preservation, and perform tenant-isolation fuzz testing.
+7. Validate fresh container migration and seed, preserve M1 regression
+   gates and require all six CI jobs before acceptance.
+
+Do not advance billing computation, MAF orchestration, frontend or model
+invocation ahead of their scheduled milestones. Preserve all existing
+authorization, privacy, local-only and air-gap safeguards.
 
 ===========================================================
 How to validate locally
