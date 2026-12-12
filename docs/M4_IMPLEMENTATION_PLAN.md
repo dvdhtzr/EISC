@@ -890,3 +890,56 @@ grant an unauthorized assignment, or register its own
 verified referral evidence.
 
 No acceptance criteria are waived.
+
+## Review routing and transition planning
+
+Accepted intake admission checkpoint:
+a8b041845d6480379af354f8298d2e48ec3ff328
+
+Verified referral admission, atomic initial assignment,
+database guard rejection and subsequent referral scheduling
+passed all live acceptance and regression gates.
+
+This batch adds ReviewAgent RecordChangeRequest and internal
+RouteToEIOD recording, plus TransitionAgent PlanTransition.
+
+A verified parent-signed change registration must bind the
+exact case, service, event, original authorization version
+and independently reviewed evidence.
+
+The existing AuthorizationRules determine the disposition
+of a signed request with no approved change. The original
+authorization remains unchanged. Internal routing is not
+an external EIOD submission or authorization approval.
+
+Transition planning persists the existing deterministic
+schedule and notification decision. A verified or pending
+written opt-out continues to block notification while other
+transition work remains available.
+
+The retained transition plan is a known-time decision,
+not a standing authorization to disclose information.
+Future notification or transfer actions must re-evaluate
+current consent, evidence and opt-out restrictions.
+
+Immutable workflow receipts, expected revisions, current
+case assignment, stage authorization and chained audit are
+required. Exact concurrent replay retains the original
+response.
+
+Qualification uses fictional verified evidence and the
+existing synthetic case. T10 pending-change preservation
+is exercised through HTTPS and MAF; approved replacement
+authorization and historical visit linkage remain open.
+
+This batch does not send notifications, transmit packets,
+apply authorization changes, discharge cases or resolve
+corrected evidence. These operations are not qualified.
+
+Remaining work includes approved authorization changes,
+historical visit linkage, transition completion operations,
+correction resolution, AuditAgent, administrative boundaries,
+general durable deterministic worker dispatch, locked
+contracts and consolidated qualification.
+
+M4 remains open.

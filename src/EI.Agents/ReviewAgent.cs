@@ -47,4 +47,19 @@ public sealed class ReviewAgent
             DocumentWriteCommand, DocumentWriteResult>(
                 workflow, command, cancellationToken);
     }
+
+    public static Task<ReviewTransitionResult> ExecuteActionAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        ReviewTransitionCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.Operation is not ("record_change_request" or "route_to_eiod"))
+            throw new ArgumentException(
+                "Operation does not belong to this agent.");
+
+        return ReviewTransitionWorkflow.ExecuteAsync(
+            repository, context, "ReviewAgent",
+            command, cancellationToken);
+    }
 }

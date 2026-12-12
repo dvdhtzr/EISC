@@ -14,4 +14,19 @@ public sealed class TransitionAgent : CaseStageAgent
             context)
     {
     }
+
+    public static Task<ReviewTransitionResult> ExecuteActionAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        ReviewTransitionCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.Operation != "plan_transition")
+            throw new ArgumentException(
+                "Operation does not belong to this agent.");
+
+        return ReviewTransitionWorkflow.ExecuteAsync(
+            repository, context, "TransitionAgent",
+            command, cancellationToken);
+    }
 }

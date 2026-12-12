@@ -437,6 +437,40 @@ public static class ApiHost
                         return Results.Ok(result);
                     }));
 
+        app.MapPost(
+            "/cases/{id}/workflow/actions",
+            (HttpContext http,
+             string id,
+             ReviewTransitionBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var command =
+                            new ReviewTransitionCommand(
+                                id,
+                                body.Operation,
+                                body.ServiceId,
+                                body.EvidenceId,
+                                write.IdempotencyKey,
+                                write.ExpectedVersion);
+
+                        var result =
+                            body.Operation == "plan_transition"
+                                ? await TransitionAgent.ExecuteActionAsync(
+                                    events, context, command,
+                                    http.RequestAborted)
+                                : await ReviewAgent.ExecuteActionAsync(
+                                    events, context, command,
+                                    http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
         app.MapGet(
             "/cases/{id}/workflow/{stage}",
             (HttpContext http,

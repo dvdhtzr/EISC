@@ -525,6 +525,9 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_REFERRAL_ADMISSION_PASS',
         'M4_INITIAL_ASSIGNMENT_GUARD_PASS',
         'M4_ADMISSION_TO_REFERRAL_CLOCK_PASS',
+        'M4_CHANGE_REQUEST_ROUTING_PASS',
+        'M4_TRANSITION_PLANNING_PASS',
+        'M4_PENDING_AUTHORIZATION_PRESERVATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -585,6 +588,9 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4ReferralAdmission = $true
         M4InitialAssignmentGuard = $true
         M4AdmissionToReferralClock = $true
+        M4ChangeRequestRouting = $true
+        M4TransitionPlanning = $true
+        M4PendingAuthorizationPreservation = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

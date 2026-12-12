@@ -75,7 +75,7 @@ TO eisc_runtime;
 GRANT SELECT ON referral_admission_evidence
 TO eisc_runtime;
 
-GRANT SELECT, INSERT ON referral_admission_receipt
+GRANT SELECT, INSERT ON referral_admission_receipt, review_transition_action
 TO eisc_runtime;
 
 -- Inserts are independently bound to the exact approved

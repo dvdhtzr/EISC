@@ -56,3 +56,8 @@ public sealed record StaffingActionBody(
 
 public sealed record ReferralAdmissionBody(
     string EvidenceId);
+
+public sealed record ReviewTransitionBody(
+    string Operation,
+    string? ServiceId,
+    string? EvidenceId);

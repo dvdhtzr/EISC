@@ -335,5 +335,8 @@ internal static partial class Program
 
         Console.WriteLine(
             "M4_ADMISSION_TO_REFERRAL_CLOCK_PASS");
+
+        await VerifyReviewTransitionAsync(
+            admin, coordinator, biller, anonymous);
     }
 }
