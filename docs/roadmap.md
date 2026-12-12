@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; consolidated local database/blob acceptance passed; remote CI acceptance pending** |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -96,6 +96,12 @@ The M1 domain and rule implementation does not authorize any workflow write, not
 
 ## M2 — Data layer, bi-temporal store, seed
 
+**Formal acceptance (2026-12-12):** User authorized merging and closing M2 following successful consolidated local qualification and all six required CI jobs. [PR #6](https://github.com/dvdhtzr/EISC/pull/6), head `acd46fa02953fcae110a3e77f949090ee1453ddd`, passed [CI run 48997393323](https://github.com/dvdhtzr/EISC/actions/runs/48997393323). Merged as `a4fd825dff09db776b4211f32873dcbf1fc2414c` and qualified in [main CI run 48998663691](https://github.com/dvdhtzr/EISC/actions/runs/48998663691).
+
+All prescribed M2 gates passed, including T02, fresh PostgreSQL migration and seed, live repository and MinIO acceptance, audit-chain verification, 10,000 randomized history pairs, 1,000 tenant-isolation probes, Linux socket tracing and the strict M1 mutation regression gate. No acceptance criteria were waived.
+
+M3 is authorized to begin after this documentation closeout is merged and final main CI passes.
+
 **Implementation sequence:** M2.1 establishes EF Core 9, core persistence mappings and event history migrations. M2.2 completes the remaining section 4.1 tables, MinIO storage, audit chain, scoped repositories and DEMO-001 seed. M2.3 performs the complete fresh-container, T02, 10,000-pair historical-preservation and tenant-isolation acceptance gates. These are implementation batches, not separate milestones.
 
 **Persistence decisions:** Immutable domain records remain separate from EF persistence rows. Agency-scoped composite relationships prevent cross-case correction and closing-evidence links. PostgreSQL row-level security policies deny access when the agency context is absent. Runtime database principals must be non-superusers without BYPASSRLS and without schema administration rights. A session agency setting is not itself an authentication mechanism; trusted configuration and scoped repository authorization remain mandatory.
@@ -128,11 +134,11 @@ T02 passed against persisted DEMO-001 service and task state. The database prope
 
 The ordinary regression suites passed 39 unit tests and 31 integration tests. Five acceptance placeholders remain intentionally skipped for M3, M4 and M6. T02 is now executed by the mandatory live persistence harness rather than an in-memory placeholder.
 
-PostgreSQL and MinIO ran in a shared network-none namespace without published ports. Windows local qualification passed; Linux socket-traced CI qualification and the existing strict M1 mutation gate remain mandatory before merge.
+PostgreSQL and MinIO ran in a shared network-none namespace without published ports. Windows local qualification, Linux socket-traced CI qualification and the existing strict M1 mutation gate passed before merge.
 
 The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The image release label and pinned build input identify the intended upstream version but do not independently establish binary provenance. Production security maintenance, licensing, reproducible provenance and signed distribution remain release blockers.
 
-**Open safeguards:** Local persistence qualification has passed within the implemented coordinator event scope. Remote Linux socket-traced acceptance and the M1 mutation regression gate remain outstanding. No production endpoint, real-user authentication boundary or workflow orchestration has been enabled. Broader role and record authorization, deployment credential provisioning, production blob access controls, and release security requirements remain subject to their scheduled milestones.
+**Open safeguards:** Local persistence qualification has passed within the implemented coordinator event scope. Remote Linux socket-traced acceptance and the M1 mutation regression gate passed. No production endpoint, real-user authentication boundary or workflow orchestration has been enabled. Broader role and record authorization, deployment credential provisioning, production blob access controls, and release security requirements remain subject to their scheduled milestones.
 
 
 **Branch:** `claude/m2-data`

@@ -85,42 +85,46 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Last merged milestone: M1 formally accepted and closed (PR #4).
-Accepted PR head: 09f10facba523d3e56e9bd12fb915a6869da3898
-Accepted merge commit: 08297de65be72d71ec2d7e3ed2a006e781fe8a20
-Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48987646109
-Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48989019191
-Mutation qualification: Stryker.NET 4.16.0; 271/332 actual kills; strict kill rate 81.6265%; threshold 80%.
-Open branch: claude/m2-data
-Open PR: M2 qualified candidate prepared for submission; remote CI acceptance pending.
+Last merged milestone: M2 formally accepted and closed (PR #6).
+Accepted PR head: acd46fa02953fcae110a3e77f949090ee1453ddd
+Accepted merge commit: a4fd825dff09db776b4211f32873dcbf1fc2414c
+Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48997393323
+Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48998663691
+M1 mutation qualification: Stryker.NET 4.16.0; original accepted result 271/332 actual kills (81.6265%); threshold 80%; M2 regression gate passed.
+M2 qualification: 39 unit tests and 31 ordinary integration tests passed locally; live PostgreSQL and MinIO acceptance passed; 10,000 history pairs and 1,000 tenant probes passed; Linux socket-traced CI passed.
+Open branch: none at closeout; next authorized branch claude/m3-billing.
+Open PR: documentation-only M2 closeout.
 Acceptance tests: T01, T03, T05, T07 and T10 pass. T02 passes in the mandatory live persistence harness. T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Submit M2 qualified candidate and require all six CI jobs, including Linux-traced live database/blob acceptance and the strict M1 mutation gate. Local T02, 10,000 randomized history pairs, 1,000 tenant probes, scoped repository and MinIO checks passed. Do not begin M3 before formal M2 closure. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
+Open TODOs: Begin M3 only after closeout merge and final main CI. Preserve all existing acceptance gates and security constraints. Production MinIO suitability, vulnerability maintenance, licensing, binary provenance and signed offline distribution remain release requirements. No production endpoint, real-user authentication or model invocation is enabled.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Milestone: M2 — Data layer, bi-temporal store, seed.
-Active branch created from accepted main: claude/m2-data.
-Scope and exit criteria: docs/roadmap.md M2 and docs/spec.md section 4.1.
-Test to unblock: T02.
+Milestone: M3 — Billing and revenue cycle.
+Authorized branch: claude/m3-billing.
+Scope and exit criteria: docs/roadmap.md M3, docs/spec.md,
+and the authoritative synthetic acceptance fixture.
+Tests to unblock: T04, T06 and T09.
 
 Implementation sequence:
-1. Review domain contracts and every section 4.1 table.
-2. Implement EF Core 9 persistence, migrations, agency-scoped relationships,
-   append-only events and business-effective/system-known timestamps.
-3. Implement effective_as_of(case_id, ts) and local MinIO blob storage,
-   content hashing and signed links.
-4. Seed the complete synthetic DEMO-001 case covering every T01-T11 fact.
-5. Implement the tamper-evident audit-event chain.
-6. Unblock T02, test 10,000 randomized insert/correct pairs for historical
-   preservation, and perform tenant-isolation fuzz testing.
-7. Validate fresh container migration and seed, preserve M1 regression
-   gates and require all six CI jobs before acceptance.
+1. Inspect existing domain billing contracts, interval eligibility,
+   policy snapshots, persistence mappings and DEMO-001 fixtures.
+2. Implement deterministic minute grouping, duplicate exclusion,
+   shared-sibling proration, overlap holds, unit and amount calculation.
+3. Implement validate, hold, release, submit, remittance and correction
+   transitions, retaining original paid and submitted records.
+4. Persist exact rate and policy snapshots, correction lineage,
+   authorization balances, idempotency receipts and audit evidence.
+5. Unblock T04, T06 and T09 with genuine behavioral assertions.
+6. Verify the golden worked example: 16 minutes, 2 units, $38.18;
+   preserve the original $38.18 paid and flag $19.09 for review.
+7. Perform consolidated local qualification and require all six CI jobs,
+   retaining M1 mutation testing and M2 live persistence acceptance.
 
-Do not advance billing computation, MAF orchestration, frontend or model
-invocation ahead of their scheduled milestones. Preserve all existing
-authorization, privacy, local-only and air-gap safeguards.
+Use deterministic C# only. Synthetic rate fixtures are not production
+policy approval. Do not introduce API endpoints, MAF orchestration,
+frontend functionality or model invocation ahead of their milestones.
 
 ===========================================================
 How to validate locally
