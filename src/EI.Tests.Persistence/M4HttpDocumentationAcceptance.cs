@@ -293,6 +293,16 @@ internal static partial class Program
                     "SELECT eisc_verify_audit_chain()"),
                     "HTTP operations damaged audit chain.");
 
+                await VerifyHttpTaskLifecycleAsync(
+                    admin,
+                    coordinator,
+                    biller,
+                    anonymous,
+                    taskId,
+                    result.RootElement.GetProperty("event")
+                        .GetProperty("systemKnownAt")
+                        .GetDateTimeOffset());
+
                 Console.WriteLine(
                     "M4_E01_HTTP_MAF_PASS");
 

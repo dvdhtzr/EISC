@@ -42,7 +42,7 @@ public sealed record EventFollowupResult(
     string DerivedTaskId,
     bool Replayed);
 
-public sealed class ScopedEventRepository
+public sealed partial class ScopedEventRepository
 {
     private readonly DbContextOptions<EiscDbContext> _options;
     private readonly string _agencyId;
@@ -113,7 +113,7 @@ public sealed class ScopedEventRepository
                     WHERE n.nspname = 'public'
                       AND c.relname IN (
                           'agency','person','case','event',
-                          'audit_event','event_request','task')
+                          'audit_event','event_request','task','task_close_receipt')
                       AND pg_has_role(
                           current_user, c.relowner, 'MEMBER')
                 )

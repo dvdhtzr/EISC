@@ -442,3 +442,64 @@ durable deterministic orchestration, and final consolidated
 acceptance with Linux socket tracing.
 
 M4 remains open.
+
+## Coordinator task lifecycle
+
+Accepted financial API checkpoint:
+f0e810679b4dff6d68986a1aa735c32af47f83ad
+
+Financial hold, release, submission, correction and refresh
+passed through HTTPS, MAF and the existing scoped repository.
+T04, T06, T09, E01, disabled-worker, historical and tenant
+isolation regression qualification passed.
+
+This batch completes the coordinator follow-up lifecycle.
+
+Case history now returns the authenticated coordinator's
+tasks alongside authorized historical events. Both are
+retrieved in one scoped database transaction.
+
+A coordinator follow-up may be closed only against an
+explicit current completion event authored by the assigned
+coordinator and containing the structured task reference.
+
+The original source event and completion event must remain
+current when the task closure transaction executes.
+
+Generic coordinator attestation does not establish a first
+visit, signed clinical evidence or consent. Those task
+categories retain their independent evidence requirements.
+
+Task closure uses an immutable, tenant-scoped receipt.
+Receipt, status change and chained audit commit atomically.
+The database role receives UPDATE permission on only the
+two closure-related task columns. A database trigger guards
+the exact open-to-closed transition and receipt binding.
+
+The public version advances from 1 to 2. Retransmission
+returns the original receipt without repeating closure.
+A different request with a retained key is rejected.
+
+Historical projections use closure known time and retain
+the previously open task state. Seeded closed tasks use
+their original evidence-known timestamp.
+
+The current historical projection contains events and
+coordinator-owned tasks. Plans, consent and other
+multi-record projections remain outstanding.
+
+Correction of evidence after an already committed task
+closure requires explicit correction-aware review handling;
+this batch does not automatically reopen closed tasks.
+
+The live acceptance harness exercises the complete
+E01-to-follow-up-to-completion-to-closure workflow using
+actual TLS, MAF and PostgreSQL. New receipt storage is
+included in tenant fuzzing.
+
+The remaining agent catalog, plan and consent operations,
+specialized task evidence flows, audit/admin boundaries,
+general deterministic worker dispatch, locked schemas and
+final Linux socket-traced qualification remain required.
+
+M4 remains open.

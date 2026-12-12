@@ -43,3 +43,6 @@ public sealed record RevenueResponse(
 internal sealed record WriteIdentity(
     string IdempotencyKey,
     string ExpectedVersion);
+
+public sealed record TaskCloseBody(
+    string EvidenceEventId);

@@ -252,6 +252,35 @@ public static class ApiHost
                                 result.DerivedTaskId));
                     }));
 
+        app.MapPost(
+            "/cases/{id}/tasks/{taskId}/close",
+            (HttpContext http,
+             string id,
+             string taskId,
+             TaskCloseBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await CaseTaskAgent.ExecuteAsync(
+                                events,
+                                context,
+                                new TaskCloseCommand(
+                                    id,
+                                    taskId,
+                                    body.EvidenceEventId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
         app.MapGet(
             "/cases/{id}",
             (HttpContext http, string id, DateTimeOffset? asOf) =>
@@ -271,12 +300,7 @@ public static class ApiHost
                                 cutoff,
                                 http.RequestAborted);
 
-                        return Results.Ok(new
-                        {
-                            caseId = id,
-                            asOf = cutoff,
-                            events = history
-                        });
+                        return Results.Ok(history);
                     }));
 
         app.MapPost(

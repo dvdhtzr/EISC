@@ -1,11 +1,10 @@
 using EI.Data;
-using EI.Domain;
 using Microsoft.Agents.AI.Workflows;
 
 namespace EI.Agents;
 
 public sealed class CaseHistoryAgent
-    : Executor<DateTimeOffset, CaseEvent[]>
+    : Executor<DateTimeOffset, CaseHistoryResult>
 {
     private readonly ScopedEventRepository _repository;
     private readonly RepositoryIdentity _identity;
@@ -24,21 +23,17 @@ public sealed class CaseHistoryAgent
         _caseId = caseId;
     }
 
-    public override async ValueTask<CaseEvent[]> HandleAsync(
+    public override async ValueTask<CaseHistoryResult> HandleAsync(
         DateTimeOffset message,
         IWorkflowContext context,
-        CancellationToken cancellationToken = default)
-    {
-        var events = await _repository.ReadAsOfAsync(
+        CancellationToken cancellationToken = default) =>
+        await _repository.ReadCaseHistoryAsync(
             _identity,
             _caseId,
             message,
             cancellationToken);
 
-        return events.ToArray();
-    }
-
-    public static Task<CaseEvent[]> ExecuteAsync(
+    public static Task<CaseHistoryResult> ExecuteAsync(
         ScopedEventRepository repository,
         CallContext context,
         string caseId,
@@ -53,7 +48,7 @@ public sealed class CaseHistoryAgent
             .Build();
 
         return DeterministicWorkflow.ExecuteAsync<
-            DateTimeOffset, CaseEvent[]>(
+            DateTimeOffset, CaseHistoryResult>(
                 workflow, asOf, cancellationToken);
     }
 }

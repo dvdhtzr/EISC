@@ -447,6 +447,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_REVENUE_HTTP_SUBMIT_PASS',
         'M4_REVENUE_HTTP_CORRECT_PASS',
         'M4_REVENUE_HTTP_REFRESH_PASS',
+        'M4_HTTP_TASK_LIFECYCLE_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -488,6 +489,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4RevenueHttpSubmit = $true
         M4RevenueHttpCorrect = $true
         M4RevenueHttpRefresh = $true
+        M4HttpTaskLifecycle = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'
