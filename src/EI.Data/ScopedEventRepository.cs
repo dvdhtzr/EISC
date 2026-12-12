@@ -1,0 +1,398 @@
+using System.Text.Json;
+using EI.Data.Records;
+using EI.Domain;
+using EI.Shared;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace EI.Data;
+
+// This identity must originate from a trusted authentication
+// boundary. It is not a client-supplied authorization token.
+public sealed record RepositoryIdentity(
+    string AgencyId,
+    string ActorId,
+    string Purpose);
+
+public sealed record AppendEventRequest(
+    string CaseId,
+    string Kind,
+    string? ParticipantId,
+    string Channel,
+    DateTimeOffset? Start,
+    DateTimeOffset? End,
+    ConfirmedFact[] Facts,
+    string? SourceBlobId,
+    DateTimeOffset BusinessEffectiveAt,
+    string? PreviousEventId);
+
+public sealed record EventWriteResult(
+    CaseEvent Event,
+    bool Replayed);
+
+public sealed class ScopedEventRepository
+{
+    private readonly DbContextOptions<EiscDbContext> _options;
+    private readonly string _agencyId;
+
+    public ScopedEventRepository(
+        string connectionString,
+        string agencyId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agencyId);
+
+        var settings = new NpgsqlConnectionStringBuilder(
+            connectionString);
+
+        // Only the internal Compose database and explicit
+        // loopback test endpoints are supported.
+        if (settings.Host is not (
+            "db" or "localhost" or "127.0.0.1"))
+            throw new ArgumentException(
+                "Only the local EISC database is permitted.",
+                nameof(connectionString));
+
+        settings.IncludeErrorDetail = false;
+        settings.Enlist = false;
+        settings.NoResetOnClose = false;
+
+        _agencyId = agencyId;
+
+        _options =
+            new DbContextOptionsBuilder<EiscDbContext>()
+                .UseNpgsql(settings.ConnectionString)
+                .Options;
+    }
+
+    private EiscDbContext Open(RepositoryIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+
+        if (!StringComparer.Ordinal.Equals(
+                identity.AgencyId, _agencyId) ||
+            identity.Purpose != "coordination" ||
+            string.IsNullOrWhiteSpace(identity.ActorId))
+            throw new UnauthorizedAccessException(
+                "Repository access denied.");
+
+        return new EiscDbContext(_options, _agencyId);
+    }
+
+    private async Task<DateTimeOffset> InitializeAsync(
+        EiscDbContext db,
+        CancellationToken ct)
+    {
+        // Verify that the connection is not using the migration
+        // owner, a superuser or a BYPASSRLS principal.
+        var permitted = await db.Database.SqlQueryRaw<bool>(
+            """
+            SELECT (
+                NOT r.rolsuper
+                AND NOT r.rolbypassrls
+                AND NOT r.rolcreaterole
+                AND NOT r.rolcreatedb
+                AND pg_has_role(
+                    current_user, 'eisc_runtime', 'MEMBER')
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM pg_class c
+                    JOIN pg_namespace n
+                        ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND c.relname IN (
+                          'agency','person','case','event',
+                          'audit_event','event_request')
+                      AND pg_has_role(
+                          current_user, c.relowner, 'MEMBER')
+                )
+            ) AS "Value"
+            FROM pg_roles r
+            WHERE r.rolname = current_user
+            """).SingleAsync(ct);
+
+        if (!permitted)
+            throw new UnauthorizedAccessException(
+                "Database principal is not a runtime principal.");
+
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT set_config('eisc.agency_id', {_agencyId}, true)",
+            ct);
+
+        // Reads and appends share the same agency history lock.
+        // This prevents a read from observing a partial correction.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"eisc:history:" + _agencyId}, 0))",
+            ct);
+
+        return await db.Database.SqlQueryRaw<DateTimeOffset>(
+            """SELECT clock_timestamp() AS "Value" """)
+            .SingleAsync(ct);
+    }
+
+    private static async Task AuthorizeAsync(
+        EiscDbContext db,
+        RepositoryIdentity identity,
+        string caseId,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+
+        // M2 deliberately grants only the coordinator event scope.
+        // Other role/record combinations require explicit policies.
+        var account = await db.UserAccounts
+            .AsNoTracking()
+            .AnyAsync(x =>
+                x.Id == identity.ActorId &&
+                x.DisabledAt == null &&
+                x.Argon2Hash != null &&
+                x.TotpSecret != null &&
+                x.Roles.Contains("coordinator"), ct);
+
+        var assigned = await db.Assignments
+            .AsNoTracking()
+            .AnyAsync(x =>
+                x.CaseId == caseId &&
+                x.AgencyUserId == identity.ActorId &&
+                x.Role == "coordinator" &&
+                x.Scope == "events" &&
+                x.Start <= now &&
+                (x.End == null || x.End > now), ct);
+
+        if (!account || !assigned)
+            throw new UnauthorizedAccessException(
+                "Case event access denied.");
+    }
+
+    private static string Hash<T>(T value) =>
+        ContentHash.Sha256(
+            JsonSerializer.SerializeToUtf8Bytes(value));
+
+    private static void AddAudit(
+        EiscDbContext db,
+        RepositoryIdentity identity,
+        string action,
+        string targetKind,
+        string targetId,
+        string requestHash,
+        DateTimeOffset now)
+    {
+        db.AuditEvents.Add(new AuditEventRow
+        {
+            AgencyId = identity.AgencyId,
+            Id = Guid.NewGuid().ToString("N"),
+            ActorId = identity.ActorId,
+            Purpose = identity.Purpose,
+            Action = action,
+            TargetKind = targetKind,
+            TargetId = targetId,
+            RequestHash = requestHash,
+            At = now,
+            CreatedBy = identity.ActorId,
+            CreatedAt = now
+        });
+    }
+
+    public async Task<IReadOnlyList<CaseEvent>> ReadAsOfAsync(
+        RepositoryIdentity identity,
+        string caseId,
+        DateTimeOffset asOf,
+        CancellationToken ct = default)
+    {
+        await using var db = Open(identity);
+        await using var tx =
+            await db.Database.BeginTransactionAsync(ct);
+
+        var now = await InitializeAsync(db, ct);
+
+        await AuthorizeAsync(db, identity, caseId, now, ct);
+
+        asOf = asOf.ToUniversalTime();
+
+        if (asOf > now)
+            throw new ArgumentOutOfRangeException(nameof(asOf));
+
+        var rows = await db.Events
+            .FromSqlInterpolated(
+                $"SELECT * FROM effective_as_of({caseId}, {asOf})")
+            .AsNoTracking()
+            .OrderBy(x => x.BtEffectiveAt)
+            .ThenBy(x => x.Id)
+            .ToListAsync(ct);
+
+        AddAudit(db, identity, "read_as_of", "case",
+            caseId, Hash(new { caseId, asOf }), now);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Array.AsReadOnly(
+            rows.Select(EventMapping.ToDomain).ToArray());
+    }
+
+    public async Task<EventWriteResult> AppendAsync(
+        RepositoryIdentity identity,
+        AppendEventRequest request,
+        string idempotencyKey,
+        string expectedPreviousVersion,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Facts);
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            expectedPreviousVersion);
+
+        if (idempotencyKey.Length > 200)
+            throw new ArgumentException(
+                "Idempotency key is too long.",
+                nameof(idempotencyKey));
+
+        // Freeze the input before hashing and persistence.
+        request = request with
+        {
+            Facts = request.Facts.ToArray()
+        };
+
+        await using var db = Open(identity);
+        await using var tx =
+            await db.Database.BeginTransactionAsync(ct);
+
+        var now = await InitializeAsync(db, ct);
+
+        await AuthorizeAsync(
+            db, identity, request.CaseId, now, ct);
+
+        var receiptId = Hash(new
+        {
+            identity.AgencyId,
+            identity.ActorId,
+            idempotencyKey
+        });
+
+        var requestHash = Hash(new
+        {
+            identity,
+            request,
+            expectedPreviousVersion
+        });
+
+        var existing = await db.EventRequests
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == receiptId, ct);
+
+        if (existing is not null)
+        {
+            if (existing.RequestHash != requestHash ||
+                existing.CaseId != request.CaseId)
+                throw new InvalidOperationException(
+                    "Conflicting idempotency-key reuse.");
+
+            var previousResult = await db.Events
+                .AsNoTracking()
+                .SingleAsync(
+                    x => x.Id == existing.ResultEventId, ct);
+
+            AddAudit(db, identity, "idempotent_replay", "event",
+                previousResult.Id, requestHash, now);
+
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+
+            return new EventWriteResult(
+                EventMapping.ToDomain(previousResult), true);
+        }
+
+        if (expectedPreviousVersion !=
+            (request.PreviousEventId ?? "new"))
+            throw new InvalidOperationException(
+                "Expected event version does not match.");
+
+        if (request.PreviousEventId is { } predecessor)
+        {
+            var exists = await db.Events.AnyAsync(
+                x => x.Id == predecessor &&
+                     x.CaseId == request.CaseId, ct);
+
+            var alreadyCorrected = await db.Events.AnyAsync(
+                x => x.PrevEventId == predecessor &&
+                     x.CaseId == request.CaseId, ct);
+
+            if (!exists || alreadyCorrected)
+                throw new InvalidOperationException(
+                    "The predecessor is not the current version.");
+        }
+
+        if (request.SourceBlobId is { } blobId)
+        {
+            // Blob ownership alone does not authorize linking
+            // a document to a case. Until case-scoped source
+            // associations are qualified, only existing sources
+            // already bound to this case may be reused.
+            var bound = await db.Events.AnyAsync(
+                x => x.CaseId == request.CaseId &&
+                     x.SourceBlobId == blobId, ct);
+
+            var currentBlob = await db.Blobs.AnyAsync(
+                x => x.Id == blobId &&
+                     x.SupersededAt == null, ct);
+
+            if (!bound || !currentBlob)
+                throw new UnauthorizedAccessException(
+                    "Source is not authorized for this case.");
+        }
+
+        var domain = new CaseEvent(
+            Guid.NewGuid().ToString("N"),
+            request.CaseId,
+            request.Kind,
+            identity.ActorId,
+            request.ParticipantId,
+            request.Channel,
+            request.Start,
+            request.End,
+            request.Facts,
+            request.SourceBlobId,
+            request.BusinessEffectiveAt,
+            now,
+            request.PreviousEventId,
+            new RecordStamp(
+                identity.AgencyId, now, identity.ActorId));
+
+        var row = EventMapping.ToRow(domain);
+
+        db.Events.Add(row);
+
+        await db.SaveChangesAsync(ct);
+
+        // The database trigger assigns authoritative known time.
+        var persisted = await db.Events
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == row.Id, ct);
+
+        db.EventRequests.Add(new EventRequestRow
+        {
+            AgencyId = identity.AgencyId,
+            Id = receiptId,
+            ActorId = identity.ActorId,
+            CaseId = request.CaseId,
+            RequestHash = requestHash,
+            ResultEventId = persisted.Id,
+            CreatedBy = identity.ActorId,
+            CreatedAt = persisted.StKnownAt
+        });
+
+        AddAudit(
+            db, identity,
+            request.PreviousEventId == null ? "append" : "correct",
+            "event", persisted.Id, requestHash,
+            persisted.StKnownAt);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new EventWriteResult(
+            EventMapping.ToDomain(persisted), false);
+    }
+}

@@ -1,0 +1,2 @@
+SYNTHETIC DEMO-001 service-specific consent fixture.
+This is fictional test evidence, not an actual signature.

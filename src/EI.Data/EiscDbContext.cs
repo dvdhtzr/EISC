@@ -170,6 +170,7 @@ public sealed partial class EiscDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         ConfigureWorkflowRows(model);
+        ConfigureEventRequests(model);
     }
 
     private EntityTypeBuilder<T> ConfigureTenantRow<T>(
@@ -250,7 +251,7 @@ public sealed partial class EiscDbContext : DbContext
                         "Agency ownership cannot be changed.");
             }
 
-            if ((row is EventRow or AuditEventRow or
+            if ((row is EventRow or AuditEventRow or EventRequestRow or
                  PlanRow or AuthorizationRow or ConsentRow or PolicyRuleRow) &&
                 entry.State != EntityState.Added)
                 throw new InvalidOperationException(

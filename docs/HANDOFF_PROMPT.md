@@ -92,9 +92,9 @@ Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48987646109
 Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48989019191
 Mutation qualification: Stryker.NET 4.16.0; 271/332 actual kills; strict kill rate 81.6265%; threshold 80%.
 Open branch: claude/m2-data
-Open PR: none; M2 relational schema local only.
+Open PR: none; M2 persistence and adapters local only.
 Acceptance tests: T01, T03, T05, T07 and T10 pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Complete M2.2b scoped repositories, least-privilege database provisioning, trusted timestamps, MinIO and DEMO-001 seed; then M2.3 live database qualification, T02, 10,000 randomized insert/correct pairs and tenant-isolation fuzzing. M2.2a relational migrations and isolated PostgreSQL smoke test passed locally. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
+Open TODOs: M2.3 consolidated acceptance: live scoped repository reads/appends, runtime known-time assignment, idempotency replay/conflict, database role isolation, MinIO upload/fetch/signed-link verification, complete object-backed DEMO-001 seed, T02, 10,000 randomized insert/correct pairs and tenant-isolation fuzzing. Require all six CI jobs. M2.2b ordinary regression and fresh PostgreSQL migration/seed smoke tests passed locally. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->

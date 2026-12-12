@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; core relational schema and PostgreSQL smoke test locally passed; complete seed, adapters and acceptance pending** |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; scoped repository, blob adapter and relational seed implemented; consolidated live acceptance pending** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -107,6 +107,14 @@ Events cannot be updated, deleted or truncated. Corrections are new rows with st
 The audit chain serializes inserts with an agency-specific transaction lock and computes canonical SHA-256 hashes within PostgreSQL. External trusted audit checkpoints and protection against privileged database administrators remain separate concerns; the chain is tamper-evident, not tamper-proof.
 
 Generated migrations and a non-superuser security smoke test passed against a disposable PostgreSQL 16 container with network mode none. This smoke test is not the full M2 acceptance suite.
+
+**M2.2b implementation:** A scoped event repository verifies the install agency, active coordinator account, explicit case assignment and approved purpose. Event appends use transactional idempotency receipts, expected predecessor versions and audit records. A PostgreSQL trigger assigns authoritative runtime known-time timestamps. Runtime database roles receive limited read and insert permissions; owner and privileged connections are rejected by the repository.
+
+The local MinIO adapter uses content-addressed SHA-256 objects, verifies downloaded bytes, rejects unapproved endpoints, disables HTTP proxies and redirects, and restricts signed read links to original and export objects. The bounded-memory implementation supports objects up to 16 MiB. No blob operation is exposed through an API.
+
+DEMO-001 SQL seed preserves the original acceptance fixture and explicit synthetic scenario variations. Synthetic users are disabled. Monetary values are fixture facts, not M2 billing calculations. MinIO seed objects must be provisioned and verified by the live acceptance harness before database blob references are treated as complete.
+
+Fresh database migrations, runtime-role provisioning and the relational seed smoke test passed locally.
 
 **Open safeguards:** Database execution, least-privilege role provisioning, trusted server-side assignment of system-known timestamps, anti-backdating behavior, role/assignment/purpose checks, audited writes, idempotency persistence and live tenant-isolation testing remain outstanding. The offline model tests do not establish database security or historical-preservation acceptance. No new runtime repository or write endpoint is enabled by M2.1.
 

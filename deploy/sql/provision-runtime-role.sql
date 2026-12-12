@@ -1,0 +1,64 @@
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+DO $$
+BEGIN
+    IF to_regrole('eisc_runtime') IS NULL THEN
+        CREATE ROLE eisc_runtime
+            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+            NOREPLICATION NOBYPASSRLS;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'eisc_runtime'
+          AND (
+              rolsuper OR rolbypassrls OR rolcreaterole
+              OR rolcreatedb OR rolreplication OR rolcanlogin
+          )
+    ) THEN
+        RAISE EXCEPTION 'Unsafe EISC runtime group';
+    END IF;
+END;
+$$;
+
+REVOKE CREATE ON SCHEMA public FROM eisc_runtime;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM eisc_runtime;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM eisc_runtime;
+
+GRANT USAGE ON SCHEMA public TO eisc_runtime;
+
+GRANT SELECT ON
+    agency, person, user_account, "case", assignment,
+    event, blob, audit_event, event_request
+TO eisc_runtime;
+
+GRANT INSERT ON event, audit_event, event_request
+TO eisc_runtime;
+
+GRANT EXECUTE ON FUNCTION
+    effective_as_of(text, timestamptz)
+TO eisc_runtime;
+
+-- Only sequences currently owned by audit_event are needed.
+DO $$
+DECLARE
+    sequence_name text;
+BEGIN
+    sequence_name :=
+        pg_get_serial_sequence('audit_event', 'sequence');
+
+    IF sequence_name IS NOT NULL THEN
+        EXECUTE format(
+            'GRANT USAGE ON SEQUENCE %s TO eisc_runtime',
+            sequence_name);
+    END IF;
+END;
+$$;
+
+COMMIT;
+
+-- Operator provisions a separate, non-owner LOGIN principal and
+-- grants it eisc_runtime membership using securely managed
+-- credentials. No production password is stored in this script.

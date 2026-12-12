@@ -568,6 +568,57 @@ namespace EI.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EI.Data.Records.EventRequestRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResultEventId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("result_event_id");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "ActorId");
+
+                    b.HasIndex("AgencyId", "CaseId", "ResultEventId");
+
+                    b.ToTable("event_request", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_request_hash", "request_hash ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("EI.Data.Records.EventRow", b =>
                 {
                     b.Property<string>("AgencyId")
@@ -1188,6 +1239,28 @@ namespace EI.Data.Migrations
                     b.HasOne("EI.Data.Records.ServiceRow", null)
                         .WithMany()
                         .HasForeignKey("AgencyId", "CaseId", "ServiceId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.EventRequestRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.EventRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "ResultEventId")
                         .HasPrincipalKey("AgencyId", "CaseId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
