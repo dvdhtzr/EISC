@@ -1650,6 +1650,31 @@ public sealed class ScopedRevenueRepository
         {
             case "refresh":
             {
+                // Older internal callers may omit the day and
+                // snapshot selectors. HTTP callers supply all
+                // selectors, which must match the immutable
+                // binding before recalculation can proceed.
+                var hasSelectors =
+                    command.ServiceDate is not null ||
+                    command.PolicyId is not null ||
+                    command.PolicyVersion != 0 ||
+                    command.RateId is not null ||
+                    command.RateVersion != 0;
+
+                if (hasSelectors &&
+                    (command.ServiceDate !=
+                        line.Calculation.LocalDay ||
+                     command.PolicyId !=
+                        line.Calculation.PolicySnapshot.Id ||
+                     command.PolicyVersion !=
+                        line.Calculation.PolicySnapshot.Version ||
+                     command.RateId !=
+                        line.Calculation.RateSnapshot.Id ||
+                     command.RateVersion !=
+                        line.Calculation.RateSnapshot.Version))
+                    throw new InvalidOperationException(
+                        "Billing refresh snapshot binding mismatch.");
+
                 var snapshot = await Refresh(s, line);
 
                 if (snapshot.Authorization.Id !=

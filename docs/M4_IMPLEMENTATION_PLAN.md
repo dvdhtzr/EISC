@@ -381,3 +381,64 @@ socket-traced runner retain their existing isolation.
 
 Full live acceptance must pass before this implementation
 checkpoint can be committed.
+
+## Complete financial HTTP vertical slice
+
+Authenticated API checkpoint:
+52cbba00aa8c4983bd0775a259f563cdc7024e48
+
+The MAF reflection exception propagation remediation passed
+live qualification without relaxing authorization checks.
+Actual HTTPS authentication, unauthorized and cross-case
+rejection, T04, E01 event-to-task persistence, stable HTTP
+replay, historical reads, and disabled-worker regression
+passed. Historical preservation passed 10000/10000 and
+tenant isolation passed 1000/1000.
+
+This batch extends the actual financial HTTP qualification
+to hold, release, submit, correct and refresh.
+
+The previously accepted M3 scenarios remain the source
+of financial evidence and expected outcomes.
+
+The billing-day refresh operation binds the route date,
+service, line, policy and rate versions to the existing
+immutable calculation. Caller-selected snapshot substitution
+is rejected inside the scoped revenue transaction.
+
+The prior internal refresh contract remains compatible
+with callers that omit all snapshot selectors.
+
+Each newly qualified operation exercises anonymous rejection,
+wrong-role rejection, required idempotency and version
+headers, stale-version rejection, concurrent identical
+HTTP retransmission and conflicting-key rejection.
+
+Revenue transitions additionally exercise cross-case
+rejection. Refresh exercises wrong-day, wrong-policy
+and wrong-rate rejection.
+
+Each applied operation must produce exactly one new
+financial revision despite concurrent retransmissions.
+Only submission may consume authorization units.
+None of these operations may post a payment.
+
+The existing direct repository remittance, reconciliation,
+durable replay and historical reconstruction checks remain.
+
+The existing T06 expected paid and correction amounts remain
+unchanged. No billing or revenue rule is modified.
+
+Submission is a local financial state transition backed by
+existing approved evidence. No claim is transmitted.
+
+Successful qualification completes the currently implemented
+financial API vertical slice, not the entire M4 milestone.
+
+Remaining work includes the deterministic agent/tool catalog,
+task closure, plan and consent operations, audit and
+administrative endpoint boundaries, locked schemas, general
+durable deterministic orchestration, and final consolidated
+acceptance with Linux socket tracing.
+
+M4 remains open.

@@ -302,6 +302,23 @@ public static class ApiHost
                             throw new ArgumentException(
                                 "Invalid local day.");
 
+                        ArgumentException.ThrowIfNullOrWhiteSpace(
+                            body.ServiceId);
+
+                        ArgumentException.ThrowIfNullOrWhiteSpace(
+                            body.LineId);
+
+                        ArgumentException.ThrowIfNullOrWhiteSpace(
+                            body.PolicyId);
+
+                        ArgumentException.ThrowIfNullOrWhiteSpace(
+                            body.RateId);
+
+                        if (body.PolicyVersion < 1 ||
+                            body.RateVersion < 1)
+                            throw new ArgumentException(
+                                "Explicit policy and rate versions required.");
+
                         var revision =
                             ParseRevision(write.ExpectedVersion);
 
@@ -321,13 +338,6 @@ public static class ApiHost
                             body.RateId,
                             body.RateVersion);
 
-                        // Refresh has its own immutable snapshot
-                        // semantics. Until a dedicated day/line
-                        // binding contract exists, this endpoint
-                        // accepts original creation only.
-                        if (operation != "create")
-                            throw new RequestRejected(
-                                409, "original_creation_required");
 
                         var result =
                             await BillingAgent.ExecuteAsync(
