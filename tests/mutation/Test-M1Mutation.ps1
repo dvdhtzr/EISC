@@ -108,6 +108,7 @@ try {
                     File = $Name
                     Id = $Mutant.id
                     Status = [string]$Mutant.status
+                    Reason = [string]$Mutant.statusReason
                     Line = $Mutant.location.start.line
                     Mutation = $Mutant.mutatorName
                     Replacement = $Mutant.replacement
@@ -119,7 +120,7 @@ try {
     foreach ($Name in $RequiredFiles) {
         if (@($Rows | Where-Object {
             $_.File -ceq $Name -and
-            $_.Status -ne 'CompileError'
+            $_.Status -cnotin @('CompileError', 'Ignored')
         }).Count -eq 0) {
             throw "Rule module has no valid mutants: $Name"
         }
@@ -135,10 +136,20 @@ try {
         'NoCoverage'
         'Timeout'
         'CompileError'
+        'Ignored'
     )
 
+    # Recognize only the specific automatic Stryker filter.
+    # All other ignored or unresolved statuses fail closed.
     $Unexpected = @($Rows | Where-Object {
-        $_.Status -cnotin $AllowedStatuses
+        $_.Status -cnotin $AllowedStatuses -or
+        (
+            $_.Status -ceq 'Ignored' -and
+            (
+                $_.Reason -cne 'Removed by block already covered filter' -or
+                $_.Mutation -cne 'Block removal mutation'
+            )
+        )
     })
 
     if ($Unexpected.Count -ne 0) {
@@ -146,8 +157,12 @@ try {
         throw 'Mutation report contains unresolved or ignored mutants.'
     }
 
+    # Conservative denominator: include known automatically
+    # filtered mutants as non-killed, along with survivors,
+    # uncovered mutants and timeouts.
+    # Only non-compiling mutants are excluded.
     $Valid = @($Rows | Where-Object {
-        $_.Status -ne 'CompileError'
+        $_.Status -cne 'CompileError'
     })
 
     $Killed = @($Valid | Where-Object {
@@ -197,6 +212,9 @@ try {
         }).Count
         Timeout = @($Valid | Where-Object {
             $_.Status -eq 'Timeout'
+        }).Count
+        AutomaticallyFiltered = @($Valid | Where-Object {
+            $_.Status -ceq 'Ignored'
         }).Count
         CompileErrors = @($Rows | Where-Object {
             $_.Status -eq 'CompileError'

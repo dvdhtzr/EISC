@@ -92,7 +92,7 @@ Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48978775680 (all six jobs
 Open branch: claude/m1-rules
 Open PR: none yet; M1 implementation local only pending consolidated qualification.
 Failing acceptance tests: T01, T03, T05, T07 and T10 locally pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Domain and policy contracts refined; ordinary local tests pass. Run tests/mutation/Test-M1Mutation.ps1 and require at least 80% actual mutant kills. Review retained evidence, complete consolidated validation and CI acceptance. Do not close M1 until every exit criterion passes. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
+Open TODOs: Domain and policy contracts refined; ordinary local tests pass. Run tests/mutation/Test-M1Mutation.ps1 and require at least 80% actual mutant kills. Automatically filtered block-removal mutants remain in the denominator; other ignored or unresolved statuses fail qualification. Review retained evidence, complete consolidated validation and CI acceptance. Do not close M1 until every exit criterion passes. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
