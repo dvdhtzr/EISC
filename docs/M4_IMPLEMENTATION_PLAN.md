@@ -647,3 +647,56 @@ transition workflow writes, general deterministic worker
 dispatch, audit/admin boundaries and locked tool contracts.
 
 Final M4 and Linux socket-traced qualification remain open.
+
+## Specialized evidence-backed task lifecycle
+
+Accepted operational stage checkpoint:
+f09f08c7ce6d23ab0bf4fdab58825ac1b732d6a0
+
+Intake, evaluation, staffing and transition stage decisions
+passed through actual HTTPS, MAF and PostgreSQL, including
+T01, T02, T03 and T07.
+
+This batch extends the existing CaseTaskAgent and task
+closure endpoint to confirm_first_visit and
+obtain_signed_health_evidence tasks.
+
+Coordinator follow-up semantics and receipts remain compatible.
+
+Specialized closures require the appropriate current stage
+assignment and independently registered evidence bound to
+the exact case, event, source blob and, for first visits,
+service identity.
+
+The first-visit event must contain an actual completed
+interval. A generic coordinator attestation, proposed
+appointment or unrelated health document cannot qualify.
+
+The existing runtime principal cannot register evidence.
+No additional evidence-write or service-update grant is added.
+
+Specialized closure receipts are immutable and uniquely
+consume their evidence registration. The database closure
+trigger independently enforces evidence category and scope.
+
+Staffing projects first-visit status from the immutable
+confirmation without rewriting service or authorization rows.
+
+A later correction invalidates the current first-visit
+confirmation and surfaces a review requirement. The original
+closure receipt and historical task state remain preserved.
+Automatic task reopening and replacement-confirmation
+resolution are not implemented by this batch.
+
+The acceptance fixture registers fictional evidence using
+the privileged test boundary and actual MinIO blobs.
+Production evidence acquisition remains unqualified.
+
+Remaining work includes intake creation and assignment,
+staffing search/offer/choice tools, evaluation follow-up
+creation, authorization change routing, transition writes,
+AuditAgent and administrative endpoints, general durable
+deterministic orchestration, locked contracts and final
+consolidated qualification.
+
+M4 remains open.

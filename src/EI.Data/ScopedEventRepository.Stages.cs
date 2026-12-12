@@ -300,26 +300,75 @@ public sealed partial class ScopedEventRepository
                     .AsNoTracking()
                     .ToListAsync(ct);
 
-                var items = services.Select(service =>
+                var items = new List<object>();
+
+                foreach (var service in services)
                 {
-                    var confirmed =
-                        service.FirstVisitOn is not null &&
-                        service.FirstVisitEvidenceEventId is not null &&
-                        currentEvents.Any(e =>
-                            e.Id ==
-                                service.FirstVisitEvidenceEventId &&
+                    // Specialized confirmations are separate
+                    // immutable facts. Never overwrite the
+                    // original service or authorization row.
+                    var confirmationIds = await db.Database
+                        .SqlQuery<string>(
+                            $"""
+                            SELECT r.event_id AS "Value"
+                            FROM task_close_receipt r
+                            JOIN task t
+                              ON t.agency_id = r.agency_id
+                             AND t.id = r.task_id
+                            WHERE t.case_id = {record.Id}
+                              AND t.service_id = {service.Id}
+                              AND t.kind = 'confirm_first_visit'
+                              AND r.stage_evidence_id IS NOT NULL
+                              AND r.created_at <= {now}
+                            """).ToListAsync(ct);
+
+                    if (confirmationIds.Count > 1)
+                        throw new InvalidOperationException(
+                            "Ambiguous first-visit confirmation.");
+
+                    var confirmationId =
+                        confirmationIds.SingleOrDefault();
+
+                    var evidenceId =
+                        confirmationId ??
+                        service.FirstVisitEvidenceEventId;
+
+                    var evidence = currentEvents
+                        .SingleOrDefault(e =>
+                            e.Id == evidenceId &&
                             e.Kind == "first_visit");
 
-                    return new
+                    var confirmed =
+                        evidence is not null &&
+                        (
+                            confirmationId is not null ||
+                            service.FirstVisitOn is not null
+                        );
+
+                    DateOnly? firstVisitOn = null;
+
+                    if (confirmed)
+                        firstVisitOn = confirmationId is not null
+                            ? DateOnly.FromDateTime(
+                                TimeZoneInfo.ConvertTime(
+                                    evidence!.BtEffectiveAt,
+                                    zone).DateTime)
+                            : service.FirstVisitOn;
+
+                    items.Add(new
                     {
                         serviceId = service.Id,
                         service.Discipline,
                         recordedStatus = service.Status,
+                        effectiveStatus = confirmed
+                            ? "in_progress"
+                            : service.Status,
                         firstVisitConfirmed = confirmed,
-                        firstVisitOn = confirmed
-                            ? service.FirstVisitOn
-                            : null,
+                        firstVisitOn,
                         needsFirstVisitReview = !confirmed,
+                        confirmationRequiresReview =
+                            confirmationId is not null &&
+                            !confirmed,
                         tasks = tasks
                             .Where(t =>
                                 t.ServiceId == service.Id)
@@ -331,8 +380,8 @@ public sealed partial class ScopedEventRepository
                                 t.DueAt
                             })
                             .ToArray()
-                    };
-                }).ToArray();
+                    });
+                }
 
                 decision = new { services = items };
 

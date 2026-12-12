@@ -516,6 +516,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_T03_MAF_HTTP_PASS',
         'M4_T07_MAF_HTTP_PASS',
         'M4_OPERATIONAL_STAGE_ISOLATION_PASS',
+        'M4_SPECIALIZED_TASK_CLOSURE_PASS',
+        'M4_FIRST_VISIT_CORRECTION_REVIEW_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -567,6 +569,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4T03MafHttp = $true
         M4T07MafHttp = $true
         M4OperationalStageIsolation = $true
+        M4SpecializedTaskClosure = $true
+        M4FirstVisitCorrectionReview = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

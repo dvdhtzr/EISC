@@ -393,5 +393,8 @@ internal static partial class Program
 
         Console.WriteLine(
             "M4_OPERATIONAL_STAGE_ISOLATION_PASS");
+
+        await VerifySpecializedTasksAsync(
+            admin, coordinator, biller, anonymous);
     }
 }
