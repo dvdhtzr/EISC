@@ -7,7 +7,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | Milestone | Scope | Branch | Status |
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
-| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | Not started |
+| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **In progress; foundation and T01 locally validated; remaining gates open** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |

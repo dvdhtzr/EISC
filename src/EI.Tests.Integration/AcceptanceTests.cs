@@ -9,8 +9,112 @@ namespace EI.Tests.Integration;
 
 public class AcceptanceTests
 {
-    [Fact(Skip = "M1: deadline rules — referral Sep 1, consent Sep 8 keeps NYC day-45 at Oct 15.")]
-    public void T01_Referral_Clock_Stays_Tied_To_Referral() { }
+    [Fact]
+    public void T01_Referral_Clock_Stays_Tied_To_Referral()
+    {
+        using var data = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "acceptance",
+                    "EI_Synthetic_Cases.json")));
+
+        var root = data.RootElement;
+
+        var fixture = root.GetProperty("cases")
+            .EnumerateArray()
+            .Single(c => c.GetProperty("id").GetString() == "DEMO-001");
+
+        var agency = root.GetProperty("agency");
+
+        var expected = root.GetProperty("expected_results")
+            .GetProperty("T01");
+
+        static DateOnly ReadDate(System.Text.Json.JsonElement value) =>
+            DateOnly.ParseExact(
+                value.GetString()!,
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        var referral = ReadDate(fixture.GetProperty("referral_date"));
+
+        var consentDay = ReadDate(
+            root.GetProperty("m1_scenarios")
+                .GetProperty("T01")
+                .GetProperty("consent_recorded_on"));
+
+        var referralTime = new DateTimeOffset(
+            referral.ToDateTime(new TimeOnly(12, 0)),
+            TimeSpan.FromHours(-4));
+
+        var consentTime = new DateTimeOffset(
+            consentDay.ToDateTime(new TimeOnly(12, 0)),
+            TimeSpan.FromHours(-4));
+
+        var stamp = new EI.Domain.RecordStamp(
+            agency.GetProperty("id").GetString()!,
+            referralTime,
+            "OSC-001");
+
+        var c = new EI.Domain.CaseRecord(
+            fixture.GetProperty("id").GetString()!,
+            fixture.GetProperty("child").GetProperty("id").GetString()!,
+            null,
+            referral,
+            null,
+            "referred",
+            stamp);
+
+        var before = new EI.Domain.CaseSnapshot(
+            c, Array.Empty<EI.Domain.CaseEvent>());
+
+        // This records the consent event date, not a decision about
+        // whether the consent itself is valid.
+        var consent = new EI.Domain.CaseEvent(
+            "T01-CONSENT",
+            c.Id,
+            "consent_recorded",
+            "OSC-001",
+            fixture.GetProperty("parent").GetProperty("id").GetString(),
+            "written",
+            consentTime,
+            null,
+            Array.Empty<EI.Domain.ConfirmedFact>(),
+            null,
+            consentTime,
+            consentTime,
+            null,
+            new EI.Domain.RecordStamp(
+                stamp.AgencyId, consentTime, stamp.CreatedBy));
+
+        var after = before.WithEvent(consent);
+
+        Assert.Equal(new DateOnly(2026, 9, 1), referral);
+        Assert.Equal(new DateOnly(2026, 9, 8), consentDay);
+
+        Assert.Equal(
+            ReadDate(expected.GetProperty("referral_date")),
+            after.Case.ReferralDate);
+
+        Assert.Equal(
+            new DateOnly(2026, 10, 15),
+            EI.Rules.ReferralDeadlines.Day45(after));
+
+        Assert.Equal(
+            ReadDate(expected.GetProperty("day_45")),
+            EI.Rules.ReferralDeadlines.Day45(after));
+
+        Assert.Equal(
+            EI.Rules.ReferralDeadlines.Day45(before),
+            EI.Rules.ReferralDeadlines.Day45(after));
+
+        Assert.NotEqual(
+            consentDay.AddDays(44),
+            EI.Rules.ReferralDeadlines.Day45(after));
+
+        Assert.Empty(before.Events);
+        Assert.Single(after.Events);
+    }
 
     [Fact(Skip = "M2: acceptance + proposed appointment — first-visit task stays open; service statuses independent.")]
     public void T02_First_Visit_Task_Open_While_Services_Independent() { }

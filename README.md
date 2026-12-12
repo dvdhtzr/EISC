@@ -13,7 +13,7 @@ The running system makes **zero outbound HTTP calls**.
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Accepted and closed (#1, #2)** |
-| M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | Not started |
+| M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **In progress** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | Not started |
 | M3 | Billing and revenue cycle, T04/T06/T09 | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM), T08 | Not started |
