@@ -87,7 +87,7 @@ Current state  <-- update this block at the end of every PR -->
 
 Last merged milestone: M0 (PR #1); acceptance not complete.
 Open branch: fix/m0-baseline
-Open PR: Not yet opened (M0 corrective branch).
+Open PR: https://github.com/dvdhtzr/EISC/pull/2 (draft; CI acceptance pending).
 Failing acceptance tests: T01-T11 remain skipped, by design in M0.
 Open TODOs: Verify all six CI jobs on the corrective PR; do not begin M1 until M0 is accepted.
 
