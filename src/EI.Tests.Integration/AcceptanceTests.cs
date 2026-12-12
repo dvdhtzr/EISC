@@ -122,8 +122,9 @@ public class AcceptanceTests
     [Fact]
     public void T03_Missing_Health_Evidence_Blocks_Packet() => M1AcceptanceScenarios.T03();
 
-    [Fact(Skip = "M3: billing minutes — 2 calls + voicemail + written update + filing = 5 events, 16 min, 2 SC units, 0 speech visits.")]
-    public void T04_Minute_Counting_Yields_Two_Units_No_Speech_Visit() { }
+    [Fact]
+    public void T04_Minute_Counting_Yields_Two_Units_No_Speech_Visit() =>
+        M3BillingScenarios.T04();
 
     [Fact]
     public void T05_Day_On_Hold_Without_Verified_Interval() => M1AcceptanceScenarios.T05();

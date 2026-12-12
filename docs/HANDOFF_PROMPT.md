@@ -92,10 +92,10 @@ Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48997393323
 Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48998663691
 M1 mutation qualification: Stryker.NET 4.16.0; original accepted result 271/332 actual kills (81.6265%); threshold 80%; M2 regression gate passed.
 M2 qualification: 39 unit tests and 31 ordinary integration tests passed locally; live PostgreSQL and MinIO acceptance passed; 10,000 history pairs and 1,000 tenant probes passed; Linux socket-traced CI passed.
-Open branch: none at closeout; next authorized branch claude/m3-billing.
-Open PR: documentation-only M2 closeout.
-Acceptance tests: T01, T03, T05, T07 and T10 pass. T02 passes in the mandatory live persistence harness. T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Begin M3 only after closeout merge and final main CI. Preserve all existing acceptance gates and security constraints. Production MinIO suitability, vulnerability maintenance, licensing, binary provenance and signed offline distribution remain release requirements. No production endpoint, real-user authentication or model invocation is enabled.
+Active branch: claude/m3-billing. M3.1 implemented; focused verification passed (40 tests). Consolidated qualification remains pending.
+M2 closeout PR #7 merged. Final accepted main: 1a68529d2f51cda35f75835a2d53ca8c795a0388. Final CI: 49000022732. M3 PR not yet submitted.
+Acceptance tests: T01, T03, T05, T07 and T10 pass. T02 passes in the mandatory live persistence harness. T04 has behavioral implementation pending qualification. T06 and T09 remain M3 work. T08 and T11 remain intentionally skipped.
+Open TODOs: Complete M3.1 focused verification, then M3.2 revenue transitions, M3.3 persistence and M3.4 consolidated qualification. Preserve all existing acceptance gates and security constraints. Production MinIO suitability, vulnerability maintenance, licensing, binary provenance and signed offline distribution remain release requirements. No production endpoint, real-user authentication or model invocation is enabled.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->

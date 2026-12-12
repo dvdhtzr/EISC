@@ -9,7 +9,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.1) |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
@@ -159,6 +159,28 @@ The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The ima
 ## M3 — Billing and revenue cycle
 
 **Branch:** `claude/m3-billing`
+
+**Coordinated implementation batches:**
+
+1. M3.1: deterministic billing calculations and T04.
+2. M3.2: revenue-cycle transitions and correction review.
+3. M3.3: transactional persistence, snapshots, balances, idempotency and audit.
+4. M3.4: consolidated qualification and formal closure.
+
+M3.1 reuses CaseSnapshot, PolicyRule, AgencyTimeProvider and
+BillingHoldRules. Billing policy and rate snapshots are explicit inputs.
+Verified duplicate resolution and allocation evidence are required.
+Unresolved overlaps, unspecified unit bands and fractional minutes
+without an applicable policy hold the calculation. Held calculations
+return no releasable financial amount or units.
+
+Synthetic rates, eligibility terms and local-midnight splitting rules
+are acceptance inputs, not production policy approval. Cross-case
+sibling allocation consistency, authoritative evidence binding,
+authorization balances, and transactional financial effects remain
+M3.2/M3.3 responsibilities.
+
+M3.1 focused verification passed (40 tests). Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).
