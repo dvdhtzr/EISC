@@ -189,6 +189,39 @@ public sealed record RevenueLine
         };
     }
 
+    public RevenueLine RefreshCalculation(
+        BillingDayCalculation calculation,
+        DateTimeOffset knownAt)
+    {
+        RequireState(
+            RevenueState.Calculated,
+            RevenueState.Held,
+            RevenueState.Validated,
+            RevenueState.Released);
+
+        ArgumentNullException.ThrowIfNull(calculation);
+        RequireChronology(knownAt);
+
+        if (calculation.AgencyId != Calculation.AgencyId ||
+            calculation.CaseId != Calculation.CaseId ||
+            calculation.ChildId != Calculation.ChildId ||
+            calculation.LocalDay != Calculation.LocalDay ||
+            calculation.Activity != Calculation.Activity ||
+            calculation.PolicySnapshot != Calculation.PolicySnapshot ||
+            calculation.RateSnapshot != Calculation.RateSnapshot ||
+            calculation.KnownAsOf < LastKnownAt ||
+            calculation.KnownAsOf > knownAt)
+            throw new InvalidOperationException(
+                "Refreshed calculation binding mismatch.");
+
+        return Advance(
+            RevenueState.Calculated,
+            knownAt) with
+        {
+            Calculation = calculation
+        };
+    }
+
     public RevenueLine Validate(RevenueEligibility review)
     {
         RequireState(

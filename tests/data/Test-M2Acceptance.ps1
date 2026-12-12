@@ -311,6 +311,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         throw 'MinIO not ready after readiness window.'
     }
 
+    PsqlFile 'tests/data/M3RevenueSchemaAcceptance.sql' `
+        'revenue-schema' `
+        'M3_REVENUE_SCHEMA_ACCEPTANCE_PASS'
+
     Write-Host "`n=== EXECUTE LIVE C# ACCEPTANCE ==="
 
     $Trace = Join-Path $EvidenceDirectory 'network.trace'
@@ -394,6 +398,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M2_MINIO_ROUNDTRIP_PASS',
         'M2_SCOPED_REPOSITORY_PASS',
         'T02_PERSISTED_ACCEPTANCE_PASS',
+        'T06_PERSISTED_ACCEPTANCE_PASS',
+        'T09_PERSISTED_ACCEPTANCE_PASS',
+        'M3_AUTHORIZATION_BALANCE_PASS',
+        'M3_REVENUE_REPOSITORY_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -403,9 +411,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
 
     Write-Host "`n=== EXECUTE DATABASE PROPERTY TESTS ==="
 
-    PsqlFile 'tests/data/M3RevenueSchemaAcceptance.sql' `
-        'revenue-schema' `
-        'M3_REVENUE_SCHEMA_ACCEPTANCE_PASS'
+
 
     PsqlFile 'tests/data/M2HistoryAcceptance.sql' `
         'history-property' `
@@ -422,6 +428,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         ScopedRepository = $true
         T02 = $true
         RevenueSchema = $true
+        RevenueRepository = $true
+        T06 = $true
+        T09 = $true
+        AuthorizationBalance = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

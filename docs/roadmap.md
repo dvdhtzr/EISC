@@ -227,7 +227,34 @@ The original DEMO-001 seed financial history remains intact.
 The embedded JSON is synchronized with the extended acceptance fixture,
 and synthetic rate and policy snapshots are persisted explicitly.
 
-M3.3A live schema qualification passed, including the isolated PostgreSQL/MinIO harness, financial constraints, 10000 history pairs, and 1000 tenant probes. M3.3B repository qualification remains pending. Consolidated qualification remains M3.4.
+M3.3A live schema qualification passed, including the isolated PostgreSQL/MinIO harness, financial constraints, 10000 history pairs, and 1000 tenant probes. M3.3B implements the scoped transactional revenue repository.
+Commands contain identifiers, operation, expected revision and request
+identity, never caller-supplied financial amounts or verification flags.
+
+The repository resolves case/service-bound evidence, requires a biller
+account with a current billing assignment, replays immutable rule inputs,
+rechecks current calculation and eligibility before submission, and
+commits financial revisions, unit consumption, remittance postings,
+request receipts and the existing audit chain atomically.
+
+Pre-submission calculation refresh preserves earlier revisions.
+Submitted lines cannot be recalculated in place.
+
+Signed correction and event/payment retransmission acceptance execute
+against live PostgreSQL and MinIO. The top-level T06 and T09 placeholders
+are replaced by mandatory live persistence acceptance, following T02.
+
+Evidence registry insertion remains a separate privileged trust boundary.
+The synthetic fixture simulates authorized verification; it is not a
+production signature-validation or evidence-ingestion implementation.
+
+Cross-case sibling allocations require explicit shared evidence,
+matching elapsed intervals, distinct children, complete membership,
+and exact allocation totals. Ambiguous multiple-case histories for the
+same child and unreconciled authorization-version opening balances fail
+closed. Competing applicable policy versions require review.
+
+M3.3B live repository qualification passed, including durable T06 and T09, concurrent submission and payment retransmission, authorization balance enforcement, pre-submission recalculation history, audit integrity, and retained M2 acceptance. M3.4 consolidated qualification remains pending. Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).
