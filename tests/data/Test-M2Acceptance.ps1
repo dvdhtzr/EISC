@@ -14,10 +14,44 @@ $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
 $env:DOTNET_NOLOGO = '1'
 
 function Run([string]$Exe,[string[]]$Arguments) {
-    & $Exe @Arguments
+    $IsLiveRunner = (
+        $Arguments.Count -gt 0 -and
+        $Arguments[-1] -like '*EI.Tests.Persistence.dll'
+    )
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Exe failed with exit $LASTEXITCODE."
+    if ($IsLiveRunner) {
+        $Log = Join-Path `
+            $EvidenceDirectory 'live-runner-diagnostic.txt'
+
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & $Exe @Arguments 2>&1 |
+                ForEach-Object {
+                    $Line = $_.ToString()
+
+                    Add-Content -LiteralPath $Log `
+                        -Value $Line -Encoding UTF8
+
+                    Write-Host $Line
+                    Write-Output $Line
+                }
+
+            $ExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+    } else {
+        & $Exe @Arguments
+        $ExitCode = $LASTEXITCODE
+    }
+
+    if ($ExitCode -ne 0) {
+        throw "$Exe failed with exit $ExitCode."
     }
 }
 
@@ -29,7 +63,7 @@ $EvidenceDirectory = (
 
 $PgImage = 'pgvector/pgvector:pg16'
 $BlobImage = 'eisc/minio:RELEASE.2025-10-15T17-29-55Z'
-$RunnerImage = 'mcr.microsoft.com/dotnet/runtime:9.0'
+$RunnerImage = 'mcr.microsoft.com/dotnet/aspnet:9.0'
 
 # Build MinIO from its pinned upstream source before starting
 # isolated runtime containers. Never pull an unofficial image.
@@ -405,6 +439,9 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M3_SHARED_SIBLING_ALLOCATION_PASS',
         'M4_MAF_DOCUMENTATION_PERSISTENCE_PASS',
         'M4_DISABLED_WORKER_PERSISTENCE_PASS',
+        'T04_HTTP_MAF_PASS',
+        'M4_E01_HTTP_MAF_PASS',
+        'M4_HTTP_TLS_AUTHORIZATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -438,6 +475,9 @@ GRANT eisc_runtime TO eisc_m2_probe;
         SharedSiblingAllocation = $true
         M4DocumentationPersistence = $true
         M4DisabledWorkerPersistence = $true
+        T04HttpMaf = $true
+        M4E01HttpMaf = $true
+        M4HttpTlsAuthorization = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

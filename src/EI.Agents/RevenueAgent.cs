@@ -34,7 +34,7 @@ public sealed class RevenueAgent
             throw new InvalidOperationException(
                 "Operation is not a revenue transition.");
 
-        return await _repository.ExecuteAsync(
+        return await _repository.ExecuteStableAsync(
             _identity, message, cancellationToken);
     }
 

@@ -32,7 +32,7 @@ public sealed class BillingAgent
             throw new InvalidOperationException(
                 "Operation is not a billing calculation.");
 
-        return await _repository.ExecuteAsync(
+        return await _repository.ExecuteStableAsync(
             _identity, message, cancellationToken);
     }
 

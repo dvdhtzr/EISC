@@ -9,6 +9,8 @@
     <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
     <ProjectReference Include="..\EI.Worker\EI.Worker.csproj" />
+    <ProjectReference Include="..\EI.Api\EI.Api.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\tests\seed\blobs\*.txt">

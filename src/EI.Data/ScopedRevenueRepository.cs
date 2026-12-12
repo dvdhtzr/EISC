@@ -1481,7 +1481,22 @@ public sealed class ScopedRevenueRepository
     public Task<RevenueResult> ExecuteAsync(
         RepositoryIdentity identity,
         RevenueCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        ExecuteCoreAsync(identity, command, false, ct);
+
+    // Public API callers need the original outcome retained in
+    // the committed receipt, not a replacement Replay outcome.
+    public Task<RevenueResult> ExecuteStableAsync(
+        RepositoryIdentity identity,
+        RevenueCommand command,
+        CancellationToken ct = default) =>
+        ExecuteCoreAsync(identity, command, true, ct);
+
+    private Task<RevenueResult> ExecuteCoreAsync(
+        RepositoryIdentity identity,
+        RevenueCommand command,
+        bool stableReplay,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -1500,13 +1515,14 @@ public sealed class ScopedRevenueRepository
             identity,
             command.CaseId,
             command.ServiceId,
-            s => Apply(s, command),
+            s => Apply(s, command, stableReplay),
             ct);
     }
 
     private static async Task<RevenueResult> Apply(
         Session s,
-        RevenueCommand command)
+        RevenueCommand command,
+        bool stableReplay)
     {
         var requestHash = Hash(new
         {
@@ -1565,8 +1581,9 @@ public sealed class ScopedRevenueRepository
             return previous with
             {
                 Outcome =
+                    stableReplay ||
                     previous.Outcome == "ReviewRequired"
-                        ? "ReviewRequired"
+                        ? previous.Outcome
                         : "Replay",
                 Replayed = true
             };

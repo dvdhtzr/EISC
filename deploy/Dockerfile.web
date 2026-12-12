@@ -16,7 +16,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
 WORKDIR /app
 COPY --from=build-dotnet /app/api ./
 COPY --from=build-web   /web/dist ./wwwroot
-ENV ASPNETCORE_URLS=http://0.0.0.0:8080
+# API host explicitly configures its HTTPS listener.
 USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "EI.Api.dll"]

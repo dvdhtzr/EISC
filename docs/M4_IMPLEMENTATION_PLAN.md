@@ -280,3 +280,104 @@ agent tools, locked schemas, HTTP authentication and API
 workflows remain within M4 and must still be implemented.
 
 M4 remains open.
+
+## Authenticated HTTP integration batch
+
+Accepted disabled-worker checkpoint:
+86f120a5b2e3f7d4bcef09e2312a1e9fbeee3fe7
+
+Local live PostgreSQL and MinIO qualification passed.
+The worker persisted exactly two disabled-AI audit records,
+denied runtime model enqueue, and passed restart/replay.
+All 10000 history pairs and 1000 tenant probes passed.
+
+The next implementation batch connects actual HTTPS API
+operations to the existing MAF and repository capabilities.
+
+Kestrel establishes TLS private-key possession. Exact locally
+provisioned SHA-256 leaf certificate pins map certificates to
+account identities. Current roles and case assignments remain
+subject to server-side database authorization.
+
+The trust model does not retrieve external certificates or CRLs.
+Revocation is by local removal of the trusted leaf mapping
+and restart. Certificate lifecycle and operator provisioning
+remain explicit production requirements.
+
+No forwarded identity headers or client-selected roles are trusted.
+
+Public health and status responses contain no case data.
+
+All implemented business writes require a nonblank idempotency
+key and a single strong quoted If-Match value. HTTP results
+exclude internal replay flags and preserve committed outcomes.
+
+The existing financial repository's ExecuteAsync contract
+remains unchanged. ExecuteStableAsync preserves the original
+stored outcome for HTTP replay.
+
+Financial case and service identifiers are untrusted selectors
+verified against persisted ownership and active assignments.
+
+The initial billing-day API supports original calculation.
+The dedicated safe refresh/day-binding contract remains open.
+
+The initial historical read returns authorized event history,
+not yet a complete multi-record case projection.
+
+Actual Kestrel acceptance exercises synthetic certificates,
+anonymous rejection, spoofed identity rejection, wrong roles,
+wrong case assignments, required headers, invalid versions,
+concurrent identical replays, conflicting retransmissions,
+and persisted effects.
+
+T04 uses the existing isolated financial acceptance case and
+actual persisted verified evidence. The first calculation now
+runs through HTTPS, MAF and the same revenue repository.
+The subsequent accepted M3 transition tests remain in place.
+
+The E01 HTTP scenario submits the fixture's event content
+with a structured F4 follow-up commitment in DEMO-001.
+It generates a new event identity and derived task without
+overwriting the historical E01 record.
+
+The existing network-none persistence runner uses the ASP.NET
+Core 9 runtime image for local Kestrel execution.
+Linux CI retains the actual socket tracing boundary.
+
+Remaining M4 work includes full revenue endpoint qualification,
+task closure, plan and consent operations, remaining agent
+catalog, locked schemas, general durable deterministic jobs,
+complete historical projections and consolidated qualification.
+
+No production certificate, password, real claim transmission,
+model provider or external service is introduced.
+
+M4 remains open.
+
+## Authenticated API qualification remediation
+
+The initial live API acceptance attempt established real
+Kestrel HTTPS startup and correct 401, 403, 400 and 428
+responses for the initial negative controls.
+
+The cross-case billing repository correctly denied access.
+MAF wrapped the UnauthorizedAccessException in a
+TargetInvocationException, which reached the HTTP boundary
+as an unrecognized exception and resulted in HTTP 500.
+
+The shared deterministic workflow boundary now unwraps
+reflection invocation exceptions before preserving and
+rethrowing the underlying exception.
+
+No authorization requirements, repository checks,
+certificate trust requirements or acceptance assertions
+have been relaxed.
+
+The live acceptance harness now retains runner output
+incrementally, including output preceding abnormal process
+termination. Both the Windows container runner and Linux
+socket-traced runner retain their existing isolation.
+
+Full live acceptance must pass before this implementation
+checkpoint can be committed.

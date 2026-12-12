@@ -23,7 +23,41 @@ internal static class DeterministicWorkflow
             input,
             cancellationToken: cancellationToken);
 
-        var outputs = run.NewEvents
+        var events = run.NewEvents.ToArray();
+
+        var error = events
+            .OfType<WorkflowErrorEvent>()
+            .FirstOrDefault();
+
+        if (error is not null)
+        {
+            if (error.Exception is { } exception)
+            {
+                // MAF invokes executor handlers through
+                // reflection. Preserve the underlying domain
+                // or repository exception and its stack trace.
+                // Do not treat invocation wrappers as new
+                // application-level failure categories.
+                while (exception is
+                    System.Reflection.TargetInvocationException
+                    {
+                        InnerException: { } inner
+                    })
+                {
+                    exception = inner;
+                }
+
+                System.Runtime.ExceptionServices
+                    .ExceptionDispatchInfo
+                    .Capture(exception)
+                    .Throw();
+            }
+
+            throw new InvalidOperationException(
+                "Workflow execution failed.");
+        }
+
+        var outputs = events
             .OfType<WorkflowOutputEvent>()
             .ToArray();
 

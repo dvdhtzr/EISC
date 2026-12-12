@@ -194,6 +194,9 @@ internal static partial class Program
 
             await VerifyM4DisabledWorkerAsync(
                 admin, password, context, original.Event.Id);
+
+            await VerifyM4HttpDocumentationAsync(
+                admin, password);
         }
         finally
         {

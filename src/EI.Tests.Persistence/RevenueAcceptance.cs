@@ -378,8 +378,8 @@ internal static partial class Program
                     ServiceId = "SVC-SC-001"
                 }));
 
-        var calculated = await repository.ExecuteAsync(
-            identity, create);
+        var calculated = await CreateRevenueThroughApiAsync(
+            admin, password, create);
 
         var expected04 = root
             .GetProperty("expected_results")

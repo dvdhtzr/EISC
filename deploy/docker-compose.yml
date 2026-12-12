@@ -98,10 +98,15 @@ services:
       Blobs__Endpoint: http://blobs:9000
       Ollama__Endpoint: http://ollama:11434
       Agency__IanaTimeZone: ${AGENCY_IANA_TZ:-America/New_York}
+      Api__ServerCertificatePath: /run/eisc-tls/server.pfx
+      Api__ServerCertificatePassword: ${EISC_TLS_PASSWORD:?set EISC_TLS_PASSWORD in .env}
+      Api__ClientBindingsPath: /run/eisc-tls/client-bindings.json
       Features__AiEnabled: "false"
     depends_on:
       db: { condition: service_healthy }
       blobs: { condition: service_healthy }
+    volumes:
+      - ${EISC_TLS_DIRECTORY:-./certs}:/run/eisc-tls:ro
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
     networks: [internal]
