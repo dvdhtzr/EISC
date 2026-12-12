@@ -9,8 +9,8 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.4 qualification) |
-| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | **Accepted and closed (#8)** |
+| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Authorized after final M3 closeout CI |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
@@ -158,6 +158,68 @@ The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The ima
 
 ## M3 — Billing and revenue cycle
 
+**Formal acceptance (2026-12-12):** The user authorized merging
+and formally closing M3 after all prescribed local and CI acceptance
+gates passed.
+
+- Implementation PR: https://github.com/dvdhtzr/EISC/pull/8
+- Accepted implementation head: ca6bc53dc4e6670b9c0e2b8d0605b4f9064fee00
+- Implementation PR CI: https://github.com/dvdhtzr/EISC/actions/runs/49013226136
+- Implementation merge: 5d3469fc737cedfc2f64c32ccd7417d9e76f5167
+- Implementation main CI: https://github.com/dvdhtzr/EISC/actions/runs/49015531582
+
+All six mandatory implementation PR and merged-main CI jobs passed.
+No acceptance criteria were waived.
+
+**Consolidated qualification:**
+
+- 39 unit tests passed.
+- 230 ordinary integration tests passed.
+- T04: five source events, 16 counted minutes, two service-coordination
+  units, 38.18 USD, zero speech visits.
+- T06: original paid amount of 38.18 USD preserved;
+  19.09 USD flagged for correction review.
+- T09: exactly one recorded event and one payment posting,
+  with durable replay and conflicting retransmission detection.
+- Concurrent submission and payment retransmission passed.
+- Shared sibling allocation: one 18-minute elapsed interval
+  apportioned as two nine-minute contributions.
+- Missing allocation membership held the calculation.
+- Authorization balance enforcement passed.
+- Immutable pre-submission recalculation history passed.
+- Live PostgreSQL and MinIO acceptance passed.
+- Audit-chain integrity passed.
+- Historical preservation: 10000/10000.
+- Tenant isolation: 1000/1000.
+- Linux socket-traced air-gap qualification passed.
+
+**Strict mutation qualification:** Stryker.NET 4.16.0 initially
+reported 490/745 actual kills (65.7718%). A coordinated test-only
+remediation raised the accepted local result to 659/745 actual
+kills (88.4564%), exceeding the unrounded 80% threshold.
+The remediation commit was ca6bc53dc4e6670b9c0e2b8d0605b4f9064fee00.
+Production source, mutation methodology, denominator and threshold
+were unchanged. Both M3 rule modules remain mandatory in the
+mutation gate. The independent CI mutation gate passed.
+
+**Retained safeguards:** The financial repository does not authorize
+real claim transmission, payment initiation, automatic refunds,
+unauthorized reversals or production signature verification.
+Verified-evidence ingestion remains a separate privileged trust
+boundary. Synthetic rates and policy terms are not approved
+production reimbursement policy. Ambiguous legacy balances and
+unresolved authorization-version opening balances fail closed.
+Previously submitted and paid records remain immutable.
+
+Existing MinIO security maintenance, licensing, reproducible binary
+provenance, production suitability and signed offline distribution
+requirements remain release blockers. Synthetic acceptance does not
+establish regulatory compliance or production readiness.
+
+M4 is authorized under its existing roadmap and specification.
+Begin only after the documentation closeout PR is merged and
+all six final main CI jobs pass.
+
 **Branch:** `claude/m3-billing`
 
 **Coordinated implementation batches:**
@@ -263,8 +325,9 @@ Both new M3 rule modules are explicitly required in the existing
 strict mutation report. The pinned tool, denominator, automatic-filter
 treatment, and unrounded 80% threshold remain unchanged.
 
-Consolidated qualification and all six mandatory CI jobs must pass
-before M3 is eligible for user-approved closure. Consolidated qualification remains M3.4.
+M3.4 consolidated qualification passed. The user authorized closure
+after all six mandatory implementation PR CI jobs passed.
+The formal acceptance record above documents the verified evidence.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).

@@ -85,46 +85,203 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Last merged milestone: M2 formally accepted and closed (PR #6).
-Accepted PR head: acd46fa02953fcae110a3e77f949090ee1453ddd
-Accepted merge commit: a4fd825dff09db776b4211f32873dcbf1fc2414c
-Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48997393323
-Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48998663691
-M1 mutation qualification: Stryker.NET 4.16.0; original accepted result 271/332 actual kills (81.6265%); threshold 80%; M2 regression gate passed.
-M2 qualification: 39 unit tests and 31 ordinary integration tests passed locally; live PostgreSQL and MinIO acceptance passed; 10,000 history pairs and 1,000 tenant probes passed; Linux socket-traced CI passed.
-Active branch: claude/m3-billing. M3.1 verified (40 tests). M3.2 revenue-cycle implementation verified (31 tests). M3.3A financial persistence schema and live schema qualification passed. Consolidated qualification remains pending.
-M2 closeout PR #7 merged. Final accepted main: 1a68529d2f51cda35f75835a2d53ca8c795a0388. Final CI: 49000022732. M3 PR not yet submitted.
-Acceptance tests: T01, T03, T05, T07 and T10 pass. T02 passes in the mandatory live persistence harness. T04 has behavioral implementation pending qualification. T06 and T09 have live persisted implementation evidence; consolidated M3 qualification remains pending. T08 and T11 remain intentionally skipped.
-Open TODOs: M3.3B scoped transactional revenue repository and live T06/T09 qualification passed. M3.4 qualification candidate includes live sibling-allocation acceptance and explicit mutation coverage for both M3 rule modules. Complete consolidated local validation and all six CI jobs before requesting closure approval. Preserve the accepted M3.1 calculation engine. Preserve all existing acceptance gates and security constraints. Production MinIO suitability, vulnerability maintenance, licensing, binary provenance and signed offline distribution remain release requirements. No production endpoint, real-user authentication or model invocation is enabled.
+Last accepted milestone: M3 formally accepted and closed (PR #8).
+Accepted implementation head: ca6bc53dc4e6670b9c0e2b8d0605b4f9064fee00
+Accepted implementation merge: 5d3469fc737cedfc2f64c32ccd7417d9e76f5167
+Implementation PR CI:
+https://github.com/dvdhtzr/EISC/actions/runs/49013226136
+Merged implementation main CI:
+https://github.com/dvdhtzr/EISC/actions/runs/49015531582
+
+Final documentation closeout CI is required before starting M4.
+The new-chat handoff will identify the actual final accepted main SHA.
+
+M0, M1, M2 and M3 are accepted.
+Previous accepted M2 final main:
+1a68529d2f51cda35f75835a2d53ca8c795a0388
+Previous M2 final CI: 49000022732.
+
+M3 consolidated qualification:
+39 unit tests and 230 integration tests passed locally.
+Stryker.NET 4.16.0: 659/745 actual kills (88.4564%).
+The strict 80% mutation threshold and denominator are unchanged.
+Both M3 rule modules are mandatory mutation-report modules.
+
+T01, T03, T04, T05, T07 and T10 pass ordinary acceptance tests.
+T02, T06 and T09 pass mandatory live persistence acceptance.
+T08 remains intentionally scheduled for M4.
+T11 remains intentionally scheduled for M6.
+
+T04 reproduces five events, 16 minutes, two SC units,
+38.18 USD and zero speech visits.
+T06 preserves the original 38.18 USD paid amount and flags
+19.09 USD for review without an unauthorized financial effect.
+T09 proves one event and one payment posting under retransmission.
+
+Live PostgreSQL and MinIO acceptance passed, including
+10000 randomized history pairs, 1000 tenant-isolation probes,
+authorization balance enforcement, shared sibling allocation,
+immutable revenue revisions, durable receipts and audit integrity.
+
+All six implementation PR and merged-main CI jobs passed,
+including Linux socket tracing and the independent mutation gate.
+
+M3 provides the deterministic billing and revenue engines and
+their scoped transactional persistence adapters.
+Reuse these implementations during M4.
+Do not replace them with parallel business logic.
+
+No production claim transmission, payment initiation, automatic
+refunds, unauthorized reversals, model invocation or production
+signature-verification workflow has been enabled.
+
+Verified-evidence ingestion remains a separate privileged trust
+boundary. Synthetic rates and policy fixtures are not production
+policy approval. Ambiguous historical opening balances fail closed.
+
+Production MinIO security maintenance, suitability, licensing,
+binary provenance and signed offline distribution remain
+explicit release requirements.
+
+Next authorized feature branch: claude/m4-maf.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Milestone: M3 — Billing and revenue cycle.
-Authorized branch: claude/m3-billing.
-Scope and exit criteria: docs/roadmap.md M3, docs/spec.md,
-and the authoritative synthetic acceptance fixture.
-Tests to unblock: T04, T06 and T09.
+Milestone: M4 — Microsoft Agent Framework wiring (no LLM).
+Authorized branch: claude/m4-maf.
+Authoritative scope: docs/roadmap.md M4 and docs/spec.md,
+especially sections 5, 6 and 7.
+Tests to unblock: T08.
+T04 must additionally pass through the actual API.
 
-Implementation sequence:
-1. Inspect existing domain billing contracts, interval eligibility,
-   policy snapshots, persistence mappings and DEMO-001 fixtures.
-2. Implement deterministic minute grouping, duplicate exclusion,
-   shared-sibling proration, overlap holds, unit and amount calculation.
-3. Implement validate, hold, release, submit, remittance and correction
-   transitions, retaining original paid and submitted records.
-4. Persist exact rate and policy snapshots, correction lineage,
-   authorization balances, idempotency receipts and audit evidence.
-5. Unblock T04, T06 and T09 with genuine behavioral assertions.
-6. Verify the golden worked example: 16 minutes, 2 units, $38.18;
-   preserve the original $38.18 paid and flag $19.09 for review.
-7. Perform consolidated local qualification and require all six CI jobs,
-   retaining M1 mutation testing and M2 live persistence acceptance.
+Before implementation:
 
-Use deterministic C# only. Synthetic rate fixtures are not production
-policy approval. Do not introduce API endpoints, MAF orchestration,
-frontend functionality or model invocation ahead of their milestones.
+1. Verify the final accepted main commit and all six final
+   closeout CI jobs. Verify the local branch and clean working tree.
+2. Read the full specification, roadmap, persistent handoff,
+   README, repository-specific instructions, project files,
+   CI configuration, acceptance fixtures and existing adapters.
+3. Inspect the existing EI.Agents, EI.Api and EI.Worker stubs.
+   Verify the actual Microsoft Agent Framework package contracts
+   against authoritative documentation. Choose a compatible pinned
+   .NET 9 package version; do not guess current API signatures.
+4. Propose a coordinated M4 implementation sequence consistent
+   with the existing approved scope. Reuse accepted infrastructure.
+
+Required agent catalog:
+
+- IntakeAgent
+- EvaluationAgent
+- StaffingAgent
+- DocumentationAgent
+- BillingAgent
+- RevenueAgent
+- ReviewAgent
+- TransitionAgent
+- AuditAgent
+- DraftingAgent, disabled implementation only
+
+The deterministic agents must execute through genuine Microsoft
+Agent Framework orchestration, not a parallel custom framework.
+They compose deterministic tool calls without model inference.
+Use versioned agent contracts and structured outputs as required
+by the specification.
+
+DraftingAgent must return {"ai_disabled": true} without invoking
+Ollama. Preserve the locked drafting.v1 prompt and schema.
+M4 must not implement AI-generated drafting.
+
+Required tool contracts:
+
+- Authenticated CallContext: actor, roles, agency and purpose.
+- Enforce case assignment, record scope and least privilege.
+- JSON-schema-bound inputs and outputs.
+- Deterministic C# business operations.
+- Transactional commits, returning committed state.
+- Idempotency-Key and If-Match semantics.
+- Durable request replay and conflict detection.
+- Audit records for actor, purpose, operation and target.
+- No caller-controlled verification or authorization assertions.
+
+Do not treat supplied user IDs, roles or agency headers as proof
+of authentication. Establish a genuine trusted execution boundary.
+Full production session authentication and Argon2id/TOTP UI
+remain scheduled for M5; do not bypass authorization in M4
+to compensate for capabilities that are not yet implemented.
+
+Reuse ScopedEventRepository, ScopedRevenueRepository,
+BillingCalculationRules, RevenueCycleRules, the existing EF Core
+context, RLS, evidence registry, history and audit infrastructure.
+Avoid nested independent commits that break atomic tool behavior.
+
+Worker:
+
+Implement the BackgroundService orchestration host using MAF.
+Use explicit durable workflow/job identities and safe cancellation,
+retry, replay and shutdown semantics appropriate to the specification.
+A disabled AI job must be dropped with an auditable reason.
+The worker must not contact a model during M4.
+
+API:
+
+Implement the approved internal minimal API scope in spec section 7,
+excluding AI routes. Every write endpoint requires Idempotency-Key
+and If-Match. Exact replay returns the stored response. Conflicting
+identity reuse and stale versions must fail without additional effects.
+Use authoritative repository state, not caller-supplied snapshots.
+
+Reconcile the endpoint catalog with the scheduled M5-M8 functionality
+in the implementation plan. Explicitly document unavailable later-stage
+operations and fail closed. Do not claim unfinished export, authentication,
+corpus-ingestion, release or AI functionality is implemented.
+
+Mandatory M4 acceptance:
+
+- T08: AI disabled means zero model calls queued or executed.
+- Exercise the actual DraftingAgent and worker queue-drop path.
+- Retain the two required auditable disabled-AI events.
+- Prove that no model transport is contacted.
+- Exercise the actual HTTP/API authorization boundary.
+- Demonstrate mandatory Idempotency-Key and If-Match handling
+  and stable replay of every write endpoint.
+- Seed DEMO-001; POST /cases/DEMO-001/events for E01;
+  verify the appropriate persisted task appears.
+- T04 passes through the actual API and deterministic billing
+  orchestration: 16 minutes, two units, 38.18 USD, zero speech visits.
+- Preserve all accepted M1-M3 scenarios and invariants.
+- Pass the existing strict mutation gate without weakening it.
+- Pass live PostgreSQL/MinIO acceptance and Linux socket tracing.
+- Pass all six mandatory CI jobs.
+
+Do not use paid inference, cloud APIs, external runtime services,
+cloud identity, telemetry or storage.
+Keep AI off. Only local Ollama may be used in its scheduled milestone.
+No new outbound runtime network access is authorized.
+
+Do not introduce production financial transmissions or prematurely
+implement M5 React UI, M6 drafting, M7 audit export/retention
+or M8 packaging and release capabilities.
+
+Perform coordinated implementation batches, not disconnected
+one-off changes. Consolidate local validation at meaningful
+acceptance boundaries. Do not repeatedly rerun accepted tests
+without a concrete regression or dependency requiring it.
+
+Use one inline, self-contained, copy-and-paste PowerShell script
+at a time. The user runs Windows-local commands. Do not provide
+downloadable patches or require manual source-file editing.
+Use Windows PowerShell 5.1-compatible commands, check native exit
+codes, verify exact source preconditions, and avoid embedded native
+CLI quoting and empty JSON-array pitfalls.
+
+Record actual attribution:
+Assisted-by: ChatGPT (OpenAI)
+
+Continue routine authorized M4 implementation without repeatedly
+requesting permission. Do not merge or formally close M4 until
+all required gates pass and the user explicitly approves closure.
 
 ===========================================================
 How to validate locally
