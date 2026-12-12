@@ -56,6 +56,14 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON task
 TO eisc_runtime;
 
+-- AI is disabled throughout M4.
+-- Runtime code cannot enqueue or modify a model job.
+GRANT SELECT ON draft_job, draft_decision
+TO eisc_runtime;
+
+GRANT INSERT ON draft_decision
+TO eisc_runtime;
+
 GRANT EXECUTE ON FUNCTION
     effective_as_of(text, timestamptz)
 TO eisc_runtime;

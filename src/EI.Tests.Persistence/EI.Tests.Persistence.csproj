@@ -8,6 +8,7 @@
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
     <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
+    <ProjectReference Include="..\EI.Worker\EI.Worker.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\tests\seed\blobs\*.txt">

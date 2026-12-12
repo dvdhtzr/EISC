@@ -226,3 +226,57 @@ consolidated acceptance.
 
 No full M4.1, M4.2, T08 or M4 acceptance is claimed from
 a successful intermediate build.
+
+## Durable disabled-AI worker batch
+
+Trusted tools checkpoint:
+1fa6182411c6b7904b8431a4b7eb25ab80fe4458
+
+The complete solution built and five certificate-identity
+tests passed. Actual TLS authentication and live persistence
+qualification remained open at that checkpoint.
+
+Implement the disabled-AI worker before completing the
+remaining deterministic agent catalog. This is a sequencing
+refinement within M4, not a change to milestone scope.
+
+The M4 disabled queue uses two append-only SQL-managed tables:
+draft_job and draft_decision. Both have forced tenant RLS.
+
+New drafting admissions are rejected without inserting a
+queue entry. The runtime database role has no INSERT privilege
+on draft_job. Previously queued synthetic jobs are introduced
+only by privileged disposable fixture preparation.
+
+Draft decisions and audit records commit atomically.
+The accepted agency history lock serializes short,
+deterministic, model-free disposition transactions.
+
+The BackgroundService invokes the real MAF DraftingAgent.
+Terminal decisions are durable, immutable and excluded from
+subsequent dispatch. Interrupted transactions roll back.
+
+A dedicated noninteractive workflow_worker account is used
+for system-generated drop audit records. It has no interactive
+credentials and cannot authorize coordinator or biller tools.
+
+Compose hosts receive a separate runtime connection string
+instead of migration-owner credentials. The worker fails
+closed if runtime credentials, agency or its provisioned
+system identity are missing. No production credentials are
+created or invented by this batch.
+
+The live acceptance harness now requires both the M4
+documentation persistence marker and the disabled-worker
+persistence marker. Tenant fuzzing includes the new tables.
+
+T08's local persisted behavior is qualified only when the
+actual harness passes. Final T08 acceptance additionally
+requires consolidated deterministic workflow behavior and
+Linux socket-traced runtime isolation.
+
+The general deterministic job dispatch system, remaining
+agent tools, locked schemas, HTTP authentication and API
+workflows remain within M4 and must still be implemented.
+
+M4 remains open.

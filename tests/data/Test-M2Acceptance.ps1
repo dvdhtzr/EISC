@@ -403,6 +403,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M3_AUTHORIZATION_BALANCE_PASS',
         'M3_REVENUE_REPOSITORY_PASS',
         'M3_SHARED_SIBLING_ALLOCATION_PASS',
+        'M4_MAF_DOCUMENTATION_PERSISTENCE_PASS',
+        'M4_DISABLED_WORKER_PERSISTENCE_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -434,6 +436,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
         T09 = $true
         AuthorizationBalance = $true
         SharedSiblingAllocation = $true
+        M4DocumentationPersistence = $true
+        M4DisabledWorkerPersistence = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

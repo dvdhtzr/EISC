@@ -191,6 +191,9 @@ internal static partial class Program
 
             Console.WriteLine(
                 "M4_MAF_DOCUMENTATION_PERSISTENCE_PASS");
+
+            await VerifyM4DisabledWorkerAsync(
+                admin, password, context, original.Event.Id);
         }
         finally
         {
