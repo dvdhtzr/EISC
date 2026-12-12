@@ -9,7 +9,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.4 qualification) |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
@@ -159,6 +159,112 @@ The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The ima
 ## M3 — Billing and revenue cycle
 
 **Branch:** `claude/m3-billing`
+
+**Coordinated implementation batches:**
+
+1. M3.1: deterministic billing calculations and T04.
+2. M3.2: revenue-cycle transitions and correction review.
+3. M3.3: transactional persistence, snapshots, balances, idempotency and audit.
+4. M3.4: consolidated qualification and formal closure.
+
+M3.1 reuses CaseSnapshot, PolicyRule, AgencyTimeProvider and
+BillingHoldRules. Billing policy and rate snapshots are explicit inputs.
+Verified duplicate resolution and allocation evidence are required.
+Unresolved overlaps, unspecified unit bands and fractional minutes
+without an applicable policy hold the calculation. Held calculations
+return no releasable financial amount or units.
+
+Synthetic rates, eligibility terms and local-midnight splitting rules
+are acceptance inputs, not production policy approval. Cross-case
+sibling allocation consistency, authoritative evidence binding,
+authorization balances, and transactional financial effects remain
+M3.2/M3.3 responsibilities.
+
+M3.1 focused verification passed (40 tests), local implementation
+commit 2d23f79d858939cf2976a81ba21dbd6712da0012.
+
+M3.2 introduces immutable deterministic revenue-line transitions:
+validate, hold, release, submit, record remittance, reconcile and
+create separate signed-correction review records.
+
+Eligibility is rechecked before release and submission. The proposed
+authorization balance effect is explicit but is not persisted by the
+pure rules. Submitted amounts and recorded payments remain unchanged
+when a correction is created.
+
+Payment identity conflicts produce a review result without a second
+financial effect. Durable request identities, transactional concurrency,
+actor authorization, authoritative evidence resolution, and global
+remittance uniqueness remain M3.3 responsibilities.
+
+The T06 correction inputs explicitly describe a synthetic variant of
+DEMO-001. They do not establish a production correction policy.
+Fractional computed minutes cannot enter the integer-minute billing
+record without a separately authorized representation policy.
+
+M3.2 focused verification passed (31 tests), local implementation
+commit 59308bf6e48e8180a47c9f95f736ffae2b8a51c7.
+
+M3.3 is implemented in two coordinated batches:
+
+- M3.3A: immutable revenue schema, exact policy and rate references,
+  correction lineage, request identities, payment postings, unit
+  consumption, restricted evidence registry, RLS, and live schema tests.
+- M3.3B: scoped transactional repository executing M3.1/M3.2 rules
+  against persisted facts; authoritative evidence lookup; role,
+  assignment and purpose enforcement; durable T06 and T09.
+
+The existing billing_line and authorization histories are protected
+against modification. Authorization consumption is recorded separately,
+not by mutating the authorization version. Legacy financial records
+with an ambiguous opening balance require explicit reconciliation.
+
+Revenue history tables are explicitly SQL-managed, following the
+existing synthetic_fixture migration pattern. The EF entity model
+is unchanged. Runtime evidence insertion is deliberately prohibited.
+
+The original DEMO-001 seed financial history remains intact.
+The embedded JSON is synchronized with the extended acceptance fixture,
+and synthetic rate and policy snapshots are persisted explicitly.
+
+M3.3A live schema qualification passed, including the isolated PostgreSQL/MinIO harness, financial constraints, 10000 history pairs, and 1000 tenant probes. M3.3B implements the scoped transactional revenue repository.
+Commands contain identifiers, operation, expected revision and request
+identity, never caller-supplied financial amounts or verification flags.
+
+The repository resolves case/service-bound evidence, requires a biller
+account with a current billing assignment, replays immutable rule inputs,
+rechecks current calculation and eligibility before submission, and
+commits financial revisions, unit consumption, remittance postings,
+request receipts and the existing audit chain atomically.
+
+Pre-submission calculation refresh preserves earlier revisions.
+Submitted lines cannot be recalculated in place.
+
+Signed correction and event/payment retransmission acceptance execute
+against live PostgreSQL and MinIO. The top-level T06 and T09 placeholders
+are replaced by mandatory live persistence acceptance, following T02.
+
+Evidence registry insertion remains a separate privileged trust boundary.
+The synthetic fixture simulates authorized verification; it is not a
+production signature-validation or evidence-ingestion implementation.
+
+Cross-case sibling allocations require explicit shared evidence,
+matching elapsed intervals, distinct children, complete membership,
+and exact allocation totals. Ambiguous multiple-case histories for the
+same child and unreconciled authorization-version opening balances fail
+closed. Competing applicable policy versions require review.
+
+M3.3B live repository qualification passed, including durable T06 and T09, concurrent submission and payment retransmission, authorization balance enforcement, pre-submission recalculation history, audit integrity, and retained M2 acceptance. M3.4 consolidated qualification candidate includes mandatory live
+shared-sibling allocation acceptance. Incomplete shared membership
+must hold; complete equal allocation divides one 18-minute interval
+into two nine-minute contributions without duplicate elapsed time.
+
+Both new M3 rule modules are explicitly required in the existing
+strict mutation report. The pinned tool, denominator, automatic-filter
+treatment, and unrounded 80% threshold remain unchanged.
+
+Consolidated qualification and all six mandatory CI jobs must pass
+before M3 is eligible for user-approved closure. Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).

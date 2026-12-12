@@ -122,14 +122,16 @@ public class AcceptanceTests
     [Fact]
     public void T03_Missing_Health_Evidence_Blocks_Packet() => M1AcceptanceScenarios.T03();
 
-    [Fact(Skip = "M3: billing minutes — 2 calls + voicemail + written update + filing = 5 events, 16 min, 2 SC units, 0 speech visits.")]
-    public void T04_Minute_Counting_Yields_Two_Units_No_Speech_Visit() { }
+    [Fact]
+    public void T04_Minute_Counting_Yields_Two_Units_No_Speech_Visit() =>
+        M3BillingScenarios.T04();
 
     [Fact]
     public void T05_Day_On_Hold_Without_Verified_Interval() => M1AcceptanceScenarios.T05();
 
-    [Fact(Skip = "M3: correction after payment — preserves $38.18 paid; flags $19.09 for review.")]
-    public void T06_Signed_Correction_After_Payment_Preserves_Original_And_Flags_Difference() { }
+    // T06 is executed against live PostgreSQL and MinIO by
+    // EI.Tests.Persistence. The mandatory live acceptance
+    // harness requires T06_PERSISTED_ACCEPTANCE_PASS.
 
     [Fact]
     public void T07_Written_Opt_Out_Blocks_Notification() => M1AcceptanceScenarios.T07();
@@ -137,8 +139,10 @@ public class AcceptanceTests
     [Fact(Skip = "M4: AI off — zero model calls queued or run; two audit events.")]
     public void T08_Ai_Disabled_Means_No_Model_Calls() { }
 
-    [Fact(Skip = "M3: idempotency — one event + one payment posting; conflicting reuse flagged for review.")]
-    public void T09_Retransmits_Collapse_To_One_Event_And_One_Posting() { }
+    // T09 executes the actual event and revenue repositories
+    // against PostgreSQL, including concurrent payment retries.
+    // The mandatory live harness requires
+    // T09_PERSISTED_ACCEPTANCE_PASS.
 
     [Fact]
     public void T10_Parent_Signed_Reduction_Does_Not_Alter_Authorization_Until_Effective() => M1AcceptanceScenarios.T10();

@@ -97,6 +97,8 @@ try {
         'ConsentRules.cs'
         'TransitionRules.cs'
         'AuthorizationRules.cs'
+        'BillingCalculationRules.cs'
+        'RevenueCycleRules.cs'
     )
 
     $Rows = @(

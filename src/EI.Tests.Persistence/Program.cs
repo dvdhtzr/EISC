@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace EI.Tests.Persistence;
 
-internal static class Program
+internal static partial class Program
 {
     private const string Agency = "AGY-A";
     private const string CaseId = "DEMO-001";
@@ -98,6 +98,8 @@ internal static class Program
         await VerifyBlobsAsync(admin);
         await VerifyRepositoryAsync(admin, password);
         await VerifyT02Async(admin);
+        await VerifyRevenueAsync(admin, password);
+        await VerifySiblingAllocationAsync(admin, password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),
