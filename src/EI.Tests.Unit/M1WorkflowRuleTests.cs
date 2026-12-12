@@ -364,11 +364,47 @@ public sealed class M1WorkflowRuleTests
                     new DateOnly(2027, 8, 31)))
         };
 
-        var policy = Policy("transition", 1, false);
+        PolicyRule TransitionPolicy(
+            IEnumerable<CpseEligibilityBand> entries,
+            int lateDays = 90,
+            RecordStamp? stamp = null)
+        {
+            var json = System.Text.Json.JsonSerializer.Serialize(
+                new
+                {
+                    late_referral_days_before_birthday = lateDays,
+                    cpse_eligibility_bands = entries.Select(b => new
+                    {
+                        birth_start = b.BirthDates.Start,
+                        birth_end = b.BirthDates.End,
+                        eligibility_start = b.EligibilityDates.Start,
+                        eligibility_end = b.EligibilityDates.End
+                    }).ToArray()
+                });
+
+            return new PolicyRule(
+                "POL-TRANSITION",
+                "SYNTHETIC",
+                "transition",
+                "SYNTHETIC-TRANSITION-POLICY",
+                "fixture",
+                new DateOnly(2026, 1, 1),
+                null,
+                json,
+                1,
+                stamp ?? Stamp);
+        }
+
+        CaseRecord ReferralOn(DateOnly day) =>
+            new(
+                Case.Id, Case.ChildId, Case.EiNumber, day,
+                Case.AssignedCoordinatorId, Case.Status, Stamp);
+
+        var policy = TransitionPolicy(bands);
         var cutoff = birthday.AddDays(-90);
 
         var result = TransitionRules.Schedule(
-            birth, cutoff, Today, policy, bands, 90);
+            ReferralOn(cutoff), birth, Today, policy);
 
         Assert.Equal(
             new DateOnly(2026, 6, 4),
@@ -386,18 +422,51 @@ public sealed class M1WorkflowRuleTests
         Assert.False(result.LateReferral);
 
         Assert.True(TransitionRules.Schedule(
-            birth, cutoff.AddDays(1), Today,
-            policy, bands, 90).LateReferral);
+            ReferralOn(cutoff.AddDays(1)),
+            birth, Today, policy).LateReferral);
+
+        Assert.Equal("POL-TRANSITION", result.PolicyId);
+        Assert.Equal(1, result.PolicyVersion);
+        Assert.Equal(
+            "SYNTHETIC-TRANSITION-POLICY",
+            result.SourceDocumentId);
+
+        Assert.Equal("fixture", result.SourceSection);
 
         Assert.Throws<ArgumentException>(() =>
             TransitionRules.Schedule(
-                birth, Today, Today, policy,
-                Array.Empty<CpseEligibilityBand>(), 90));
+                ReferralOn(Today), birth, Today,
+                TransitionPolicy(
+                    Array.Empty<CpseEligibilityBand>())));
 
         Assert.Throws<ArgumentException>(() =>
             TransitionRules.Schedule(
-                birth, Today, Today, policy,
-                new[] { bands[0], bands[0] }, 90));
+                ReferralOn(Today), birth, Today,
+                TransitionPolicy(
+                    new[] { bands[0], bands[0] })));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            TransitionRules.Schedule(
+                ReferralOn(Today), birth, Today,
+                TransitionPolicy(bands, 0)));
+
+        Assert.Throws<ArgumentException>(() =>
+            TransitionRules.Schedule(
+                ReferralOn(Today), birth, Today,
+                TransitionPolicy(
+                    bands,
+                    stamp: new RecordStamp(
+                        "OTHER-AGENCY", Now, "OSC-001"))));
+
+        Assert.Throws<ArgumentException>(() =>
+            TransitionRules.Schedule(
+                ReferralOn(Today), birth,
+                new DateOnly(2025, 12, 31), policy));
+
+        Assert.Throws<ArgumentException>(() =>
+            TransitionRules.Schedule(
+                ReferralOn(Today), birth, Today,
+                Policy("wrong_activity", 1, false)));
     }
 
     [Fact]
@@ -453,7 +522,8 @@ public sealed class M1WorkflowRuleTests
 
         var request = new ParentSignedChange(
             "AGY-A", "SPEECH", "AUTH-001", 1,
-            Now.AddDays(-2), "PRN-001", "SIGNATURE");
+            Now.AddDays(-2), "PRN-001", "SIGNATURE",
+            "1x weekly", true, true);
 
         var replacement = new AuthorizationRecord(
             current.Id, current.ServiceId,
@@ -463,7 +533,7 @@ public sealed class M1WorkflowRuleTests
         var approval = new ApprovedAuthorizationChange(
             replacement, Today,
             Now.AddDays(-1), Now,
-            "EIOD-001", "APPROVAL", true);
+            "EIOD-001", "APPROVAL", true, request);
 
         AuthorizationDecision Evaluate(
             ApprovedAuthorizationChange? item,
@@ -494,6 +564,64 @@ public sealed class M1WorkflowRuleTests
         Assert.Same(replacement,
             Evaluate(approval, Today, Now).Current);
 
+        Assert.Equal(
+            "approved_change_effective",
+            Evaluate(approval, Today, Now).Reason);
+
+        Assert.Equal(
+            "awaiting_approved_change",
+            Evaluate(null, Today, Now).Reason);
+
+        Assert.Equal(
+            "change_not_yet_effective",
+            Evaluate(
+                approval, Today.AddDays(-1), Now).Reason);
+
+        Assert.Equal(
+            "approval_not_yet_known",
+            Evaluate(
+                approval, Today, Now.AddTicks(-1)).Reason);
+
+        Assert.Equal(
+            "approval_evidence_invalid",
+            Evaluate(
+                approval with { ApprovalVerified = false },
+                Today, Now).Reason);
+
+        foreach (var invalid in new[]
+        {
+            request with { SignatureVerified = false },
+            request with { SignerAuthorized = false },
+            request with { RequestedFrequency = "" },
+            request with { SignerId = "" },
+            request with { EvidenceBlobId = "" },
+            request with { SignedAt = Now.AddSeconds(1) }
+        })
+        {
+            var result = AuthorizationRules.Evaluate(
+                current, invalid, approval, Today, Now);
+
+            Assert.Same(current, result.Current);
+            Assert.False(result.ChangeEffective);
+            Assert.Equal(
+                "signature_evidence_pending", result.Reason);
+        }
+
+        var wrongRequest = Evaluate(
+            approval with
+            {
+                SignedRequest = request with
+                {
+                    RequestedFrequency = "3x weekly"
+                }
+            },
+            Today, Now);
+
+        Assert.Same(current, wrongRequest.Current);
+        Assert.False(wrongRequest.ChangeEffective);
+        Assert.Equal(
+            "approval_request_mismatch", wrongRequest.Reason);
+
         Assert.Throws<ArgumentException>(() =>
             Evaluate(
                 approval with
@@ -506,6 +634,132 @@ public sealed class M1WorkflowRuleTests
 
         Assert.Equal(40, current.BalanceUnits);
         Assert.Equal(1, current.Version);
+    }
+
+    [Fact]
+    public void Consent_decisions_preserve_stable_reasons()
+    {
+        var request = Request();
+        var consent = Consent();
+        var evidence = Evidence();
+
+        Assert.Equal(
+            "explicit_verified_consent",
+            ConsentRules.Evaluate(
+                request, consent, evidence).Reason);
+
+        Assert.Equal(
+            "explicit_fields_required",
+            ConsentRules.Evaluate(
+                request with { Fields = Array.Empty<string>() },
+                consent, evidence).Reason);
+
+        Assert.Equal(
+            "explicit_fields_required",
+            ConsentRules.Evaluate(
+                request with { Fields = new[] { " " } },
+                consent, evidence).Reason);
+
+        Assert.Equal(
+            "no_consent",
+            ConsentRules.Evaluate(
+                request, null, evidence).Reason);
+
+        Assert.Equal(
+            "scope_mismatch",
+            ConsentRules.Evaluate(
+                request with { ServiceId = "OTHER" },
+                consent, evidence).Reason);
+
+        Assert.Equal(
+            "not_yet_signed",
+            ConsentRules.Evaluate(
+                request with { AsOf = Now.AddDays(-3) },
+                consent, evidence).Reason);
+
+        Assert.Equal(
+            "revoked",
+            ConsentRules.Evaluate(
+                request, Consent(Now), evidence).Reason);
+
+        Assert.Equal(
+            "consent_evidence_not_verified",
+            ConsentRules.Evaluate(
+                request, consent, null).Reason);
+    }
+
+    [Fact]
+    public void Billing_hold_results_preserve_specific_reasons()
+    {
+        var end = Now.AddMinutes(5);
+        var entry = Contact(Now, end);
+
+        var snapshot = new CaseSnapshot(
+            Case, new[] { entry });
+
+        var missing = BillingHoldRules.Evaluate(
+            snapshot,
+            new[] { "UNKNOWN" },
+            Array.Empty<VerifiedIntervalEvidence>());
+
+        Assert.Equal(
+            "unknown_event",
+            Assert.Single(missing.Holds).Reason);
+
+        var unverified = BillingHoldRules.Evaluate(
+            snapshot,
+            new[] { entry.Id, entry.Id },
+            Array.Empty<VerifiedIntervalEvidence>());
+
+        var hold = Assert.Single(unverified.Holds);
+
+        Assert.Equal(entry.Id, hold.EventId);
+        Assert.Equal("interval_not_verified", hold.Reason);
+        Assert.True(unverified.OnHold);
+    }
+
+    [Fact]
+    public void Transition_without_opt_out_preserves_all_work()
+    {
+        var work = new[]
+        {
+            new TransitionWork(
+                "NOTIFY", TransitionWorkKind.CpseNotification),
+            new TransitionWork(
+                "FAMILY", TransitionWorkKind.FamilyPlanning)
+        };
+
+        var result = TransitionRules.EvaluateNotification(
+            Case, Now, Array.Empty<WrittenOptOut>(), work);
+
+        Assert.True(result.NotificationAllowed);
+        Assert.Equal("no_effective_opt_out", result.Reason);
+        Assert.Empty(result.BlockedWork);
+        Assert.Equal(work, result.ContinuingWork.ToArray());
+    }
+
+    [Fact]
+    public void Health_evidence_decision_reports_exact_reason()
+    {
+        var evidence = new HealthEvidence(
+            "AGY-A", Case.Id, "HEALTH", "BLOB", true, true);
+
+        var accepted = EvaluationRules.EvaluateHealthEvidence(
+            Case, new[] { evidence }, "OSC-001");
+
+        Assert.False(accepted.Blocked);
+        Assert.Null(accepted.Reason);
+        Assert.Null(accepted.FollowupOwnerId);
+
+        var missingId = EvaluationRules.EvaluateHealthEvidence(
+            Case,
+            new[] { evidence with { EvidenceId = "" } },
+            "OSC-001");
+
+        Assert.True(missingId.Blocked);
+        Assert.Equal(
+            "missing_signed_health_evidence", missingId.Reason);
+        Assert.Equal("OSC-001", missingId.FollowupOwnerId);
     }
 
     [Fact]

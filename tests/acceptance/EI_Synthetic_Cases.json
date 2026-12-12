@@ -100,6 +100,7 @@
       "original_version": 1,
       "original_units": 40,
       "replacement_units": 20,
+      "requested_frequency": "1x weekly",
       "parent_signed_at": "2026-10-26T09:00:00-04:00",
       "approval_at": "2026-10-28T09:00:00-04:00",
       "effective_on": "2026-11-01"

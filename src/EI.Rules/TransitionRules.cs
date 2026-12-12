@@ -45,20 +45,47 @@ public sealed record TransitionDecision(
 public static class TransitionRules
 {
     public static TransitionSchedule Schedule(
+        CaseRecord caseRecord,
         DateOnly birthDate,
-        DateOnly referralDate,
         DateOnly policyDate,
-        PolicyRule policy,
-        IEnumerable<CpseEligibilityBand> bands,
-        int lateReferralDaysBeforeBirthday)
+        PolicyRule policy)
     {
+        ArgumentNullException.ThrowIfNull(caseRecord);
         ArgumentNullException.ThrowIfNull(policy);
-        ArgumentNullException.ThrowIfNull(bands);
 
         if (policy.Activity != "transition" ||
+            policy.Stamp.AgencyId != caseRecord.Stamp.AgencyId ||
             !policy.AppliesOn(policyDate))
             throw new ArgumentException(
                 "Transition policy not applicable.");
+
+        using var document =
+            System.Text.Json.JsonDocument.Parse(policy.RuleJson);
+
+        var root = document.RootElement;
+
+        var lateReferralDaysBeforeBirthday = root
+            .GetProperty("late_referral_days_before_birthday")
+            .GetInt32();
+
+        static DateOnly ReadDay(
+            System.Text.Json.JsonElement band,
+            string property) =>
+            DateOnly.ParseExact(
+                band.GetProperty(property).GetString()!,
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        var bands = root.GetProperty("cpse_eligibility_bands")
+            .EnumerateArray()
+            .Select(b => new CpseEligibilityBand(
+                new DateWindow(
+                    ReadDay(b, "birth_start"),
+                    ReadDay(b, "birth_end")),
+                new DateWindow(
+                    ReadDay(b, "eligibility_start"),
+                    ReadDay(b, "eligibility_end"))))
+            .ToArray();
 
         if (lateReferralDaysBeforeBirthday <= 0)
             throw new ArgumentOutOfRangeException(
@@ -85,7 +112,7 @@ public static class TransitionRules
                 birthday.AddDays(-90)),
             birthday.AddDays(-120),
             cutoff,
-            referralDate > cutoff,
+            caseRecord.ReferralDate > cutoff,
             policy.Id,
             policy.Version,
             policy.SourceDocumentId,

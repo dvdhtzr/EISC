@@ -9,7 +9,10 @@ public sealed record ParentSignedChange(
     int CurrentVersion,
     DateTimeOffset SignedAt,
     string SignerId,
-    string EvidenceBlobId);
+    string EvidenceBlobId,
+    string RequestedFrequency,
+    bool SignatureVerified,
+    bool SignerAuthorized);
 
 public sealed record ApprovedAuthorizationChange(
     AuthorizationRecord Replacement,
@@ -18,7 +21,8 @@ public sealed record ApprovedAuthorizationChange(
     DateTimeOffset SystemKnownAt,
     string ApproverId,
     string ApprovalEvidenceBlobId,
-    bool ApprovalVerified);
+    bool ApprovalVerified,
+    ParentSignedChange SignedRequest);
 
 public sealed record AuthorizationDecision(
     AuthorizationRecord Current,
@@ -46,11 +50,17 @@ public static class AuthorizationRules
 
         if (request.SignedAt > knownAsOf ||
             string.IsNullOrWhiteSpace(request.SignerId) ||
-            string.IsNullOrWhiteSpace(request.EvidenceBlobId))
+            string.IsNullOrWhiteSpace(request.EvidenceBlobId) ||
+            string.IsNullOrWhiteSpace(request.RequestedFrequency) ||
+            !request.SignatureVerified ||
+            !request.SignerAuthorized)
             return new(current, false, "signature_evidence_pending");
 
         if (approval is null)
             return new(current, false, "awaiting_approved_change");
+
+        if (approval.SignedRequest != request)
+            return new(current, false, "approval_request_mismatch");
 
         var replacement = approval.Replacement;
 

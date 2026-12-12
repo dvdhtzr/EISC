@@ -371,7 +371,57 @@ public sealed record BillingLineRecord(
     string? HoldReason,
     decimal? PaidAmount,
     string? RemittanceId,
-    RecordStamp Stamp);
+    RecordStamp Stamp)
+{
+    public string Id { get; } =
+        DomainGuard.Required(Id, nameof(Id));
+
+    public string CaseId { get; } =
+        DomainGuard.Required(CaseId, nameof(CaseId));
+
+    public string ServiceId { get; } =
+        DomainGuard.Required(ServiceId, nameof(ServiceId));
+
+    public string AuthorizationId { get; } =
+        DomainGuard.Required(
+            AuthorizationId, nameof(AuthorizationId));
+
+    public DateOnly ServiceDate { get; } = ServiceDate;
+
+    public int ComputedMinutes { get; } =
+        NonNegative(ComputedMinutes, nameof(ComputedMinutes));
+
+    public int CountedMinutes { get; } =
+        NonNegative(CountedMinutes, nameof(CountedMinutes));
+
+    public int Units { get; } =
+        NonNegative(Units, nameof(Units));
+
+    public string RateVersion { get; } =
+        DomainGuard.Required(RateVersion, nameof(RateVersion));
+
+    // Monetary eligibility and correction semantics belong to M3.
+    public decimal Amount { get; } = Amount;
+
+    public string? SubmissionId { get; } =
+        DomainGuard.Optional(SubmissionId, nameof(SubmissionId));
+
+    public string? HoldReason { get; } =
+        DomainGuard.Optional(HoldReason, nameof(HoldReason));
+
+    public decimal? PaidAmount { get; } = PaidAmount;
+
+    public string? RemittanceId { get; } =
+        DomainGuard.Optional(RemittanceId, nameof(RemittanceId));
+
+    public RecordStamp Stamp { get; } =
+        Stamp ?? throw new ArgumentNullException(nameof(Stamp));
+
+    private static int NonNegative(int value, string parameter) =>
+        value < 0
+            ? throw new ArgumentOutOfRangeException(parameter)
+            : value;
+}
 
 public sealed record AuditEventRecord(
     string Id,
@@ -383,4 +433,52 @@ public sealed record AuditEventRecord(
     DateTimeOffset At,
     string RequestHash,
     string? PreviousHash,
-    RecordStamp Stamp);
+    RecordStamp Stamp)
+{
+    public string Id { get; } =
+        DomainGuard.Required(Id, nameof(Id));
+
+    public string ActorId { get; } =
+        DomainGuard.Required(ActorId, nameof(ActorId));
+
+    public string Purpose { get; } =
+        DomainGuard.Required(Purpose, nameof(Purpose));
+
+    public string Action { get; } =
+        DomainGuard.Required(Action, nameof(Action));
+
+    public string TargetKind { get; } =
+        DomainGuard.Required(TargetKind, nameof(TargetKind));
+
+    public string TargetId { get; } =
+        DomainGuard.Required(TargetId, nameof(TargetId));
+
+    public DateTimeOffset At { get; } = At.ToUniversalTime();
+
+    public string RequestHash { get; } =
+        RequireHash(RequestHash, nameof(RequestHash));
+
+    public string? PreviousHash { get; } =
+        PreviousHash is null
+            ? null
+            : RequireHash(PreviousHash, nameof(PreviousHash));
+
+    public RecordStamp Stamp { get; } =
+        Stamp ?? throw new ArgumentNullException(nameof(Stamp));
+
+    private static string RequireHash(
+        string value,
+        string parameter)
+    {
+        if (value is null ||
+            value.Length != 64 ||
+            value.Any(c =>
+                !((c >= '0' && c <= '9') ||
+                  (c >= 'a' && c <= 'f'))))
+            throw new ArgumentException(
+                "Canonical lowercase SHA-256 required.",
+                parameter);
+
+        return value;
+    }
+}

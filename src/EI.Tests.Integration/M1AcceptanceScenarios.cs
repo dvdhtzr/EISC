@@ -218,7 +218,10 @@ internal static class M1AcceptanceScenarios
             original.Version,
             signed,
             "PRN-001",
-            "SYNTHETIC-SIGNATURE");
+            "SYNTHETIC-SIGNATURE",
+            Text(s, "requested_frequency"),
+            true,
+            true);
 
         var replacement = new AuthorizationRecord(
             original.Id,
@@ -235,7 +238,8 @@ internal static class M1AcceptanceScenarios
             approved,
             "EIOD-001",
             "SYNTHETIC-APPROVAL",
-            true);
+            true,
+            request);
 
         var signedOnly = AuthorizationRules.Evaluate(
             original, request, null,

@@ -64,6 +64,11 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 
 ## M1 — Domain model and rule engine (deadlines, consent)
 
+**Qualification method:** Stryker.NET 4.16.0 is pinned as a development-only local tool. The entire EI.Rules project is mutated against the unit and integration suites. The strict aggregate kill rate is actual killed mutants divided by valid mutants, including survivors, uncovered mutants and timeouts in the denominator. Non-compiling mutants are reported separately. Ignored or unresolved statuses and missing rule-module coverage fail qualification. A minimum of 80% actual kills is required without rounding up. The existing CI unit job enforces the gate. Runtime dependencies and the air-gap job remain unchanged.
+
+**Contract refinements:** Transition eligibility inputs are consumed directly from the applicable policy JSON. Authorization approval is bound to the exact verified parent-signed request. Billing counts cannot be negative; audit hashes must be canonical SHA-256 values. These changes do not implement M2 persistence or M3 billing calculations.
+
+
 **Implementation decisions:** Calendar clocks consume dated, versioned policy snapshots. NYC service-start and state outside-limit clocks retain distinct anchors and results; the earliest applicable action is surfaced. CPSE eligibility bands and late-referral cutoffs are explicit inputs, not inferred defaults. Synthetic policy examples are not approved production policy. Consent has explicit service scope; M2 must retain that scope in its persistence mapping. An unverified recorded opt-out holds notification pending evidence resolution without blocking unrelated transition work. A parent-signed change alone cannot replace an authorization; a verified, known and effective approval is required. Existing authorization snapshots are preserved.
 
 The M1 domain and rule implementation does not authorize any workflow write, notification, billing submission, or model invocation. Cross-record persistence invariants, account authentication, and billing computation remain within their scheduled later milestones.
