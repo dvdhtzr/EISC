@@ -7,7 +7,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | Milestone | Scope | Branch | Status |
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
-| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **In progress; foundation and T01 locally validated; remaining gates open** |
+| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **In progress; T01/T03/T05/T07/T10 locally validated; mutation and consolidated acceptance pending** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
@@ -63,6 +63,10 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 - CI green on `build-dotnet`, `unit`, `integration`, `air-gap`, `build-web`, `compose-config`.
 
 ## M1 — Domain model and rule engine (deadlines, consent)
+
+**Implementation decisions:** Calendar clocks consume dated, versioned policy snapshots. NYC service-start and state outside-limit clocks retain distinct anchors and results; the earliest applicable action is surfaced. CPSE eligibility bands and late-referral cutoffs are explicit inputs, not inferred defaults. Synthetic policy examples are not approved production policy. Consent has explicit service scope; M2 must retain that scope in its persistence mapping. An unverified recorded opt-out holds notification pending evidence resolution without blocking unrelated transition work. A parent-signed change alone cannot replace an authorization; a verified, known and effective approval is required. Existing authorization snapshots are preserved.
+
+The M1 domain and rule implementation does not authorize any workflow write, notification, billing submission, or model invocation. Cross-record persistence invariants, account authentication, and billing computation remain within their scheduled later milestones.
 
 **Branch:** `claude/m1-rules`
 

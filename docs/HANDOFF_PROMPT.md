@@ -90,9 +90,9 @@ Accepted PR head: 01e3cc9de5555e6b2b8b2cb3d83489531e77f13c
 Accepted merge commit: 0617eac0dd6c807bbdeec3c48164de9a9d928c48
 Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48978775680 (all six jobs passed); local validation passed; user approved merge and closure on 2026-12-12.
 Open branch: claude/m1-rules
-Open PR: none yet; first M1 tranche local only.
-Failing acceptance tests: T01 locally passes; T02-T11 remain skipped pending their scheduled implementations.
-Open TODOs: Complete M1 deadline and dual-clock modules, evaluation evidence, billing hold, consent and transition, authorization change, remaining domain records and mutation testing (at least 80% kill rate). T03, T05, T07, T10 and consolidated CI remain open. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
+Open PR: none yet; M1 implementation local only pending consolidated qualification.
+Failing acceptance tests: T01, T03, T05, T07 and T10 locally pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
+Open TODOs: Complete M1 domain and policy contract review, mutation testing (at least 80% kill rate), consolidated validation and CI acceptance. Do not close M1 until every exit criterion passes. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->

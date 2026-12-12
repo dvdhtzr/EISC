@@ -1,0 +1,141 @@
+using EI.Domain;
+
+namespace EI.Rules;
+
+public sealed record CpseEligibilityBand(
+    DateWindow BirthDates,
+    DateWindow EligibilityDates);
+
+public sealed record TransitionSchedule(
+    DateWindow CpseEligibility,
+    DateWindow FederalWindow,
+    DateOnly NewYorkGuidanceDate,
+    DateOnly LateReferralCutoff,
+    bool LateReferral,
+    string PolicyId,
+    int PolicyVersion,
+    string SourceDocumentId,
+    string SourceSection);
+
+public sealed record WrittenOptOut(
+    string AgencyId,
+    string CaseId,
+    DateTimeOffset ReceivedAt,
+    string? SourceBlobId,
+    bool WrittenEvidenceVerified);
+
+public enum TransitionWorkKind
+{
+    CpseNotification,
+    FamilyPlanning,
+    EligibilityReview,
+    Other
+}
+
+public sealed record TransitionWork(
+    string Id,
+    TransitionWorkKind Kind);
+
+public sealed record TransitionDecision(
+    bool NotificationAllowed,
+    string Reason,
+    IReadOnlyList<TransitionWork> ContinuingWork,
+    IReadOnlyList<TransitionWork> BlockedWork);
+
+public static class TransitionRules
+{
+    public static TransitionSchedule Schedule(
+        DateOnly birthDate,
+        DateOnly referralDate,
+        DateOnly policyDate,
+        PolicyRule policy,
+        IEnumerable<CpseEligibilityBand> bands,
+        int lateReferralDaysBeforeBirthday)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(bands);
+
+        if (policy.Activity != "transition" ||
+            !policy.AppliesOn(policyDate))
+            throw new ArgumentException(
+                "Transition policy not applicable.");
+
+        if (lateReferralDaysBeforeBirthday <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(lateReferralDaysBeforeBirthday));
+
+        var matches = bands
+            .Where(b => b.BirthDates.Contains(birthDate))
+            .ToArray();
+
+        if (matches.Length != 1)
+            throw new ArgumentException(
+                "Exactly one CPSE eligibility band is required.");
+
+        var birthday = birthDate.AddYears(3);
+        var cutoff = birthday.AddDays(
+            -lateReferralDaysBeforeBirthday);
+
+        // Distinct clocks: do not collapse NY guidance into
+        // the federal window, or CPSE eligibility into either.
+        return new TransitionSchedule(
+            matches[0].EligibilityDates,
+            new DateWindow(
+                birthday.AddMonths(-9),
+                birthday.AddDays(-90)),
+            birthday.AddDays(-120),
+            cutoff,
+            referralDate > cutoff,
+            policy.Id,
+            policy.Version,
+            policy.SourceDocumentId,
+            policy.Section);
+    }
+
+    public static TransitionDecision EvaluateNotification(
+        CaseRecord caseRecord,
+        DateTimeOffset asOf,
+        IEnumerable<WrittenOptOut> optOuts,
+        IEnumerable<TransitionWork> work)
+    {
+        ArgumentNullException.ThrowIfNull(caseRecord);
+        ArgumentNullException.ThrowIfNull(optOuts);
+        ArgumentNullException.ThrowIfNull(work);
+
+        var records = optOuts.ToArray();
+        var tasks = work.ToArray();
+
+        if (records.Any(o =>
+            o.AgencyId != caseRecord.Stamp.AgencyId ||
+            o.CaseId != caseRecord.Id))
+            throw new ArgumentException(
+                "Cross-case or cross-agency opt-out.");
+
+        var effective = records.Where(
+            o => o.ReceivedAt <= asOf).ToArray();
+
+        var verified = effective.Any(o =>
+            o.WrittenEvidenceVerified &&
+            !string.IsNullOrWhiteSpace(o.SourceBlobId));
+
+        var block = effective.Length != 0;
+
+        var blocked = tasks.Where(t =>
+            block && t.Kind == TransitionWorkKind.CpseNotification)
+            .ToArray();
+
+        var continuing = tasks.Where(t =>
+            !block || t.Kind != TransitionWorkKind.CpseNotification)
+            .ToArray();
+
+        return new TransitionDecision(
+            !block,
+            verified
+                ? "written_opt_out"
+                : block
+                    ? "opt_out_evidence_pending"
+                    : "no_effective_opt_out",
+            Array.AsReadOnly(continuing),
+            Array.AsReadOnly(blocked));
+    }
+}
