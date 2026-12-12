@@ -700,3 +700,52 @@ deterministic orchestration, locked contracts and final
 consolidated qualification.
 
 M4 remains open.
+
+## Staffing operational write workflow
+
+Accepted specialized task checkpoint:
+d52c7c0b326c5eed5a761d49ec4ea8e00cab399e
+
+Verified first-visit and signed-health task closure,
+historical task preservation, independent service
+projection and correction review passed.
+
+This batch adds open search, reported provider offer,
+reported family choice and pre-first-visit replacement
+search through StaffingAgent and actual authenticated HTTPS.
+
+Each action requires a current staffing assignment,
+an exact service, a current coordinator-authored event,
+an expected revision and an idempotency key.
+
+Staffing actions are append-only, and their event identities
+and revisions are unique. The committed response is retained.
+
+Supporting event corrections surface a review requirement
+and block new staffing transitions pending resolution.
+Historical staffing action rows remain unchanged.
+
+Reported family choice is not verified signed consent.
+A reported provider offer does not establish credentials,
+clinical authorization or actual service delivery.
+
+No service, authorization, consent, task or financial row
+is modified by this workflow. Actual first-visit confirmation
+remains governed by the specialized evidence-backed closure
+workflow.
+
+Replacement search in this batch applies before a confirmed
+first visit. Replacement of a provider already delivering
+services requires a separate evidence-backed lifecycle.
+
+Live qualification reuses the existing synthetic case and
+all prior acceptance properties. The new staffing table is
+included in tenant isolation fuzzing.
+
+Remaining work includes intake creation and assignment,
+evaluation follow-up creation, authorization change routing,
+transition writes, staffing correction resolution, AuditAgent,
+administrative boundaries, general durable orchestration,
+locked tool contracts and consolidated qualification.
+
+M4 remains open.

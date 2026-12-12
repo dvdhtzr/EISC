@@ -335,6 +335,36 @@ public static class ApiHost
                         return Results.Ok(result);
                     }));
 
+        app.MapPost(
+            "/cases/{id}/services/{serviceId}/staffing",
+            (HttpContext http,
+             string id,
+             string serviceId,
+             StaffingActionBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await StaffingAgent.ExecuteWriteAsync(
+                                events,
+                                context,
+                                new StaffingActionCommand(
+                                    id,
+                                    serviceId,
+                                    body.Operation,
+                                    body.EvidenceEventId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
         app.MapGet(
             "/cases/{id}/workflow/{stage}",
             (HttpContext http,

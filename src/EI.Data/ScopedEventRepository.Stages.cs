@@ -355,8 +355,16 @@ public sealed partial class ScopedEventRepository
                                     zone).DateTime)
                             : service.FirstVisitOn;
 
+                    var staffingHistory =
+                        await ReadStaffingHistoryAsync(
+                            db,
+                            record.Id,
+                            service.Id,
+                            ct);
+
                     items.Add(new
                     {
+                        staffingHistory,
                         serviceId = service.Id,
                         service.Discipline,
                         recordedStatus = service.Status,

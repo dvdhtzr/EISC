@@ -113,7 +113,7 @@ public sealed partial class ScopedEventRepository
                     WHERE n.nspname = 'public'
                       AND c.relname IN (
                           'agency','person','case','event',
-                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','service','policy_rule')
+                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','service','policy_rule','staffing_action')
                       AND pg_has_role(
                           current_user, c.relowner, 'MEMBER')
                 )

@@ -437,5 +437,8 @@ internal static partial class Program
 
         Console.WriteLine(
             "M4_FIRST_VISIT_CORRECTION_REVIEW_PASS");
+
+        await VerifyStaffingActionsAsync(
+            admin, coordinator, biller, anonymous);
     }
 }

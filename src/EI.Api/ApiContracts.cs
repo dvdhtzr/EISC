@@ -49,3 +49,7 @@ public sealed record TaskCloseBody(
 
 public sealed record DocumentEvidenceBody(
     string EvidenceId);
+
+public sealed record StaffingActionBody(
+    string Operation,
+    string EvidenceEventId);
