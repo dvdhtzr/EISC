@@ -85,27 +85,28 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Last merged milestone: M0 (PR #1); acceptance not complete.
-Open branch: fix/m0-baseline
-Open PR: https://github.com/dvdhtzr/EISC/pull/2 (draft; CI acceptance pending).
+Last merged milestone: M0 formally accepted and closed (PR #1 and corrective PR #2).
+Accepted PR head: 01e3cc9de5555e6b2b8b2cb3d83489531e77f13c
+Accepted merge commit: 0617eac0dd6c807bbdeec3c48164de9a9d928c48
+Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48978775680 (all six jobs passed); local validation passed; user approved merge and closure on 2026-12-12.
+Open branch: none for M1 yet.
+Open PR: none for M1 yet.
 Failing acceptance tests: T01-T11 remain skipped, by design in M0.
-Open TODOs: Verify all six CI jobs on the corrective PR; do not begin M1 until M0 is accepted.
+Open TODOs: Begin M1 from accepted main after the documentation-only closeout is merged. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Current task: M0 corrective baseline; review and validate fix/m0-baseline.
-Only after M0 acceptance and merge, begin the following milestone:
-
 Milestone: M1 — Domain model and rule engine (deadlines, consent).
 Branch to create from main: `claude/m1-rules`.
 Scope and exit criteria: see `docs/roadmap.md` § M1.
 Tests to unblock: T01, T03, T05, T07, T10.
-Interview the user only for genuinely unresolved choices. Default: start
-with the entity model for `agency`, `person`, `case`, `event`, `task`, and
-the deadline module; add the consent and transition modules once T01, T03,
-T07 and T10 pass.
+Interview the user only for genuinely unresolved choices. Start with the
+entity model (agency, person, case, event, task) and deadline module; then
+implement evidence, billing-hold, consent, transition and authorization rules
+with their corresponding tests. Do not wait for consent-dependent tests to
+pass before implementing consent rules. All M1 exit criteria remain mandatory.
 
 ===========================================================
 How to validate locally
