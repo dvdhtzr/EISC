@@ -165,3 +165,64 @@ disabled drafting graph and targeted integration tests.
 
 It does not establish complete M4.1 acceptance, authenticated
 business tools, durable worker behavior or T08 acceptance.
+
+## Trusted tool and initial repository integration batch
+
+Foundation checkpoint:
+03e054a38394bdae92e7da9eb90dfb3db3a78d10
+
+The pinned MAF 1.28.0 dependency restored successfully.
+The complete solution built and four real MAF tests passed.
+
+This batch establishes:
+
+- Exact SHA-256 leaf-certificate identity mappings.
+- Certificate validity, client-authentication usage and
+  signature-usage checks.
+- Server-derived account roles from the scoped database.
+- Non-public CallContext construction.
+- Purpose-specific coordinator and biller authorization.
+- Initial DocumentationAgent, BillingAgent and RevenueAgent
+  execution through genuine MAF workflows.
+- Atomic event, follow-up task, receipt and audit persistence.
+- Task creation permissions without task update/delete grants.
+
+Certificate objects are not sufficient authentication by
+themselves. The internal HTTP host must establish TLS
+proof of private-key possession. HTTP endpoints remain
+unenabled until the actual transport boundary is qualified.
+
+Certificate pins and account mappings are provisioned by a
+trusted operator, never accepted from a business request.
+
+The role snapshot is derived from the database. Existing
+repositories continue checking active accounts and current
+case assignments when each transaction executes.
+
+Follow-up commitments are explicitly structured human input.
+A date is never inferred from free text. The event fact,
+task identity, deadline basis and audit records retain source
+provenance. The initial operation supports new coordination
+events, not automatic rewriting of tasks during corrections.
+
+Existing event receipts retain their original hash contract.
+New follow-up receipts additionally bind the structured
+commitment. Retransmission returns the original event and
+task identities without creating duplicates.
+
+The live M4 documentation persistence scenario runs after
+the previously accepted live scenarios. It creates a distinct
+synthetic event without replacing the historical E01 fixture.
+
+This scenario does not replace the final mandatory
+DEMO-001 E01-through-HTTP acceptance.
+
+Remaining work includes the complete agent/tool catalog,
+locked tool schemas, correction-aware task handling,
+durable worker, disabled-AI queue audits, actual TLS
+authentication, endpoint integration, stable HTTP response
+contracts, least-privilege Compose configuration and
+consolidated acceptance.
+
+No full M4.1, M4.2, T08 or M4 acceptance is claimed from
+a successful intermediate build.

@@ -51,6 +51,11 @@ TO eisc_runtime;
 GRANT INSERT ON event, audit_event, event_request
 TO eisc_runtime;
 
+-- M4: coordinator follow-up creation in the same transaction
+-- as its source event. No general task modification privilege.
+GRANT SELECT, INSERT ON task
+TO eisc_runtime;
+
 GRANT EXECUTE ON FUNCTION
     effective_as_of(text, timestamptz)
 TO eisc_runtime;

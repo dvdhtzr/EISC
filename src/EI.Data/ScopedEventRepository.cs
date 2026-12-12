@@ -30,6 +30,18 @@ public sealed record EventWriteResult(
     CaseEvent Event,
     bool Replayed);
 
+// The coordinator explicitly records the deadline and the
+// confirmed fact containing the commitment.
+// No free-text inference establishes an authoritative date.
+public sealed record FollowupCommitment(
+    string FactId,
+    DateTimeOffset DueAt);
+
+public sealed record EventFollowupResult(
+    CaseEvent Event,
+    string DerivedTaskId,
+    bool Replayed);
+
 public sealed class ScopedEventRepository
 {
     private readonly DbContextOptions<EiscDbContext> _options;
@@ -101,7 +113,7 @@ public sealed class ScopedEventRepository
                     WHERE n.nspname = 'public'
                       AND c.relname IN (
                           'agency','person','case','event',
-                          'audit_event','event_request')
+                          'audit_event','event_request','task')
                       AND pg_has_role(
                           current_user, c.relowner, 'MEMBER')
                 )
@@ -230,12 +242,47 @@ public sealed class ScopedEventRepository
             rows.Select(EventMapping.ToDomain).ToArray());
     }
 
-    public async Task<EventWriteResult> AppendAsync(
+    // Preserve the accepted M2 request and receipt contract.
+    public Task<EventWriteResult> AppendAsync(
         RepositoryIdentity identity,
         AppendEventRequest request,
         string idempotencyKey,
         string expectedPreviousVersion,
+        CancellationToken ct = default) =>
+        AppendCoreAsync(
+            identity, request, idempotencyKey,
+            expectedPreviousVersion, null, ct);
+
+    private static string FollowupTaskId(string eventId) =>
+        "followup-" + eventId;
+
+    public async Task<EventFollowupResult> AppendWithFollowupAsync(
+        RepositoryIdentity identity,
+        AppendEventRequest request,
+        FollowupCommitment followup,
+        string idempotencyKey,
+        string expectedPreviousVersion,
         CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(followup);
+
+        var result = await AppendCoreAsync(
+            identity, request, idempotencyKey,
+            expectedPreviousVersion, followup, ct);
+
+        return new EventFollowupResult(
+            result.Event,
+            FollowupTaskId(result.Event.Id),
+            result.Replayed);
+    }
+
+    private async Task<EventWriteResult> AppendCoreAsync(
+        RepositoryIdentity identity,
+        AppendEventRequest request,
+        string idempotencyKey,
+        string expectedPreviousVersion,
+        FollowupCommitment? followup,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Facts);
@@ -254,6 +301,35 @@ public sealed class ScopedEventRepository
             Facts = request.Facts.ToArray()
         };
 
+        if (followup is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(
+                followup.FactId);
+
+            if (request.Kind != "service_coordination" ||
+                request.PreviousEventId is not null)
+                throw new ArgumentException(
+                    "A new coordination event is required.");
+
+            if (followup.DueAt <
+                (request.End ?? request.BusinessEffectiveAt))
+                throw new ArgumentException(
+                    "Follow-up cannot precede the commitment.");
+
+            if (!request.Facts.Any(fact =>
+                    fact is not null &&
+                    fact.Id == followup.FactId &&
+                    (fact.AttributedTo == "osc" ||
+                     fact.AttributedTo == identity.ActorId)))
+                throw new ArgumentException(
+                    "A confirmed coordinator commitment is required.");
+
+            followup = followup with
+            {
+                DueAt = followup.DueAt.ToUniversalTime()
+            };
+        }
+
         await using var db = Open(identity);
         await using var tx =
             await db.Database.BeginTransactionAsync(ct);
@@ -270,12 +346,22 @@ public sealed class ScopedEventRepository
             idempotencyKey
         });
 
-        var requestHash = Hash(new
-        {
-            identity,
-            request,
-            expectedPreviousVersion
-        });
+        // Keep historical append-only receipts compatible.
+        // The new operation binds the structured commitment.
+        var requestHash = followup is null
+            ? Hash(new
+            {
+                identity,
+                request,
+                expectedPreviousVersion
+            })
+            : Hash(new
+            {
+                identity,
+                request,
+                expectedPreviousVersion,
+                followup
+            });
 
         var existing = await db.EventRequests
             .AsNoTracking()
@@ -293,6 +379,20 @@ public sealed class ScopedEventRepository
                 .AsNoTracking()
                 .SingleAsync(
                     x => x.Id == existing.ResultEventId, ct);
+
+            if (followup is not null)
+            {
+                var taskId = FollowupTaskId(previousResult.Id);
+
+                var retainedTask = await db.Tasks.AnyAsync(
+                    x => x.Id == taskId &&
+                         x.CaseId == request.CaseId &&
+                         x.OwnerId == identity.ActorId, ct);
+
+                if (!retainedTask)
+                    throw new InvalidOperationException(
+                        "Committed follow-up task is missing.");
+            }
 
             AddAudit(db, identity, "idempotent_replay", "event",
                 previousResult.Id, requestHash, now);
@@ -389,6 +489,34 @@ public sealed class ScopedEventRepository
             "event", persisted.Id, requestHash,
             persisted.StKnownAt);
 
+        if (followup is not null)
+        {
+            var taskId = FollowupTaskId(persisted.Id);
+
+            db.Tasks.Add(new TaskRow
+            {
+                AgencyId = identity.AgencyId,
+                Id = taskId,
+                CaseId = request.CaseId,
+                Kind = "coordinator_followup",
+                OwnerId = identity.ActorId,
+                DueAt = followup.DueAt,
+                DeadlineBasis =
+                    "event_commitment:" +
+                    persisted.Id + ":" + followup.FactId,
+                Status = "open",
+                CreatedBy = identity.ActorId,
+                CreatedAt = persisted.StKnownAt
+            });
+
+            AddAudit(
+                db, identity,
+                "derive_followup_task", "task",
+                taskId, requestHash,
+                persisted.StKnownAt);
+        }
+
+        // Event, derived task, audit and receipt commit together.
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
