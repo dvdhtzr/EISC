@@ -303,6 +303,12 @@ internal static partial class Program
                         .GetProperty("systemKnownAt")
                         .GetDateTimeOffset());
 
+                await VerifyM4DocumentsAsync(
+                    admin,
+                    coordinator,
+                    biller,
+                    anonymous);
+
                 Console.WriteLine(
                     "M4_E01_HTTP_MAF_PASS");
 

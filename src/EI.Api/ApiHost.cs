@@ -281,6 +281,60 @@ public static class ApiHost
                         return Results.Ok(result);
                     }));
 
+        app.MapPost(
+            "/cases/{id}/plan",
+            (HttpContext http,
+             string id,
+             DocumentEvidenceBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await ReviewAgent.ExecuteAsync(
+                                events,
+                                context,
+                                new DocumentWriteCommand(
+                                    id,
+                                    body.EvidenceId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapPost(
+            "/cases/{id}/consents",
+            (HttpContext http,
+             string id,
+             DocumentEvidenceBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await EvaluationAgent.ExecuteAsync(
+                                events,
+                                context,
+                                new DocumentWriteCommand(
+                                    id,
+                                    body.EvidenceId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
         app.MapGet(
             "/cases/{id}",
             (HttpContext http, string id, DateTimeOffset? asOf) =>

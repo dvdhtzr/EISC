@@ -46,3 +46,6 @@ internal sealed record WriteIdentity(
 
 public sealed record TaskCloseBody(
     string EvidenceEventId);
+
+public sealed record DocumentEvidenceBody(
+    string EvidenceId);

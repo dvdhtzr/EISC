@@ -503,3 +503,82 @@ general deterministic worker dispatch, locked schemas and
 final Linux socket-traced qualification remain required.
 
 M4 remains open.
+
+## Verified plan and consent binding
+
+Accepted task lifecycle checkpoint:
+e850cd23dd271861319075ef7b34bd62d36b311d
+
+Coordinator task retrieval, explicit completion evidence,
+immutable closure receipts, historical task projection and
+concurrent closure replay passed live qualification.
+
+This batch adds ReviewAgent plan version binding and
+EvaluationAgent service-specific consent binding through
+actual HTTPS and MAF.
+
+The document endpoints accept an existing evidence identity
+and the required idempotency/expected-version headers.
+
+The separately trusted evidence registration stores the exact
+approved document payload and source blob binding. Runtime
+database credentials cannot insert or modify this evidence.
+
+An active, independently assigned supervisor must be bound
+to the evidence. The calling coordinator must hold the
+explicit plans or consents assignment in addition to the
+existing case authorization.
+
+Document versions and receipts are append-only. A database
+trigger binds runtime document inserts to the exact approved
+payload and receipt. Receipt, document and audit commit
+within the same transaction.
+
+Consent versions remain service-specific. Revocation binds
+to the original scope and cannot expand it.
+
+Document binding never updates an existing service,
+authorization, financial revision or payment.
+
+Historical case queries return the latest document version
+known at the requested cutoff, restricted by the current
+document assignments.
+
+The live test uses fictional evidence registered by the
+disposable privileged fixture and actual verified MinIO
+blobs. This does not constitute a production signature
+verification, document ingestion or supervisor review UI.
+
+The full ReviewAgent and EvaluationAgent tool catalogs,
+authorization-change approval workflow, specialized task
+evidence workflows, other deterministic agents, general
+durable orchestration, complete locked tool contracts and
+remaining endpoint boundaries still require implementation.
+
+Final Linux socket-traced qualification remains outstanding.
+
+M4 remains open.
+
+## Verified document bootstrap remediation
+
+The initial document acceptance attempt failed in the
+existing schema smoke test before runtime role provisioning.
+
+The verified-document trigger referenced eisc_runtime
+by name before that role existed.
+
+The trigger now resolves the role with to_regrole and
+handles an absent role safely during database bootstrap.
+
+Once provisioned, runtime role members remain subject to
+the existing exact verified-payload and receipt checks.
+
+No runtime grants, evidence requirements, authorization
+assertions or acceptance criteria have been relaxed.
+
+The existing SQL smoke-test ordering remains unchanged.
+
+SQL script output is now captured incrementally alongside
+the previously implemented live C# runner diagnostics.
+
+The complete acceptance harness must pass before commit.

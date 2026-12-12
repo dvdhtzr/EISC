@@ -64,6 +64,14 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON task_close_receipt
 TO eisc_runtime;
 
+-- Runtime cannot register its own signed evidence.
+GRANT SELECT ON case_document_evidence
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON
+    plan, consent, case_document_receipt
+TO eisc_runtime;
+
 -- AI is disabled throughout M4.
 -- Runtime code cannot enqueue or modify a model job.
 GRANT SELECT ON draft_job, draft_decision

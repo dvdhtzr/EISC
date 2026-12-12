@@ -34,7 +34,9 @@ public sealed record CaseHistoryResult(
     string CaseId,
     DateTimeOffset AsOf,
     CaseEvent[] Events,
-    TaskHistoryItem[] Tasks);
+    TaskHistoryItem[] Tasks,
+    PlanHistoryItem[] Plans,
+    ConsentHistoryItem[] Consents);
 
 public sealed partial class ScopedEventRepository
 {
@@ -362,6 +364,12 @@ public sealed partial class ScopedEventRepository
                 status == "closed" ? 2 : 1);
         }).ToArray();
 
+        var plans = await ReadPlansAsync(
+            db, identity, caseId, asOf, now, ct);
+
+        var consents = await ReadConsentsAsync(
+            db, identity, caseId, asOf, now, ct);
+
         AddAudit(
             db,
             identity,
@@ -378,7 +386,9 @@ public sealed partial class ScopedEventRepository
             caseId,
             asOf,
             events.Select(EventMapping.ToDomain).ToArray(),
-            projected);
+            projected,
+            plans,
+            consents);
     }
 }
 

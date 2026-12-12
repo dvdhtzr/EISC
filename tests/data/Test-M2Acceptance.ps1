@@ -14,6 +14,65 @@ $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
 $env:DOTNET_NOLOGO = '1'
 
 function Run([string]$Exe,[string[]]$Arguments) {
+    $IsSqlScript = (
+        $Exe -eq 'docker' -and
+        $Arguments[0] -eq 'exec' -and
+        $Arguments -contains 'psql' -and
+        $Arguments -contains '-f'
+    )
+
+    if ($IsSqlScript) {
+        $Index = [Array]::IndexOf(
+            $Arguments, '-f'
+        ) + 1
+
+        $SqlFile = $Arguments[$Index]
+
+        $Name = [IO.Path]::GetFileNameWithoutExtension(
+            $SqlFile
+        )
+
+        $Log = Join-Path $EvidenceDirectory (
+            'sql-diagnostic-' + $Name + '.txt'
+        )
+
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & $Exe @Arguments 2>&1 |
+                ForEach-Object {
+                    $Line = $_.ToString()
+
+                    Add-Content -LiteralPath $Log `
+                        -Value $Line -Encoding UTF8
+
+                    Write-Output $Line
+                }
+
+            $ExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+
+        if ($ExitCode -ne 0) {
+            Write-Host "`n=== POSTGRESQL SCRIPT FAILURE ===" `
+                -ForegroundColor Red
+
+            Write-Host "SQL script: $SqlFile"
+
+            Get-Content -LiteralPath $Log -Tail 80 |
+                Out-Host
+
+            throw "PostgreSQL script $SqlFile failed with exit $ExitCode."
+        }
+
+        return
+    }
+
     $IsLiveRunner = (
         $Arguments.Count -gt 0 -and
         $Arguments[-1] -like '*EI.Tests.Persistence.dll'
@@ -448,6 +507,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_REVENUE_HTTP_CORRECT_PASS',
         'M4_REVENUE_HTTP_REFRESH_PASS',
         'M4_HTTP_TASK_LIFECYCLE_PASS',
+        'M4_HTTP_PLAN_PASS',
+        'M4_HTTP_CONSENT_PASS',
+        'M4_DOCUMENT_HISTORY_PASS',
+        'M4_DOCUMENT_AUTHORIZATION_ISOLATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -490,6 +553,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4RevenueHttpCorrect = $true
         M4RevenueHttpRefresh = $true
         M4HttpTaskLifecycle = $true
+        M4HttpPlan = $true
+        M4HttpConsent = $true
+        M4DocumentHistory = $true
+        M4DocumentAuthorizationIsolation = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'
