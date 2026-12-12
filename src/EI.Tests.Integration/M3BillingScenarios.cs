@@ -240,6 +240,53 @@ public sealed class M3BillingScenarios
         Assert.Contains(result.Holds, h => h.Reason == reason);
     }
 
+    internal static BillingDayCalculation GoldenCalculation() =>
+        ReadInputs().Calculate();
+
+    internal static BillingDayCalculation CorrectedCalculation(
+        SignedBillingCorrection correction,
+        string correctedKind)
+    {
+        var i = ReadInputs();
+
+        var original = i.Snapshot.Events.Single(
+            e => e.Id == correction.PreviousEventId);
+
+        var replacement = new CaseEvent(
+            correction.CorrectedEventId,
+            original.CaseId,
+            correctedKind,
+            original.AuthorId,
+            original.ParticipantId,
+            original.Channel,
+            original.Start,
+            original.End,
+            original.ConfirmedFacts,
+            correction.EvidenceId,
+            original.BusinessEffectiveAt,
+            correction.KnownAt,
+            original.Id,
+            new RecordStamp(
+                i.Agency.Id,
+                correction.KnownAt,
+                "SYNTHETIC-CORRECTION"));
+
+        var events = i.Snapshot.Events
+            .Select(e => e.Id == original.Id
+                ? replacement
+                : e)
+            .ToArray();
+
+        return (i.WithEvents(events) with
+        {
+            KnownAsOf = correction.KnownAt,
+            Verification = i.Verification.Where(
+                e => e.EventId != original.Id).ToArray(),
+            Allocations = i.Allocations.Where(
+                e => e.EventId != original.Id).ToArray()
+        }).Calculate();
+    }
+
     internal static void T04()
     {
         using var document = Load();

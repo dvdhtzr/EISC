@@ -107,6 +107,18 @@
     }
   },
   "m3_scenarios": {
+    "T06": {
+      "description": "Synthetic signed correction of E02 to an excluded activity; not production policy.",
+      "previous_event_id": "E02",
+      "corrected_event_id": "E02-CORRECTED",
+      "corrected_kind": "written_update",
+      "signer_id": "PRN-001",
+      "evidence_id": "SYNTHETIC-SIGNED-CORRECTION",
+      "signed_at": "2026-10-28T12:00:00Z",
+      "known_at": "2026-10-28T12:05:00Z",
+      "signature_verified": true,
+      "signer_authorized": true
+    },
     "T04": {
       "local_day": "2026-10-26",
       "known_as_of": "2026-10-27T12:00:00Z",

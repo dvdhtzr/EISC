@@ -9,7 +9,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.1) |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.2) |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
@@ -180,7 +180,29 @@ sibling allocation consistency, authoritative evidence binding,
 authorization balances, and transactional financial effects remain
 M3.2/M3.3 responsibilities.
 
-M3.1 focused verification passed (40 tests). Consolidated qualification remains M3.4.
+M3.1 focused verification passed (40 tests), local implementation
+commit 2d23f79d858939cf2976a81ba21dbd6712da0012.
+
+M3.2 introduces immutable deterministic revenue-line transitions:
+validate, hold, release, submit, record remittance, reconcile and
+create separate signed-correction review records.
+
+Eligibility is rechecked before release and submission. The proposed
+authorization balance effect is explicit but is not persisted by the
+pure rules. Submitted amounts and recorded payments remain unchanged
+when a correction is created.
+
+Payment identity conflicts produce a review result without a second
+financial effect. Durable request identities, transactional concurrency,
+actor authorization, authoritative evidence resolution, and global
+remittance uniqueness remain M3.3 responsibilities.
+
+The T06 correction inputs explicitly describe a synthetic variant of
+DEMO-001. They do not establish a production correction policy.
+Fractional computed minutes cannot enter the integer-minute billing
+record without a separately authorized representation policy.
+
+M3.2 focused verification passed (31 tests). Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).
