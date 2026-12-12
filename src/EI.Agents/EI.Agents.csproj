@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="[1.28.0]" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
     <ProjectReference Include="..\EI.Rules\EI.Rules.csproj" />
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
