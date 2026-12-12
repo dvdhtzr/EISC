@@ -234,6 +234,68 @@ public sealed class M1WorkflowRuleTests
     }
 
     [Fact]
+    public void Billing_interval_requires_matching_case_and_valid_bounds()
+    {
+        var end = Now.AddMinutes(5);
+        var entry = Contact(Now, end);
+
+        var snapshot = new CaseSnapshot(
+            Case, new[] { entry });
+
+        var evidence = new VerifiedIntervalEvidence(
+            "AGY-A", Case.Id, entry.Id,
+            Now, end, "BLOB-001", true);
+
+        Assert.Throws<ArgumentException>(() =>
+            BillingHoldRules.Evaluate(
+                snapshot,
+                new[] { entry.Id },
+                new[] { evidence with { CaseId = "OTHER" } }));
+
+        var valid = BillingHoldRules.Evaluate(
+            snapshot,
+            new[] { entry.Id },
+            new[] { evidence });
+
+        Assert.Empty(valid.Holds);
+        Assert.False(valid.OnHold);
+
+        var empty = BillingHoldRules.Evaluate(
+            snapshot,
+            Array.Empty<string>(),
+            Array.Empty<VerifiedIntervalEvidence>());
+
+        Assert.Empty(empty.Holds);
+        Assert.False(empty.OnHold);
+
+        var zero = Contact(Now, Now);
+
+        var zeroEvidence = evidence with
+        {
+            End = Now
+        };
+
+        var invalid = BillingHoldRules.Evaluate(
+            new CaseSnapshot(Case, new[] { zero }),
+            new[] { zero.Id },
+            new[] { zeroEvidence });
+
+        Assert.True(invalid.OnHold);
+
+        Assert.Equal(
+            "missing_or_invalid_interval",
+            Assert.Single(invalid.Holds).Reason);
+
+        var mixed = BillingHoldRules.Evaluate(
+            snapshot,
+            new[] { "UNKNOWN", entry.Id },
+            new[] { evidence });
+
+        Assert.True(mixed.OnHold);
+        Assert.Equal("UNKNOWN", Assert.Single(mixed.Holds).EventId);
+    }
+
+    [Fact]
     public void Billing_rejects_missing_and_nonpositive_intervals()
     {
         var events = new[]

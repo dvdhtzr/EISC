@@ -59,6 +59,17 @@ public sealed class M1FoundationTests
     }
 
     [Fact]
+    public void Referral_clock_requires_a_snapshot()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() =>
+        {
+            ReferralDeadlines.Day45(null!);
+        });
+
+        Assert.Equal("snapshot", error.ParamName);
+    }
+
+    [Fact]
     public void Dst_boundary_uses_agency_calendar_days()
     {
         var clock = new AgencyTimeProvider(

@@ -103,8 +103,11 @@ public static class BillingHoldRules
                 continue;
             }
 
-            if (entry.Start is not { } start ||
-                entry.End is not { } end ||
+            var start = entry.Start;
+            var end = entry.End;
+
+            if (!start.HasValue ||
+                !end.HasValue ||
                 end <= start)
             {
                 holds.Add(new IntervalHold(
