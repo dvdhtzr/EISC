@@ -13,7 +13,7 @@ The running system makes **zero outbound HTTP calls**.
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Accepted and closed (#1, #2)** |
-| M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **In progress** |
+| M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | Not started |
 | M3 | Billing and revenue cycle, T04/T06/T09 | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM), T08 | Not started |
@@ -23,6 +23,8 @@ The running system makes **zero outbound HTTP calls**.
 | M8 | Packaging, backup and air-gap release bundle | Not started |
 
 M0 acceptance evidence: [PR #2](https://github.com/dvdhtzr/EISC/pull/2) and [all six passing CI jobs](https://github.com/dvdhtzr/EISC/actions/runs/48978775680).
+
+M1 acceptance evidence: [PR #4](https://github.com/dvdhtzr/EISC/pull/4), [passing CI](https://github.com/dvdhtzr/EISC/actions/runs/48987646109), and a strict mutation kill rate of 81.6265%.
 
 Full milestone acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -57,7 +59,7 @@ Full milestone acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
 dotnet restore src/EI.sln
 dotnet build src/EI.sln
 
-# Run unit and (currently skipped) acceptance tests
+# Run unit tests and implemented acceptance scenarios
 dotnet test src/EI.Tests.Unit/EI.Tests.Unit.csproj
 dotnet test src/EI.Tests.Integration/EI.Tests.Integration.csproj
 
@@ -82,7 +84,7 @@ The running appliance never calls the public internet. It is enforced three ways
    destinations even if application code catches the connection error.
    CI also validates the normalized Compose network and port configuration.
    Actual deployment connectivity and end-to-end AI-OFF behavior remain to
-   be qualified under the roadmap; M0 is not accepted until its gates pass.
+   be qualified under the roadmap; M0 and M1 have passed their respective acceptance gates.
 
 Model weights, container images and the signed government-document corpus
 arrive through an offline bundle produced by an operator-side tool. See the

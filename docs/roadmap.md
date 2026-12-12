@@ -7,7 +7,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | Milestone | Scope | Branch | Status |
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
-| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **In progress; T01/T03/T05/T07/T10 locally validated; mutation and consolidated acceptance pending** |
+| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
@@ -63,6 +63,13 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 - CI green on `build-dotnet`, `unit`, `integration`, `air-gap`, `build-web`, `compose-config`.
 
 ## M1 — Domain model and rule engine (deadlines, consent)
+
+**Formal acceptance (2026-12-12):** User authorized M1 closure following successful local and CI qualification. [PR #4](https://github.com/dvdhtzr/EISC/pull/4), head `09f10facba523d3e56e9bd12fb915a6869da3898`, passed all six required jobs in [CI run 48987646109](https://github.com/dvdhtzr/EISC/actions/runs/48987646109). Merged as `08297de65be72d71ec2d7e3ed2a006e781fe8a20` and independently validated in [main CI run 48989019191](https://github.com/dvdhtzr/EISC/actions/runs/48989019191).
+
+T01, T03, T05, T07 and T10 passed, together with 39 unit tests. Stryker.NET 4.16.0 achieved 271/332 actual mutant kills (81.6265%, required 80%). Local and PR CI results agreed. Eight compile-error mutants were separately reported. The billing interval instrumentation issue was resolved. No acceptance criteria were waived.
+
+M2 is authorized to begin after the documentation closeout is merged and final main CI passes.
+
 
 **Qualification method:** Stryker.NET 4.16.0 is pinned as a development-only local tool. The entire EI.Rules project is mutated against the unit and integration suites. The strict aggregate kill rate is actual killed mutants divided by valid mutants, including survivors, uncovered mutants and timeouts in the denominator. Non-compiling mutants are reported separately. The specific automatic Stryker block-already-covered filter is recognized, but its ignored mutants remain in the denominator as non-killed. Any other ignored or unresolved status fails qualification. Every required rule module must produce testable mutants. A minimum of 80% actual kills is required without rounding up. The existing CI unit job enforces the gate on a Windows runner following Stryker 4.16.0 test discovery failure on Linux (CI run 48986644299). All other CI jobs, including integration and air-gap enforcement, remain on Linux. The mutation threshold, rule scope, tool version and test suites are unchanged. Runtime dependencies and the air-gap job remain unchanged.
 
