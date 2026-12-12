@@ -6,7 +6,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 
 | Milestone | Scope | Branch | Status |
 |---|---|---|---|
-| M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Merged (#1); acceptance failed; corrective PR pending** |
+| M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | Not started |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
@@ -38,7 +38,9 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 
 **Branch:** `claude/m0-skeleton`; corrective branch `fix/m0-baseline`.
 
-**Baseline remediation (approved 2026-12-12):** [PR #1](https://github.com/dvdhtzr/EISC/pull/1) merged before CI passed. Fix the Worker hosting dependency, commit a real npm lockfile, remove the web egress network, remove the unsolicited Ollama health probe, and enforce the air-gap in a private IPv4/IPv6 network namespace with socket-attempt detection and compose topology checks. No acceptance criteria are waived; M1 remains blocked until every M0 gate passes. Attribution for ChatGPT work is accurately recorded as ChatGPT (OpenAI), not Claude.
+**Baseline remediation (approved 2026-12-12):** [PR #1](https://github.com/dvdhtzr/EISC/pull/1) merged before CI passed. Fix the Worker hosting dependency, commit a real npm lockfile, remove the web egress network, remove the unsolicited Ollama health probe, and enforce the air-gap in a private IPv4/IPv6 network namespace with socket-attempt detection and compose topology checks. No acceptance criteria were waived. Attribution for ChatGPT work is accurately recorded as ChatGPT (OpenAI), not Claude.
+
+**Formal acceptance (2026-12-12):** User approved closure after local validation passed and all six required CI jobs passed on corrective [PR #2](https://github.com/dvdhtzr/EISC/pull/2), head `01e3cc9de5555e6b2b8b2cb3d83489531e77f13c`, [CI run 48978775680](https://github.com/dvdhtzr/EISC/actions/runs/48978775680). Merged into main as `0617eac0dd6c807bbdeec3c48164de9a9d928c48`. T01-T11 remain intentionally skipped in M0; runtime connectivity and T08 end-to-end behavior are not claimed as validated. M1 is authorized under its existing acceptance criteria.
 
 **Scope:**
 - `src/EI.sln` with 10 project stubs (`EI.Domain`, `EI.Rules`, `EI.Data`, `EI.Blobs`, `EI.Agents`, `EI.Api`, `EI.Worker`, `EI.Ingest`, `EI.Export`, `EI.Shared`) plus `EI.Tests.Unit` and `EI.Tests.Integration`.

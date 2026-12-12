@@ -12,7 +12,7 @@ The running system makes **zero outbound HTTP calls**.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Merged (#1); acceptance failed; corrective PR pending** |
+| **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | Not started |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | Not started |
 | M3 | Billing and revenue cycle, T04/T06/T09 | Not started |
@@ -21,6 +21,8 @@ The running system makes **zero outbound HTTP calls**.
 | M6 | Drafting agent against local Ollama, T11 | Not started |
 | M7 | OMIG-style audit export, retention, parent inspection | Not started |
 | M8 | Packaging, backup and air-gap release bundle | Not started |
+
+M0 acceptance evidence: [PR #2](https://github.com/dvdhtzr/EISC/pull/2) and [all six passing CI jobs](https://github.com/dvdhtzr/EISC/actions/runs/48978775680).
 
 Full milestone acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
 
