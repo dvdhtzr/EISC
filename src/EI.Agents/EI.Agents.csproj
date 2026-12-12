@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
+    <ProjectReference Include="..\EI.Rules\EI.Rules.csproj" />
+    <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
+    <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Prompts\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Schemas\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

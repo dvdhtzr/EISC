@@ -1,0 +1,194 @@
+# EISC Implementation Roadmap
+
+Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one PR against `main`. A milestone cannot merge until every exit criterion passes in CI, including the `air-gap` job.
+
+## Status
+
+| Milestone | Scope | Branch | Status |
+|---|---|---|---|
+| M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton` | **In progress** |
+| M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | Not started |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
+| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
+| M5 | React UI on real data | `claude/m5-ui` | Not started |
+| M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
+| M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
+| M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
+
+## Acceptance-test coverage by milestone
+
+| Test | Brief page | Milestone |
+|---|---|---|
+| T01 — referral clock stays tied to referral | 22 | M1 |
+| T02 — first-visit task open while services independent | 22 | M2 |
+| T03 — missing signed health evidence blocks packet | 22 | M1 |
+| T04 — 5 events, 16 min, 2 SC units, $38.18 | 22 | M3 |
+| T05 — day on hold without verified interval | 22 | M1 |
+| T06 — correction preserves $38.18 and flags $19.09 | 22 | M3 |
+| T07 — written opt-out blocks CPSE notification | 22 | M1 |
+| T08 — AI off means zero model calls | 22 | M4 |
+| T09 — retransmits collapse to one event + one posting | 22 | M3 |
+| T10 — parent-signed reduction does not alter authorization | 22 | M1 |
+| T11 — draft with contradiction is blocked in review | 28 | M6 |
+
+---
+
+## M0 — Repository skeleton and CI
+
+**Branch:** `claude/m0-skeleton`
+
+**Scope:**
+- `src/EI.sln` with 10 project stubs (`EI.Domain`, `EI.Rules`, `EI.Data`, `EI.Blobs`, `EI.Agents`, `EI.Api`, `EI.Worker`, `EI.Ingest`, `EI.Export`, `EI.Shared`) plus `EI.Tests.Unit` and `EI.Tests.Integration`.
+- `web/` Vite + React + TypeScript skeleton with five stub routes (`/queue`, `/cases/:id/coordinator`, `/cases/:id/evaluation`, `/billing/lines/:id`, `/cases/:id/ai/drafts/:draftId`).
+- `deploy/docker-compose.yml` (internal-only network; only `web` publishes a port) + `.env.example` + Dockerfiles.
+- `docs/spec.md`, `docs/roadmap.md` (this file), `docs/HANDOFF_PROMPT.md`.
+- `src/EI.Agents/Prompts/drafting.v1.md` — locked drafting prompt template.
+- `src/EI.Agents/Schemas/drafting.v1.json` — locked output JSON schema from brief p. 21.
+- `tests/acceptance/EI_Synthetic_Cases.json` — DEMO-001 seed shell covering T01–T11.
+- `src/EI.Tests.Integration/AcceptanceTests.cs` — one `[Fact]` per T01–T11, each `[Skip]`ped with the milestone that will implement it.
+- `.github/workflows/ci.yml` with jobs: `build-dotnet`, `unit`, `integration`, `air-gap`, `build-web`, `compose-config`.
+- Root `README.md`: install, agency onboarding, AI on/off, air-gap guarantee.
+
+**Acceptance criteria:**
+- `dotnet build src/EI.sln -c Release` succeeds.
+- `cd web && npm ci && npm run build` succeeds.
+- `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config` validates.
+- No service in compose declares an external port except `web`, and that port binds to `127.0.0.1`.
+- All T01–T11 acceptance tests exist as `[Skip]`ped `[Fact]`s with a milestone reference in the skip reason.
+- CI green on `build-dotnet`, `unit`, `integration`, `air-gap`, `build-web`, `compose-config`.
+
+## M1 — Domain model and rule engine (deadlines, consent)
+
+**Branch:** `claude/m1-rules`
+
+**Scope:**
+- `EI.Domain`: entities, value objects, invariants per spec §4.1 (no I/O).
+- `EI.Rules`: pure functions for deadlines (p. 5), dual clocks (p. 7), transition windows (p. 11), consent scope (pp. 3, 10).
+- `EI.Shared`: concrete `ITimeProvider` with configurable IANA zone; hashing utilities.
+- In-memory fixtures (no DB yet).
+
+**Acceptance criteria:**
+- T01, T03, T05, T07, T10 unblocked and passing against in-memory fixtures.
+- Mutation testing on rule modules achieves ≥80% kill rate.
+- `EI.Domain` and `EI.Rules` have **no** reference to `EI.Agents` (enforced by a tests-only reflection check).
+- Daylight-saving boundary test: a referral on 2026-11-01 computes day-45 correctly across the US DST transition.
+
+## M2 — Data layer, bi-temporal store, seed
+
+**Branch:** `claude/m2-data`
+
+**Scope:**
+- `EI.Data`: EF Core 9 `DbContext`, migrations for every table in spec §4.1.
+- Append-only `event` table with `bt_effective_at` + `st_known_at`; `effective_as_of(case_id, ts)` SQL function.
+- `EI.Blobs`: MinIO adapter (upload, fetch, hash, signed link).
+- `tests/seed/DEMO-001.sql` — full synthetic case covering every T.
+- `audit_event` tamper-evident chain with `prev_hash`.
+
+**Acceptance criteria:**
+- Fresh container → migrate → seed → every T01–T11 fact is queryable.
+- T02 passes.
+- Property test: 10 000 randomized `(insert, correct)` pairs preserve the "sent version intact" invariant (p. 15).
+- Tenant-isolation fuzz test asserts no row ever leaks across a bogus `agency_id`.
+
+## M3 — Billing and revenue cycle
+
+**Branch:** `claude/m3-billing`
+
+**Scope:**
+- `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).
+- `EI.Rules` revenue module: validate / hold / release / submit / correct transitions (p. 14).
+- `billing_line` snapshot of rate and policy version.
+
+**Acceptance criteria:**
+- T04, T06, T09 pass.
+- Golden-file test for the p. 13 worked example reproduces exactly 16 min, 2 units, $38.18.
+- Correction scenario (p. 15) preserves $38.18 paid and flags $19.09 for review.
+
+## M4 — Microsoft Agent Framework wiring (no LLM)
+
+**Branch:** `claude/m4-maf`
+
+**Scope:**
+- `EI.Agents`: MAF agent classes per spec §5.1 (Intake, Evaluation, Staffing, Documentation, Billing, Revenue, Review, Transition, Audit).
+- Tool contracts per spec §5.2 (`CallContext`, idempotency, audit emit).
+- `DraftingAgent` present but returns `{"ai_disabled": true}` without touching Ollama.
+- `EI.Worker` BackgroundService hosts orchestration runs.
+- `EI.Api` minimal API endpoints from spec §7 (except AI routes).
+
+**Acceptance criteria:**
+- T08 passes.
+- Every write endpoint requires `Idempotency-Key` and `If-Match`; replay returns the stored response.
+- End-to-end: seed DEMO-001 → `POST /cases/DEMO-001/events` (E01) → task appears; T04 passes via API, not just fixtures.
+
+## M5 — React UI on real data
+
+**Branch:** `claude/m5-ui`
+
+**Scope:**
+- Five routes implement pp. 25–28 screens against the real API.
+- Agency / case id / "SYNTHETIC" badge / "AI ON/OFF" indicator chrome.
+- No internet-fetched fonts or analytics.
+- Local session auth with Argon2id + TOTP; admin seed script.
+
+**Acceptance criteria:**
+- Manual demo of the pp. 25–28 walk-through runs against DEMO-001.
+- Lighthouse offline run shows no third-party requests.
+- Playwright smoke test records the four screens and fails on any outbound request.
+
+## M6 — AI drafting against local Ollama
+
+**Branch:** `claude/m6-drafting`
+
+**Scope:**
+- Ollama pulls pinned digests of `llama3.1:8b-instruct` and `nomic-embed-text` at install time (not runtime).
+- `DraftingAgent` tool-call shape; locked schema from M0.
+- `EI.Agents.Validation`: schema check + source-locator binding (spec §5.4).
+- Draft-review UI (p. 28) with per-sentence accept / revise / reject.
+- Prompt-and-schema version metadata on every draft.
+
+**Acceptance criteria:**
+- T11 passes end-to-end.
+- Release-test set (p. 21) runs in CI; any cross-case disclosure or fabricated approval fails the build.
+- A failed model call returns the user to the structured form.
+- Audit entries store content hashes only; raw prompts and responses stay inside the Ollama container.
+
+## M7 — Audit export, retention, parent inspection
+
+**Branch:** `claude/m7-audit`
+
+**Scope:**
+- `EI.Export`: OMIG-style packet (indexed PDF + JSONL + hash manifest + recipient/purpose/release log) per p. 15.
+- 6-year retention timer per record class.
+- Legal-hold flag; parent-inspection export route.
+
+**Acceptance criteria:**
+- Packet built on machine A verifies byte-for-byte on machine B.
+- Hash mismatch raises a release block.
+- Retention timer sweep on a frozen clock produces the expected disposition proposals (dry-run only in v1).
+
+## M8 — Packaging, backup and air-gap release
+
+**Branch:** `claude/m8-release`
+
+**Scope:**
+- `deploy/release.sh` producing a signed `.tar.gz` with images, model weights, current signed corpus bundle, migration tool, SHA-256SUMS.
+- `deploy/install.sh`, `deploy/update.sh`, `deploy/rollback.sh`.
+- `worker` nightly cron: gpg-encrypted `pg_dump` + `mc mirror` to configured NAS path; weekly restore-drill script.
+- `/health` and `/status` with model digest, AI state, last backup, queue depth.
+
+**Acceptance criteria:**
+- On a fresh VM with no network, install from the bundle → stack healthy → T01–T11 pass → backup/restore drill passes → `/status` reports `air_gap: true`.
+- No log line contains an outbound hostname.
+
+---
+
+## Cross-milestone definition of done
+
+Every PR must satisfy:
+
+1. CI green on `build-dotnet`, `unit`, `integration`, `air-gap`, `build-web`, `compose-config`.
+2. No new project reference introduces a path from `EI.Domain` or `EI.Rules` to `EI.Agents`.
+3. Every new endpoint has an `audit_event` emit and an idempotency test.
+4. Every new model-calling path records `prompt_version`, `model_digest`, `schema_version`.
+5. `docs/roadmap.md` status table updated; PR description links the brief page(s) it implements.

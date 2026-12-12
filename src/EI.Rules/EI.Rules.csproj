@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
+    <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />
+  </ItemGroup>
+</Project>

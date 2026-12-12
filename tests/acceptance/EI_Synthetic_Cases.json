@@ -1,0 +1,86 @@
+{
+  "$schema_version": "0.1",
+  "description": "Seed fixtures for the brief's acceptance tests (pp. 22, 28). Fields are intentionally sparse in M0 and will be filled in as each milestone unblocks its tests.",
+  "agency": {
+    "id": "AGY-A",
+    "name": "Agency A (fictional)",
+    "iana_tz": "America/New_York"
+  },
+  "cases": [
+    {
+      "id": "DEMO-001",
+      "child": {
+        "id": "CHD-001",
+        "name": "Maya Example",
+        "dob": "2024-03-04"
+      },
+      "parent": {
+        "id": "PRN-001",
+        "name": "Avery Example",
+        "preferred_contact_after": "15:00",
+        "telehealth_speech_declined": true
+      },
+      "referral_date": "2026-09-01",
+      "ifsp": {
+        "id": "IFSP-001",
+        "version": 1,
+        "signed_at": "2026-10-12",
+        "services": [
+          {
+            "id": "SVC-SPCH-001",
+            "discipline": "speech",
+            "frequency": "2x weekly",
+            "duration_min": 30,
+            "mode": "home",
+            "authorization_id": "AUTH-SPCH-001",
+            "status": "accepted_no_first_visit"
+          },
+          {
+            "id": "SVC-SI-001",
+            "discipline": "special_instruction",
+            "frequency": "2x weekly",
+            "duration_min": 60,
+            "mode": "home",
+            "authorization_id": "AUTH-SI-001",
+            "status": "in_progress",
+            "first_visit_on": "2026-10-15"
+          }
+        ]
+      },
+      "events": [
+        {
+          "id": "E01",
+          "kind": "service_coordination",
+          "channel": "live_phone",
+          "start": "2026-10-26T09:02:00-04:00",
+          "end":   "2026-10-26T09:11:00-04:00",
+          "participant": "PRN-001",
+          "facts": [
+            { "id": "F1", "text": "Mother reports speech therapy has not started.", "by": "parent" },
+            { "id": "F3", "text": "Mother reports special instruction began October 15.", "by": "parent" },
+            { "id": "F4", "text": "OSC will check with the agency and call the parent back by October 27.", "by": "osc" }
+          ]
+        },
+        {
+          "id": "E02",
+          "kind": "staffing_call",
+          "channel": "live_phone",
+          "start": "2026-10-26T09:16:00-04:00",
+          "end":   "2026-10-26T09:23:00-04:00",
+          "participant": "AGY-A-STAFFER-001",
+          "facts": [
+            { "id": "F1", "text": "No therapist assignment for speech yet.", "by": "staffer" }
+          ]
+        },
+        { "id": "E03", "kind": "voicemail",     "start": "2026-10-26T09:27:00-04:00", "end": "2026-10-26T09:29:00-04:00", "excluded": true },
+        { "id": "E04", "kind": "written_update","start": "2026-10-26T09:33:00-04:00", "end": "2026-10-26T09:37:00-04:00", "excluded": true },
+        { "id": "E05", "kind": "filing",        "start": "2026-10-26T09:40:00-04:00", "end": "2026-10-26T09:45:00-04:00", "excluded": true }
+      ]
+    }
+  ],
+  "expected_results": {
+    "T01": { "referral_date": "2026-09-01", "day_45": "2026-10-15" },
+    "T04": { "events_counted": 5, "eligible_minutes": 16, "sc_units": 2, "speech_visits": 0, "amount_usd": "38.18" },
+    "T06": { "paid_preserved_usd": "38.18", "flagged_usd": "19.09" }
+  }
+}

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <ItemGroup>
+    <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
+  </ItemGroup>
+</Project>
