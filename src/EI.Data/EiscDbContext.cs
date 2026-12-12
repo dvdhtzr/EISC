@@ -10,7 +10,7 @@ namespace EI.Data;
 // enforce role, assignment, record-kind and purpose authorization.
 // The context alone is not an authentication boundary.
 
-public sealed class EiscDbContext : DbContext
+public sealed partial class EiscDbContext : DbContext
 {
     public EiscDbContext(
         DbContextOptions<EiscDbContext> options,
@@ -169,8 +169,7 @@ public sealed class EiscDbContext : DbContext
             })
             .OnDelete(DeleteBehavior.Restrict);
 
-        // User-account, assignment and blob foreign keys are added
-        // when their target tables are introduced in M2.2.
+        ConfigureWorkflowRows(model);
     }
 
     private EntityTypeBuilder<T> ConfigureTenantRow<T>(
@@ -251,7 +250,8 @@ public sealed class EiscDbContext : DbContext
                         "Agency ownership cannot be changed.");
             }
 
-            if (row is EventRow &&
+            if ((row is EventRow or AuditEventRow or
+                 PlanRow or AuthorizationRow or ConsentRow or PolicyRuleRow) &&
                 entry.State != EntityState.Added)
                 throw new InvalidOperationException(
                     "Events are append-only; insert a correction.");

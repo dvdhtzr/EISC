@@ -92,6 +92,7 @@ public sealed class TaskRow : IIdentifiedAgencyRow
     public string DeadlineBasis { get; set; } = "";
     public string Status { get; set; } = "";
     public string? ClosingEvidenceEventId { get; set; }
+    public string? ServiceId { get; set; }
 
     public string CreatedBy { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

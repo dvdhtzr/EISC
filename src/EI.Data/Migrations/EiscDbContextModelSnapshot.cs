@@ -69,6 +69,366 @@ namespace EI.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EI.Data.Records.AssignmentRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgencyUserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("agency_user_id");
+
+                    b.Property<string>("ApproverId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("approver_id");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("End")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("scope");
+
+                    b.Property<DateTimeOffset>("Start")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "AgencyUserId");
+
+                    b.HasIndex("AgencyId", "ApproverId");
+
+                    b.HasIndex("AgencyId", "CaseId");
+
+                    b.ToTable("assignment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_assignment_period", "\"end\" IS NULL OR \"end\" >= \"start\"");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.AuditEventRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EntryHash")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasColumnName("entry_hash");
+
+                    b.Property<string>("PrevHash")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasColumnName("prev_hash");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_hash");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Sequence"));
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_kind");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "ActorId");
+
+                    b.HasIndex("AgencyId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("audit_event", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_hashes", "request_hash ~ '^[0-9a-f]{64}$' AND entry_hash ~ '^[0-9a-f]{64}$' AND (prev_hash IS NULL OR prev_hash ~ '^[0-9a-f]{64}$')");
+
+                            t.HasCheckConstraint("ck_audit_sequence", "sequence > 0");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.AuthorizationRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<int>("BalanceUnits")
+                        .HasColumnType("integer")
+                        .HasColumnName("balance_units");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("ServiceId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.HasKey("AgencyId", "Id", "Version");
+
+                    b.ToTable("authorization", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_authorization_balance", "balance_units >= 0");
+
+                            t.HasCheckConstraint("ck_authorization_period", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_authorization_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.BillingLineRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("AuthorizationId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("authorization_id");
+
+                    b.Property<int>("AuthorizationVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("authorization_version");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<int>("ComputedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("computed_minutes");
+
+                    b.Property<int>("CountedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("counted_minutes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("HoldReason")
+                        .HasColumnType("text")
+                        .HasColumnName("hold_reason");
+
+                    b.Property<decimal?>("PaidAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("paid_amount");
+
+                    b.Property<string>("PreviousBillingLineId")
+                        .HasColumnType("text")
+                        .HasColumnName("previous_billing_line_id");
+
+                    b.Property<string>("RateVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rate_version");
+
+                    b.Property<string>("RemittanceId")
+                        .HasColumnType("text")
+                        .HasColumnName("remittance_id");
+
+                    b.Property<DateOnly>("ServiceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("service_date");
+
+                    b.Property<string>("ServiceId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("SubmissionId")
+                        .HasColumnType("text")
+                        .HasColumnName("submission_id");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("integer")
+                        .HasColumnName("units");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "CaseId", "ServiceId", "PreviousBillingLineId");
+
+                    b.HasIndex("AgencyId", "ServiceId", "AuthorizationId", "AuthorizationVersion");
+
+                    b.ToTable("billing_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_billing_counts", "computed_minutes >= 0 AND counted_minutes >= 0 AND units >= 0");
+
+                            t.HasCheckConstraint("ck_billing_not_self_correction", "previous_billing_line_id IS NULL OR previous_billing_line_id <> id");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.BlobRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("bucket");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("hash");
+
+                    b.Property<long>("LengthBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("length_bytes");
+
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "Bucket", "Hash")
+                        .IsUnique();
+
+                    b.ToTable("blob", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_blob_bucket", "bucket IN ('originals','exports','corpus','backups')");
+
+                            t.HasCheckConstraint("ck_blob_hash", "hash ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_blob_length", "length_bytes >= 0");
+                        });
+                });
+
             modelBuilder.Entity("EI.Data.Records.CaseRow", b =>
                 {
                     b.Property<string>("AgencyId")
@@ -112,9 +472,100 @@ namespace EI.Data.Migrations
 
                     b.HasKey("AgencyId", "Id");
 
+                    b.HasIndex("AgencyId", "AssignedCoordinatorId");
+
                     b.HasIndex("AgencyId", "ChildId");
 
                     b.ToTable("case", (string)null);
+                });
+
+            modelBuilder.Entity("EI.Data.Records.ConsentRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("EvidenceBlobId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence_blob_id");
+
+                    b.PrimitiveCollection<string[]>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("fields");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("purpose");
+
+                    b.PrimitiveCollection<string[]>("Recipients")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("recipients");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("ServiceId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_id");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<string>("SignerId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("signer_id");
+
+                    b.HasKey("AgencyId", "Id", "Version");
+
+                    b.HasIndex("AgencyId", "EvidenceBlobId");
+
+                    b.HasIndex("AgencyId", "SignerId");
+
+                    b.HasIndex("AgencyId", "CaseId", "ServiceId");
+
+                    b.ToTable("consent", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_consent_revocation", "revoked_at IS NULL OR revoked_at >= signed_at");
+
+                            t.HasCheckConstraint("ck_consent_scope", "cardinality(recipients) > 0 AND cardinality(fields) > 0");
+
+                            t.HasCheckConstraint("ck_consent_version", "version >= 1");
+                        });
                 });
 
             modelBuilder.Entity("EI.Data.Records.EventRow", b =>
@@ -191,7 +642,11 @@ namespace EI.Data.Migrations
 
                     b.HasKey("AgencyId", "Id");
 
+                    b.HasIndex("AgencyId", "AuthorId");
+
                     b.HasIndex("AgencyId", "ParticipantId");
+
+                    b.HasIndex("AgencyId", "SourceBlobId");
 
                     b.HasIndex("AgencyId", "CaseId", "PrevEventId")
                         .IsUnique()
@@ -248,6 +703,227 @@ namespace EI.Data.Migrations
                     b.ToTable("person", (string)null);
                 });
 
+            modelBuilder.Entity("EI.Data.Records.PlanRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DocumentBlobId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("document_blob_id");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.HasKey("AgencyId", "Id", "Version");
+
+                    b.HasIndex("AgencyId", "DocumentBlobId");
+
+                    b.ToTable("plan", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_plan_period", "effective_to IS NULL OR effective_to >= effective_from");
+
+                            t.HasCheckConstraint("ck_plan_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.PolicyRuleRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("Activity")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("activity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_to");
+
+                    b.Property<string>("Jurisdiction")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("jurisdiction");
+
+                    b.Property<string>("RuleJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rule_json");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("section");
+
+                    b.Property<string>("SourceDocId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_doc_id");
+
+                    b.HasKey("AgencyId", "Id", "Version");
+
+                    b.ToTable("policy_rule", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_policy_json", "jsonb_typeof(rule_json) = 'object'");
+
+                            t.HasCheckConstraint("ck_policy_period", "effective_to IS NULL OR effective_to >= effective_from");
+
+                            t.HasCheckConstraint("ck_policy_rule_version", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.ServiceRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthorizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("authorization_id");
+
+                    b.Property<int?>("AuthorizationVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("authorization_version");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("case_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Discipline")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("discipline");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<string>("FirstVisitEvidenceEventId")
+                        .HasColumnType("text")
+                        .HasColumnName("first_visit_evidence_event_id");
+
+                    b.Property<DateOnly?>("FirstVisitOn")
+                        .HasColumnType("date")
+                        .HasColumnName("first_visit_on");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("frequency");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("PlanId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("plan_id");
+
+                    b.Property<int>("PlanVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("plan_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "CaseId", "FirstVisitEvidenceEventId");
+
+                    b.HasIndex("AgencyId", "CaseId", "PlanId", "PlanVersion");
+
+                    b.HasIndex("AgencyId", "Id", "AuthorizationId", "AuthorizationVersion");
+
+                    b.ToTable("service", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_service_authorization_pointer", "(authorization_id IS NULL) = (authorization_version IS NULL)");
+
+                            t.HasCheckConstraint("ck_service_duration", "duration_minutes > 0");
+
+                            t.HasCheckConstraint("ck_service_first_visit_evidence", "(first_visit_on IS NULL) = (first_visit_evidence_event_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("EI.Data.Records.TaskRow", b =>
                 {
                     b.Property<string>("AgencyId")
@@ -295,6 +971,10 @@ namespace EI.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("owner_id");
 
+                    b.Property<string>("ServiceId")
+                        .HasColumnType("text")
+                        .HasColumnName("service_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -302,9 +982,167 @@ namespace EI.Data.Migrations
 
                     b.HasKey("AgencyId", "Id");
 
+                    b.HasIndex("AgencyId", "OwnerId");
+
                     b.HasIndex("AgencyId", "CaseId", "ClosingEvidenceEventId");
 
+                    b.HasIndex("AgencyId", "CaseId", "ServiceId");
+
                     b.ToTable("task", (string)null);
+                });
+
+            modelBuilder.Entity("EI.Data.Records.UserAccountRow", b =>
+                {
+                    b.Property<string>("AgencyId")
+                        .HasColumnType("text")
+                        .HasColumnName("agency_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Argon2Hash")
+                        .HasColumnType("text")
+                        .HasColumnName("argon2_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
+                    b.Property<string>("PersonId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("person_id");
+
+                    b.PrimitiveCollection<string[]>("Roles")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("roles");
+
+                    b.Property<string>("TotpSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("totp_secret");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("username");
+
+                    b.HasKey("AgencyId", "Id");
+
+                    b.HasIndex("AgencyId", "PersonId");
+
+                    b.HasIndex("AgencyId", "Username")
+                        .IsUnique();
+
+                    b.ToTable("user_account", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_disabled_or_credentials", "disabled_at IS NOT NULL OR (argon2_hash IS NOT NULL AND totp_secret IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("EI.Data.Records.AssignmentRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "AgencyUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.CaseRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.AuditEventRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.AuthorizationRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.ServiceRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.BillingLineRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.ServiceRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "ServiceId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.BillingLineRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "ServiceId", "PreviousBillingLineId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "ServiceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EI.Data.Records.AuthorizationRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "ServiceId", "AuthorizationId", "AuthorizationVersion")
+                        .HasPrincipalKey("AgencyId", "ServiceId", "Id", "Version")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.BlobRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EI.Data.Records.CaseRow", b =>
@@ -315,9 +1153,42 @@ namespace EI.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "AssignedCoordinatorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EI.Data.Records.PersonRow", null)
                         .WithMany()
                         .HasForeignKey("AgencyId", "ChildId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.ConsentRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.BlobRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "EvidenceBlobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.PersonRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "SignerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.ServiceRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "ServiceId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -330,6 +1201,12 @@ namespace EI.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("EI.Data.Records.CaseRow", null)
                         .WithMany()
                         .HasForeignKey("AgencyId", "CaseId")
@@ -339,6 +1216,11 @@ namespace EI.Data.Migrations
                     b.HasOne("EI.Data.Records.PersonRow", null)
                         .WithMany()
                         .HasForeignKey("AgencyId", "ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EI.Data.Records.BlobRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "SourceBlobId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EI.Data.Records.EventRow", null)
@@ -357,6 +1239,64 @@ namespace EI.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("EI.Data.Records.PlanRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.CaseRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.BlobRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "DocumentBlobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.PolicyRuleRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EI.Data.Records.ServiceRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.EventRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "FirstVisitEvidenceEventId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EI.Data.Records.PlanRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "PlanId", "PlanVersion")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id", "Version")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.AuthorizationRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "Id", "AuthorizationId", "AuthorizationVersion")
+                        .HasPrincipalKey("AgencyId", "ServiceId", "Id", "Version")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("EI.Data.Records.TaskRow", b =>
                 {
                     b.HasOne("EI.Data.Records.AgencyRow", null)
@@ -371,11 +1311,38 @@ namespace EI.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EI.Data.Records.UserAccountRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("EI.Data.Records.EventRow", null)
                         .WithMany()
                         .HasForeignKey("AgencyId", "CaseId", "ClosingEvidenceEventId")
                         .HasPrincipalKey("AgencyId", "CaseId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("EI.Data.Records.ServiceRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "CaseId", "ServiceId")
+                        .HasPrincipalKey("AgencyId", "CaseId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EI.Data.Records.UserAccountRow", b =>
+                {
+                    b.HasOne("EI.Data.Records.AgencyRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EI.Data.Records.PersonRow", null)
+                        .WithMany()
+                        .HasForeignKey("AgencyId", "PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

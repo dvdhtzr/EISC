@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; persistence foundation locally validated; database acceptance pending** |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; core relational schema and PostgreSQL smoke test locally passed; complete seed, adapters and acceptance pending** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -101,6 +101,12 @@ The M1 domain and rule implementation does not authorize any workflow write, not
 **Persistence decisions:** Immutable domain records remain separate from EF persistence rows. Agency-scoped composite relationships prevent cross-case correction and closing-evidence links. PostgreSQL row-level security policies deny access when the agency context is absent. Runtime database principals must be non-superusers without BYPASSRLS and without schema administration rights. A session agency setting is not itself an authentication mechanism; trusted configuration and scoped repository authorization remain mandatory.
 
 Events cannot be updated, deleted or truncated. Corrections are new rows with strictly later system-known timestamps and one successor per predecessor. The two-argument effective_as_of function selects versions visible at a known-time cutoff and preserves their independent business-effective timestamps.
+
+**M2.2a relational implementation:** All section 4.1 tables are mapped through EF Core 9, together with blob metadata. Plan, consent, authorization and policy records use versioned primary keys. Billing lines retain the precise authorization version. Consent and first-visit tasks are service-scoped. PostgreSQL enforces tenant filtering, historical-record immutability and audit predecessor hashes.
+
+The audit chain serializes inserts with an agency-specific transaction lock and computes canonical SHA-256 hashes within PostgreSQL. External trusted audit checkpoints and protection against privileged database administrators remain separate concerns; the chain is tamper-evident, not tamper-proof.
+
+Generated migrations and a non-superuser security smoke test passed against a disposable PostgreSQL 16 container with network mode none. This smoke test is not the full M2 acceptance suite.
 
 **Open safeguards:** Database execution, least-privilege role provisioning, trusted server-side assignment of system-known timestamps, anti-backdating behavior, role/assignment/purpose checks, audited writes, idempotency persistence and live tenant-isolation testing remain outstanding. The offline model tests do not establish database security or historical-preservation acceptance. No new runtime repository or write endpoint is enabled by M2.1.
 
