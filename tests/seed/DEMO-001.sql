@@ -258,13 +258,94 @@ VALUES
       "effective_on": "2026-11-01"
     }
   },
+  "m3_scenarios": {
+    "T06": {
+      "description": "Synthetic signed correction of E02 to an excluded activity; not production policy.",
+      "previous_event_id": "E02",
+      "corrected_event_id": "E02-CORRECTED",
+      "corrected_kind": "written_update",
+      "signer_id": "PRN-001",
+      "evidence_id": "SYNTHETIC-SIGNED-CORRECTION",
+      "signed_at": "2026-10-28T12:00:00Z",
+      "known_at": "2026-10-28T12:05:00Z",
+      "signature_verified": true,
+      "signer_authorized": true
+    },
+    "T04": {
+      "local_day": "2026-10-26",
+      "known_as_of": "2026-10-27T12:00:00Z",
+      "policy": {
+        "id": "SYNTHETIC-SC-BILLING",
+        "version": 1,
+        "effective_from": "2026-01-01",
+        "terms": {
+          "eligibleKinds": [
+            "service_coordination",
+            "staffing_call"
+          ],
+          "excludedKinds": [
+            "voicemail",
+            "written_update",
+            "filing"
+          ],
+          "eligibleChannels": ["live_phone"],
+          "splitAtLocalMidnight": true,
+          "unitBands": [
+            { "minimumMinutes": 6, "maximumMinutes": 15, "units": 1 },
+            { "minimumMinutes": 16, "maximumMinutes": 30, "units": 2 },
+            { "minimumMinutes": 31, "maximumMinutes": 45, "units": 3 }
+          ]
+        }
+      },
+      "rate": {
+        "id": "SYNTHETIC-RATE-V1",
+        "version": 1,
+        "effective_from": "2026-01-01",
+        "terms": {
+          "currency": "USD",
+          "amountPerUnit": 19.09
+        }
+      },
+      "verification": [
+        {
+          "event_id": "E01",
+          "start": "2026-10-26T09:02:00-04:00",
+          "end": "2026-10-26T09:11:00-04:00",
+          "evidence_id": "SYNTHETIC-VERIFIED-E01",
+          "verified": true
+        },
+        {
+          "event_id": "E02",
+          "start": "2026-10-26T09:16:00-04:00",
+          "end": "2026-10-26T09:23:00-04:00",
+          "evidence_id": "SYNTHETIC-VERIFIED-E02",
+          "verified": true
+        }
+      ],
+      "allocations": [
+        {
+          "event_id": "E01",
+          "numerator": 1,
+          "denominator": 1,
+          "evidence_id": "SYNTHETIC-ALLOCATION-E01",
+          "verified": true
+        },
+        {
+          "event_id": "E02",
+          "numerator": 1,
+          "denominator": 1,
+          "evidence_id": "SYNTHETIC-ALLOCATION-E02",
+          "verified": true
+        }
+      ]
+    }
+  },
   "expected_results": {
     "T01": { "referral_date": "2026-09-01", "day_45": "2026-10-15" },
     "T04": { "events_counted": 5, "eligible_minutes": 16, "sc_units": 2, "speech_visits": 0, "amount_usd": "38.18" },
     "T06": { "paid_preserved_usd": "38.18", "flagged_usd": "19.09" }
   }
-}
-'::jsonb,
+}'::jsonb,
      'SYNTHETIC-SEED','2026-10-26T13:00:00Z');
 
 -- Populate the five October 26 contact/activity records from
@@ -381,6 +462,53 @@ VALUES
      'fixture','2026-01-01',
      '{"calendar_days":45,"anchor_is_day_one":true}',
      1,'SYNTHETIC-SEED','2026-09-01T12:00:00Z');
+
+
+-- Explicit M3 synthetic policy and rate snapshots.
+-- These are acceptance inputs, not production policy approval.
+INSERT INTO policy_rule
+    (agency_id,id,jurisdiction,activity,source_doc_id,
+     section,effective_from,rule_json,version,
+     created_by,created_at)
+SELECT
+    'AGY-A',
+    p->>'id',
+    'NYC',
+    'service_coordination_billing',
+    'SYNTHETIC-NOT-AUTHORITATIVE',
+    'M3 acceptance fixture',
+    (p->>'effective_from')::date,
+    p->'terms',
+    (p->>'version')::integer,
+    'SYNTHETIC-SEED',
+    '2026-01-01T00:00:00Z'
+FROM synthetic_fixture
+CROSS JOIN LATERAL (
+    SELECT payload->'m3_scenarios'->'T04'->'policy' AS p
+) snapshot
+WHERE id = 'DEMO-001';
+
+INSERT INTO policy_rule
+    (agency_id,id,jurisdiction,activity,source_doc_id,
+     section,effective_from,rule_json,version,
+     created_by,created_at)
+SELECT
+    'AGY-A',
+    p->>'id',
+    'NYC',
+    'service_coordination_rate',
+    'SYNTHETIC-NOT-AUTHORITATIVE',
+    'M3 acceptance fixture',
+    (p->>'effective_from')::date,
+    p->'terms',
+    (p->>'version')::integer,
+    'SYNTHETIC-SEED',
+    '2026-01-01T00:00:00Z'
+FROM synthetic_fixture
+CROSS JOIN LATERAL (
+    SELECT payload->'m3_scenarios'->'T04'->'rate' AS p
+) snapshot
+WHERE id = 'DEMO-001';
 
 -- Independent scenario inputs are not inserted as contradictory
 -- current operational facts. Later milestone tests consume them

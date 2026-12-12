@@ -403,6 +403,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
 
     Write-Host "`n=== EXECUTE DATABASE PROPERTY TESTS ==="
 
+    PsqlFile 'tests/data/M3RevenueSchemaAcceptance.sql' `
+        'revenue-schema' `
+        'M3_REVENUE_SCHEMA_ACCEPTANCE_PASS'
+
     PsqlFile 'tests/data/M2HistoryAcceptance.sql' `
         'history-property' `
         'M2_HISTORY_PROPERTY_PASS: 10000/10000'
@@ -417,6 +421,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
         MinioRoundTrip = $true
         ScopedRepository = $true
         T02 = $true
+        RevenueSchema = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

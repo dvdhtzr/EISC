@@ -9,7 +9,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.2) |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.3) |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
@@ -202,7 +202,32 @@ DEMO-001. They do not establish a production correction policy.
 Fractional computed minutes cannot enter the integer-minute billing
 record without a separately authorized representation policy.
 
-M3.2 focused verification passed (31 tests). Consolidated qualification remains M3.4.
+M3.2 focused verification passed (31 tests), local implementation
+commit 59308bf6e48e8180a47c9f95f736ffae2b8a51c7.
+
+M3.3 is implemented in two coordinated batches:
+
+- M3.3A: immutable revenue schema, exact policy and rate references,
+  correction lineage, request identities, payment postings, unit
+  consumption, restricted evidence registry, RLS, and live schema tests.
+- M3.3B: scoped transactional repository executing M3.1/M3.2 rules
+  against persisted facts; authoritative evidence lookup; role,
+  assignment and purpose enforcement; durable T06 and T09.
+
+The existing billing_line and authorization histories are protected
+against modification. Authorization consumption is recorded separately,
+not by mutating the authorization version. Legacy financial records
+with an ambiguous opening balance require explicit reconciliation.
+
+Revenue history tables are explicitly SQL-managed, following the
+existing synthetic_fixture migration pattern. The EF entity model
+is unchanged. Runtime evidence insertion is deliberately prohibited.
+
+The original DEMO-001 seed financial history remains intact.
+The embedded JSON is synchronized with the extended acceptance fixture,
+and synthetic rate and policy snapshots are persisted explicitly.
+
+M3.3A live schema qualification passed, including the isolated PostgreSQL/MinIO harness, financial constraints, 10000 history pairs, and 1000 tenant probes. M3.3B repository qualification remains pending. Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).

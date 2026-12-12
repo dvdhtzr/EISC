@@ -44,7 +44,10 @@ DECLARE
         'consent','plan','service','authorization',
         'assignment','event','task','billing_line',
         'policy_rule','audit_event','blob',
-        'event_request','synthetic_fixture'
+        'event_request','synthetic_fixture',
+        'revenue_evidence','revenue_line',
+        'revenue_revision','revenue_request',
+        'revenue_payment','revenue_unit_consumption'
     ];
 BEGIN
     FOR i IN 1..1000 LOOP

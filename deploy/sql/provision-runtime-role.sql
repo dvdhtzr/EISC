@@ -34,6 +34,20 @@ GRANT SELECT ON
     event, blob, audit_event, event_request
 TO eisc_runtime;
 
+-- Billing readers consume existing authoritative facts.
+-- The runtime may not create its own verified evidence,
+-- modify authorization history, or change policy snapshots.
+GRANT SELECT ON
+    service, "authorization", policy_rule, billing_line,
+    revenue_evidence, revenue_line, revenue_revision,
+    revenue_request, revenue_payment, revenue_unit_consumption
+TO eisc_runtime;
+
+GRANT INSERT ON
+    revenue_line, revenue_revision, revenue_request,
+    revenue_payment, revenue_unit_consumption
+TO eisc_runtime;
+
 GRANT INSERT ON event, audit_event, event_request
 TO eisc_runtime;
 
