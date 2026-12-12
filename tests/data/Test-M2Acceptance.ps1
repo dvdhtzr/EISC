@@ -1,0 +1,453 @@
+param(
+    [string]$EvidenceDirectory = (
+        [IO.Path]::Combine([IO.Path]::GetTempPath(), ('EISC-M2-' + [guid]::NewGuid().ToString('N')))
+    ),
+    [switch]$TraceLinux
+)
+
+$ErrorActionPreference = 'Stop'
+
+Set-Location (Join-Path $PSScriptRoot '../..')
+
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
+$env:DOTNET_NOLOGO = '1'
+
+function Run([string]$Exe,[string[]]$Arguments) {
+    & $Exe @Arguments
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Exe failed with exit $LASTEXITCODE."
+    }
+}
+
+[void][IO.Directory]::CreateDirectory($EvidenceDirectory)
+
+$EvidenceDirectory = (
+    Resolve-Path $EvidenceDirectory
+).Path
+
+$PgImage = 'pgvector/pgvector:pg16'
+$BlobImage = 'eisc/minio:RELEASE.2025-10-15T17-29-55Z'
+$RunnerImage = 'mcr.microsoft.com/dotnet/runtime:9.0'
+
+# Build MinIO from its pinned upstream source before starting
+# isolated runtime containers. Never pull an unofficial image.
+
+$LocalImages = @(
+    Run 'docker' @(
+        'image','ls','--format',
+        '{{.Repository}}:{{.Tag}}'
+    )
+)
+
+if ($BlobImage -cnotin $LocalImages) {
+    Run 'docker' @(
+        'build',
+        '--tag',$BlobImage,
+        '--file','deploy/minio/Dockerfile',
+        'deploy/minio'
+    ) | Out-Host
+}
+
+$ImageJson = @(
+    Run 'docker' @('image','inspect',$BlobImage)
+)
+
+$ImageInfo = ($ImageJson -join "`n") | ConvertFrom-Json
+
+$MinioVersion = $ImageInfo.Config.Labels.'org.opencontainers.image.version'
+
+if ($MinioVersion -cne 'RELEASE.2025-10-15T17-29-55Z') {
+    throw 'Unexpected locally built MinIO version.'
+}
+
+$Images = @($PgImage)
+
+if (-not $TraceLinux) {
+    $Images += $RunnerImage
+}
+
+# Development-time dependency acquisition occurs before
+# any isolated test container is started.
+
+foreach ($Image in $Images) {
+    $Existing = @(
+        Run 'docker' @(
+            'image','ls','--format',
+            '{{.Repository}}:{{.Tag}}'
+        )
+    )
+
+    if ($Image -cnotin $Existing) {
+        Run 'docker' @('pull',$Image) | Out-Host
+    }
+}
+
+Run 'dotnet' @('tool','restore') | Out-Host
+
+Run 'dotnet' @(
+    'build','src/EI.sln','-c','Release'
+) | Out-Host
+
+$Sql = Join-Path $EvidenceDirectory 'migration.sql'
+$Publish = Join-Path $EvidenceDirectory 'runner'
+
+Run 'dotnet' @(
+    'tool','run','dotnet-ef','--',
+    'migrations','script',
+    '--project','src/EI.Data',
+    '--startup-project','src/EI.Data',
+    '--context','EiscDbContext',
+    '--output',$Sql
+) | Out-Host
+
+Run 'dotnet' @(
+    'publish',
+    'src/EI.Tests.Persistence/EI.Tests.Persistence.csproj',
+    '-c','Release',
+    '--no-restore',
+    '--output',$Publish
+) | Out-Host
+
+$Suffix = [guid]::NewGuid().ToString('N').Substring(0,12)
+
+$Db = "eisc-m2-db-$Suffix"
+$Blobs = "eisc-m2-blobs-$Suffix"
+
+$Password = [guid]::NewGuid().ToString('N')
+$BlobKey = 'eisc-probe-' + $Suffix
+$BlobSecret = [guid]::NewGuid().ToString('N')
+
+$CreatedDb = $false
+$CreatedBlobs = $false
+
+function PsqlFile(
+    [string]$File,
+    [string]$Name,
+    [string]$Marker = ''
+) {
+    Run 'docker' @(
+        'cp',
+        (Resolve-Path $File).Path,
+        "${Db}:/tmp/$Name.sql"
+    ) | Out-Host
+
+    $Output = @(
+        Run 'docker' @(
+            'exec',$Db,
+            'psql','-U','postgres','-d','eisc_m2',
+            '-v','ON_ERROR_STOP=1',
+            '-f',"/tmp/$Name.sql"
+        )
+    )
+
+    $Output |
+        Tee-Object -FilePath (
+            Join-Path $EvidenceDirectory "$Name.txt"
+        ) | Out-Host
+
+    if (
+        $Marker -ne '' -and
+        -not ($Output -join "`n").Contains($Marker)
+    ) {
+        throw "Expected acceptance marker missing: $Marker"
+    }
+}
+
+try {
+    Write-Host "`n=== START ISOLATED POSTGRESQL ==="
+
+    Run 'docker' @(
+        'run','-d','--rm',
+        '--pull','never',
+        '--network','none',
+        '--name',$Db,
+        '-e',"POSTGRES_PASSWORD=$Password",
+        '-e','POSTGRES_DB=eisc_m2',
+        $PgImage
+    ) | Out-Host
+
+    $CreatedDb = $true
+
+    $Mode = (
+        Run 'docker' @(
+            'inspect','--format',
+            '{{.HostConfig.NetworkMode}}',$Db
+        ) | Select-Object -Last 1
+    ).Trim()
+
+    if ($Mode -cne 'none') {
+        throw 'Database network isolation failed.'
+    }
+
+    $Ready = $false
+
+    for ($i = 0; $i -lt 60; $i++) {
+        & docker exec $Db pg_isready `
+            -h 127.0.0.1 -U postgres -d eisc_m2 |
+            Out-Host
+
+        if ($LASTEXITCODE -eq 0) {
+            $Ready = $true
+            break
+        }
+
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $Ready) {
+        throw 'PostgreSQL not ready.'
+    }
+
+    PsqlFile $Sql 'migration'
+
+    PsqlFile 'tests/data/M2SchemaSmoke.sql' `
+        'schema-smoke' `
+        'M2_POSTGRESQL_SCHEMA_SMOKE_PASS'
+
+    PsqlFile 'deploy/sql/provision-runtime-role.sql' `
+        'runtime-role'
+
+    PsqlFile 'tests/seed/DEMO-001.sql' 'seed'
+
+    PsqlFile 'tests/data/M2SeedSmoke.sql' `
+        'seed-smoke' 'M2_SEED_SMOKE_PASS'
+
+    # Test-only LOGIN principal. Password is generated per run
+    # and is never committed or used by the real application.
+
+    $LoginSql = @"
+CREATE ROLE eisc_m2_probe LOGIN
+    NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+    PASSWORD '$Password';
+
+GRANT eisc_runtime TO eisc_m2_probe;
+"@
+
+    $LoginSql | & docker exec -i $Db `
+        psql -U postgres -d eisc_m2 -v ON_ERROR_STOP=1
+
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Temporary runtime login provisioning failed.'
+    }
+
+    Write-Host "`n=== START ISOLATED MINIO ==="
+
+    # MinIO shares PostgreSQL's network namespace.
+    # Both services are reachable only on its loopback interface.
+
+    Run 'docker' @(
+        'run','-d',
+        '--pull','never',
+        '--network',"container:$Db",
+        '--name',$Blobs,
+        '-e',"MINIO_ROOT_USER=$BlobKey",
+        '-e',"MINIO_ROOT_PASSWORD=$BlobSecret",
+        '-e','MINIO_BROWSER=off',
+        '-e','MINIO_UPDATE=off',
+        $BlobImage,
+        'server','/data','--console-address',':9001'
+    ) | Out-Host
+
+    $CreatedBlobs = $true
+
+    $BlobMode = (
+        Run 'docker' @(
+            'inspect','--format',
+            '{{.HostConfig.NetworkMode}}',$Blobs
+        ) | Select-Object -Last 1
+    ).Trim()
+
+    if ($BlobMode -notmatch '^container:') {
+        throw 'MinIO is not sharing an isolated namespace.'
+    }
+
+    $Ready = $false
+
+    for ($i = 0; $i -lt 60; $i++) {
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & docker exec $Blobs curl -fs --max-time 3 `
+                'http://127.0.0.1:9000/minio/health/ready' `
+                2>&1 | Out-Null
+
+            $ProbeExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+
+        if ($ProbeExit -eq 0) {
+            $Ready = $true
+            break
+        }
+
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $Ready) {
+        Write-Host "`n=== MINIO STARTUP DIAGNOSTICS ==="
+
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & docker logs --tail 100 $Blobs 2>&1 |
+                Tee-Object -FilePath (
+                    Join-Path $EvidenceDirectory 'minio-startup.txt'
+                ) | Out-Host
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+
+        throw 'MinIO not ready after readiness window.'
+    }
+
+    Write-Host "`n=== EXECUTE LIVE C# ACCEPTANCE ==="
+
+    $Trace = Join-Path $EvidenceDirectory 'network.trace'
+
+    if ($TraceLinux) {
+        if (-not $IsLinux) {
+            throw 'Linux socket tracing requires Linux.'
+        }
+
+        $PidValue = (
+            Run 'docker' @(
+                'inspect','--format',
+                '{{.State.Pid}}',$Db
+            ) | Select-Object -Last 1
+        ).Trim()
+
+        $Dotnet = (Get-Command dotnet).Source
+        $User = (& whoami).Trim()
+
+        $Interfaces = @(
+            Run 'sudo' @(
+                'nsenter','-t',$PidValue,'-n','--',
+                'ip','-o','link','show'
+            )
+        )
+
+        if (
+            $Interfaces.Count -ne 1 -or
+            $Interfaces[0] -notmatch ':\s+lo:'
+        ) {
+            throw 'Unexpected interface in isolated namespace.'
+        }
+
+        $Output = @(
+            Run 'sudo' @(
+                'nsenter','-t',$PidValue,'-n','--',
+                'runuser','-u',$User,'--',
+                'env',
+                "EISC_M2_DB_PASSWORD=$Password",
+                "EISC_M2_BLOB_KEY=$BlobKey",
+                "EISC_M2_BLOB_SECRET=$BlobSecret",
+                'DOTNET_CLI_TELEMETRY_OPTOUT=1',
+                'DOTNET_NOLOGO=1',
+                'strace','-f','-qq','-s','256',
+                '-e','trace=connect,sendto,sendmsg,sendmmsg',
+                '-o',$Trace,
+                $Dotnet,
+                (Join-Path $Publish 'EI.Tests.Persistence.dll')
+            )
+        )
+
+        Run 'python3' @(
+            'tests/air-gap/check_trace.py',$Trace
+        ) | Out-Host
+    }
+    else {
+        # Windows development validation uses a Linux runtime
+        # container in the same network namespace.
+        $Output = @(
+            Run 'docker' @(
+                'run','--rm','--pull','never',
+                '--network',"container:$Db",
+                '--mount',"type=bind,source=$Publish,target=/app,readonly",
+                '-e',"EISC_M2_DB_PASSWORD=$Password",
+                '-e',"EISC_M2_BLOB_KEY=$BlobKey",
+                '-e',"EISC_M2_BLOB_SECRET=$BlobSecret",
+                '-e','DOTNET_CLI_TELEMETRY_OPTOUT=1',
+                $RunnerImage,
+                'dotnet','/app/EI.Tests.Persistence.dll'
+            )
+        )
+    }
+
+    $Output |
+        Tee-Object -FilePath (
+            Join-Path $EvidenceDirectory 'live-adapters.txt'
+        ) | Out-Host
+
+    foreach ($Marker in @(
+        'M2_SEED_FACTS_PASS',
+        'M2_MINIO_ROUNDTRIP_PASS',
+        'M2_SCOPED_REPOSITORY_PASS',
+        'T02_PERSISTED_ACCEPTANCE_PASS',
+        'M2_LIVE_ADAPTERS_PASS'
+    )) {
+        if (-not ($Output -join "`n").Contains($Marker)) {
+            throw "Live acceptance marker missing: $Marker"
+        }
+    }
+
+    Write-Host "`n=== EXECUTE DATABASE PROPERTY TESTS ==="
+
+    PsqlFile 'tests/data/M2HistoryAcceptance.sql' `
+        'history-property' `
+        'M2_HISTORY_PROPERTY_PASS: 10000/10000'
+
+    PsqlFile 'tests/data/M2TenantAcceptance.sql' `
+        'tenant-fuzz' `
+        'M2_TENANT_FUZZ_PASS: 1000/1000'
+
+    [ordered]@{
+        FreshPostgreSqlMigration = $true
+        SeedFacts = $true
+        MinioRoundTrip = $true
+        ScopedRepository = $true
+        T02 = $true
+        HistoryPairsPassed = 10000
+        TenantProbesPassed = 1000
+        NetworkMode = 'none'
+        LinuxSocketTraceVerified = [bool]$TraceLinux
+    } |
+        ConvertTo-Json |
+        Set-Content `
+            -LiteralPath (
+                Join-Path $EvidenceDirectory 'acceptance.json'
+            ) `
+            -Encoding UTF8
+
+    Write-Host "`nM2_LIVE_ACCEPTANCE_PASS" `
+        -ForegroundColor Green
+
+    Write-Host "Evidence: $EvidenceDirectory"
+}
+finally {
+    if ($CreatedBlobs) {
+        & docker rm -f $Blobs | Out-Host
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning 'Temporary MinIO cleanup failed.'
+        }
+    }
+
+    if ($CreatedDb) {
+        & docker rm -f $Db | Out-Host
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning 'Temporary PostgreSQL cleanup failed.'
+        }
+    }
+}

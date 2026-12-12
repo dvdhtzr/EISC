@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; consolidated local database/blob acceptance passed; remote CI acceptance pending** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -95,6 +95,45 @@ The M1 domain and rule implementation does not authorize any workflow write, not
 - Daylight-saving boundary test: a referral on 2026-11-01 computes day-45 correctly across the US DST transition.
 
 ## M2 — Data layer, bi-temporal store, seed
+
+**Implementation sequence:** M2.1 establishes EF Core 9, core persistence mappings and event history migrations. M2.2 completes the remaining section 4.1 tables, MinIO storage, audit chain, scoped repositories and DEMO-001 seed. M2.3 performs the complete fresh-container, T02, 10,000-pair historical-preservation and tenant-isolation acceptance gates. These are implementation batches, not separate milestones.
+
+**Persistence decisions:** Immutable domain records remain separate from EF persistence rows. Agency-scoped composite relationships prevent cross-case correction and closing-evidence links. PostgreSQL row-level security policies deny access when the agency context is absent. Runtime database principals must be non-superusers without BYPASSRLS and without schema administration rights. A session agency setting is not itself an authentication mechanism; trusted configuration and scoped repository authorization remain mandatory.
+
+Events cannot be updated, deleted or truncated. Corrections are new rows with strictly later system-known timestamps and one successor per predecessor. The two-argument effective_as_of function selects versions visible at a known-time cutoff and preserves their independent business-effective timestamps.
+
+**M2.2a relational implementation:** All section 4.1 tables are mapped through EF Core 9, together with blob metadata. Plan, consent, authorization and policy records use versioned primary keys. Billing lines retain the precise authorization version. Consent and first-visit tasks are service-scoped. PostgreSQL enforces tenant filtering, historical-record immutability and audit predecessor hashes.
+
+The audit chain serializes inserts with an agency-specific transaction lock and computes canonical SHA-256 hashes within PostgreSQL. External trusted audit checkpoints and protection against privileged database administrators remain separate concerns; the chain is tamper-evident, not tamper-proof.
+
+Generated migrations and a non-superuser security smoke test passed against a disposable PostgreSQL 16 container with network mode none. This smoke test is not the full M2 acceptance suite.
+
+**M2.2b implementation:** A scoped event repository verifies the install agency, active coordinator account, explicit case assignment and approved purpose. Event appends use transactional idempotency receipts, expected predecessor versions and audit records. A PostgreSQL trigger assigns authoritative runtime known-time timestamps. Runtime database roles receive limited read and insert permissions; owner and privileged connections are rejected by the repository.
+
+The local MinIO adapter uses content-addressed SHA-256 objects, verifies downloaded bytes, rejects unapproved endpoints, disables HTTP proxies and redirects, and restricts signed read links to original and export objects. The bounded-memory implementation supports objects up to 16 MiB. No blob operation is exposed through an API.
+
+DEMO-001 SQL seed preserves the original acceptance fixture and explicit synthetic scenario variations. Synthetic users are disabled. Monetary values are fixture facts, not M2 billing calculations. MinIO seed objects must be provisioned and verified by the live acceptance harness before database blob references are treated as complete.
+
+Fresh database migrations, runtime-role provisioning and the relational seed smoke test passed locally.
+
+**MinIO dependency correction (2026-12-12):** The original public MinIO Docker Hub image is unavailable. The acceptance harness and Compose configuration now use an EISC-built image from the pinned upstream Community Edition source release `RELEASE.2025-10-15T17-29-55Z`, which includes the fix for CVE-2025-62506. See https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z.
+
+Image construction and dependency acquisition occur during development and CI only. Runtime containers remain network-isolated. Offline deployments must receive the prebuilt image through the release bundle. No anonymous third-party MinIO image mirror is authorized.
+
+The upstream Community Edition repository is archived. Production suitability, ongoing vulnerability management, source/license compliance, reproducible image provenance and signed offline distribution remain explicit release concerns. Successful synthetic acceptance does not establish production suitability.
+
+**M2.3 consolidated local qualification (2026-12-12):** The mandatory live persistence harness passed fresh PostgreSQL migration, least-privilege role provisioning, synthetic seed verification, all four seed blob objects, MinIO upload and verified fetch, signed-link expiry, scoped event repository authorization, transactional idempotency, correction history and audit-chain verification.
+
+T02 passed against persisted DEMO-001 service and task state. The database property suite passed all 10,000 randomized original/correction pairs, preserving complete historical snapshots. Tenant fuzzing passed 1,000 bogus agency identifiers against all 17 data and fixture tables and the historical query function.
+
+The ordinary regression suites passed 39 unit tests and 31 integration tests. Five acceptance placeholders remain intentionally skipped for M3, M4 and M6. T02 is now executed by the mandatory live persistence harness rather than an in-memory placeholder.
+
+PostgreSQL and MinIO ran in a shared network-none namespace without published ports. Windows local qualification passed; Linux socket-traced CI qualification and the existing strict M1 mutation gate remain mandatory before merge.
+
+The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The image release label and pinned build input identify the intended upstream version but do not independently establish binary provenance. Production security maintenance, licensing, reproducible provenance and signed distribution remain release blockers.
+
+**Open safeguards:** Local persistence qualification has passed within the implemented coordinator event scope. Remote Linux socket-traced acceptance and the M1 mutation regression gate remain outstanding. No production endpoint, real-user authentication boundary or workflow orchestration has been enabled. Broader role and record authorization, deployment credential provisioning, production blob access controls, and release security requirements remain subject to their scheduled milestones.
+
 
 **Branch:** `claude/m2-data`
 

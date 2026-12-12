@@ -1,0 +1,4 @@
+SYNTHETIC DEMO-001 IFSP version 1.
+Speech: two weekly 30-minute home sessions.
+Special instruction: two weekly 60-minute home sessions.
+This is fictional acceptance-test evidence, not a real IFSP.

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
+    <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
+    <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\tests\seed\blobs\*.txt">
+      <Link>seed\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="..\..\tests\acceptance\EI_Synthetic_Cases.json">
+      <Link>seed\EI_Synthetic_Cases.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+</Project>

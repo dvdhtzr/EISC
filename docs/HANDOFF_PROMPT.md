@@ -91,17 +91,17 @@ Accepted merge commit: 08297de65be72d71ec2d7e3ed2a006e781fe8a20
 Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48987646109
 Merged main CI: https://github.com/dvdhtzr/EISC/actions/runs/48989019191
 Mutation qualification: Stryker.NET 4.16.0; 271/332 actual kills; strict kill rate 81.6265%; threshold 80%.
-Open branch: none for M2 yet.
-Open PR: none for M2 yet.
-Acceptance tests: T01, T03, T05, T07 and T10 pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
-Open TODOs: Begin M2 from accepted main after closeout CI. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
+Open branch: claude/m2-data
+Open PR: M2 qualified candidate prepared for submission; remote CI acceptance pending.
+Acceptance tests: T01, T03, T05, T07 and T10 pass. T02 passes in the mandatory live persistence harness. T04, T06, T08, T09 and T11 remain intentionally skipped.
+Open TODOs: Submit M2 qualified candidate and require all six CI jobs, including Linux-traced live database/blob acceptance and the strict M1 mutation gate. Local T02, 10,000 randomized history pairs, 1,000 tenant probes, scoped repository and MinIO checks passed. Do not begin M3 before formal M2 closure. Preserve M1 regression coverage and the mutation gate. Actual deployment connectivity and end-to-end AI-OFF behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
 Milestone: M2 — Data layer, bi-temporal store, seed.
-Branch to create from accepted main: claude/m2-data.
+Active branch created from accepted main: claude/m2-data.
 Scope and exit criteria: docs/roadmap.md M2 and docs/spec.md section 4.1.
 Test to unblock: T02.
 

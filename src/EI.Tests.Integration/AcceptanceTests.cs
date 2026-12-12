@@ -116,8 +116,8 @@ public class AcceptanceTests
         Assert.Single(after.Events);
     }
 
-    [Fact(Skip = "M2: acceptance + proposed appointment — first-visit task stays open; service statuses independent.")]
-    public void T02_First_Visit_Task_Open_While_Services_Independent() { }
+    // T02 is executed against actual persisted DEMO-001 data by
+    // EI.Tests.Persistence, required by the M2 CI acceptance gate.
 
     [Fact]
     public void T03_Missing_Health_Evidence_Blocks_Packet() => M1AcceptanceScenarios.T03();

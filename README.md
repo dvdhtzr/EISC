@@ -14,7 +14,7 @@ The running system makes **zero outbound HTTP calls**.
 |---|---|---|
 | **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | Not started |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | **In progress** |
 | M3 | Billing and revenue cycle, T04/T06/T09 | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM), T08 | Not started |
 | M5 | React UI against real data | Not started |
