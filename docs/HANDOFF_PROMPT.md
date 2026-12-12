@@ -76,25 +76,27 @@ Non-negotiables for every PR
 - No third-party fonts or analytics in the web bundle.
 - Keep `docs/roadmap.md` status table honest. Keep this file's
   "Current state" and "Next task" blocks updated in every PR.
-- Attribution: git commit messages end with
-      Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
-      Claude-Session: <the session link from the session environment>
-  PR descriptions end with the attribution line Claude Code has set for your
-  session.
+- Attribution: record the actual assisting agent. For work performed by ChatGPT,
+  use `Assisted-by: ChatGPT (OpenAI)` in commits and PR descriptions, as approved
+  by the user on 2026-12-12. For Claude Code work, use its actual session metadata.
+  Never fabricate another agent's authorship or session link.
 
 ===========================================================
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Last merged milestone: (none yet)
-Open branch: claude/m0-skeleton
-Open PR: <insert GitHub URL once pushed>
-Failing acceptance tests: T01–T11 are skipped, by design in M0.
-Open TODOs: none.
+Last merged milestone: M0 (PR #1); acceptance not complete.
+Open branch: fix/m0-baseline
+Open PR: https://github.com/dvdhtzr/EISC/pull/2 (draft; CI acceptance pending).
+Failing acceptance tests: T01-T11 remain skipped, by design in M0.
+Open TODOs: Verify all six CI jobs on the corrective PR; do not begin M1 until M0 is accepted.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
+
+Current task: M0 corrective baseline; review and validate fix/m0-baseline.
+Only after M0 acceptance and merge, begin the following milestone:
 
 Milestone: M1 — Domain model and rule engine (deadlines, consent).
 Branch to create from main: `claude/m1-rules`.

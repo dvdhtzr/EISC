@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: "true"
+  DOTNET_NOLOGO: "1"
+
 jobs:
   build-dotnet:
     name: Build .NET
@@ -55,13 +60,12 @@ jobs:
         run: |
           dotnet restore src/EI.sln
           dotnet build src/EI.sln -c Release --no-restore
-      - name: Run tests with egress blocked (loopback only)
+      - name: Install air-gap validation tooling before isolation
         run: |
-          # Block every non-loopback destination for this step so any
-          # accidental outbound call from the running tests fails loudly.
-          sudo iptables -I OUTPUT -o lo -j ACCEPT
-          sudo iptables -I OUTPUT ! -o lo -j REJECT --reject-with icmp-host-prohibited || true
-          dotnet test src/EI.Tests.Integration/EI.Tests.Integration.csproj -c Release --no-build --logger trx
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends strace iproute2 util-linux
+      - name: Run integration tests inside isolated network namespace
+        run: bash tests/air-gap/run.sh
 
   build-web:
     name: Build web
@@ -83,4 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config
+      - name: Validate compose topology and published ports
+        run: |
+          set -euo pipefail
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config --format json | python3 tests/air-gap/check_compose.py

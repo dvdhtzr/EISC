@@ -1,6 +1,6 @@
 # EISC — Early Intervention Service Coordinator
 # Single-agency on-prem stack. All services run on an internal-only network;
-# only the `web` service publishes a port to the agency LAN.
+# only the `web` service publishes a port, bound to host loopback in M0.
 #
 # Air-gap guarantee: no service is permitted to call the public internet.
 # Model weights, container images and the government-document corpus arrive
@@ -15,8 +15,7 @@ networks:
   internal:
     driver: bridge
     internal: true  # no egress
-  lan:
-    driver: bridge  # only `web` touches this
+
 
 services:
   db:
@@ -62,11 +61,7 @@ services:
     volumes:
       - ollama-data:/root/.ollama
     networks: [internal]
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 30s
-      timeout: 5s
-      retries: 6
+
 
   worker:
     build:
@@ -102,7 +97,7 @@ services:
       blobs: { condition: service_healthy }
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
-    networks: [internal, lan]
+    networks: [internal]
 
 volumes:
   db-data:
