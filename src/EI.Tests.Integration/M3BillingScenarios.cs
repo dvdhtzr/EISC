@@ -734,4 +734,259 @@ public sealed class M3BillingScenarios
             KnownAsOf = e.Start!.Value.AddMinutes(1)
         }).Calculate(), "interval_not_yet_complete");
     }
+
+    // M3.4 defensive billing contracts.
+    // All altered policy inputs below are synthetic.
+
+    private static PolicyRule WithPolicyJson(
+        PolicyRule p, string json) =>
+        new(
+            p.Id, p.Jurisdiction, p.Activity,
+            p.SourceDocumentId, p.Section,
+            p.EffectiveFrom, p.EffectiveTo,
+            json, p.Version, p.Stamp);
+
+    [Theory]
+    [InlineData("eligibleKinds", "null")]
+    [InlineData("excludedKinds", "null")]
+    [InlineData("eligibleChannels", "null")]
+    [InlineData("unitBands", "null")]
+    [InlineData("eligibleKinds", "[]")]
+    [InlineData("eligibleChannels", "[]")]
+    [InlineData("unitBands", "[]")]
+    [InlineData("eligibleKinds", "[\"service_coordination\",\" \"]")]
+    [InlineData("excludedKinds", "[\"filing\",\" \"]")]
+    [InlineData("eligibleChannels", "[\"live_phone\",\" \"]")]
+    [InlineData("excludedKinds", "[\"service_coordination\"]")]
+    [InlineData("unitBands", "[null,{\"minimumMinutes\":6,\"maximumMinutes\":15,\"units\":1}]")]
+    [InlineData("unitBands", "[{\"minimumMinutes\":-1,\"maximumMinutes\":15,\"units\":1}]")]
+    [InlineData("unitBands", "[{\"minimumMinutes\":15,\"maximumMinutes\":6,\"units\":1}]")]
+    [InlineData("unitBands", "[{\"minimumMinutes\":6,\"maximumMinutes\":15,\"units\":-1}]")]
+    [InlineData("unitBands", "[{\"minimumMinutes\":6,\"maximumMinutes\":15,\"units\":1},{\"minimumMinutes\":15,\"maximumMinutes\":30,\"units\":2}]")]
+    public void Invalid_policy_terms_hold_before_billing(
+        string property, string value)
+    {
+        var i = Interval(9);
+
+        var json = System.Text.Json.Nodes.JsonNode
+            .Parse(i.Policy.RuleJson)!.AsObject();
+
+        json[property] =
+            System.Text.Json.Nodes.JsonNode.Parse(value);
+
+        var policy = WithPolicyJson(
+            i.Policy, json.ToJsonString());
+
+        var result = (i with
+        {
+            Policy = policy
+        }).Calculate();
+
+        Held(result, "invalid_policy_or_rate");
+        Assert.Empty(result.Trace);
+        Assert.Equal(0m, result.CountedMinutes);
+    }
+
+    [Theory]
+    [InlineData(0, 9, 1)]
+    [InlineData(9, 9, 1)]
+    [InlineData(6, 15, 0)]
+    public void Explicit_policy_boundary_is_respected(
+        int minimum, int maximum, int units)
+    {
+        var i = Interval(9);
+
+        var json = System.Text.Json.Nodes.JsonNode
+            .Parse(i.Policy.RuleJson)!.AsObject();
+
+        json["unitBands"] =
+            System.Text.Json.Nodes.JsonNode.Parse(
+                JsonSerializer.Serialize(new[]
+                {
+                    new
+                    {
+                        minimumMinutes = minimum,
+                        maximumMinutes = maximum,
+                        units
+                    }
+                }));
+
+        var result = (i with
+        {
+            Policy = WithPolicyJson(
+                i.Policy, json.ToJsonString())
+        }).Calculate();
+
+        Assert.False(result.OnHold);
+        Assert.Equal(9m, result.CountedMinutes);
+        Assert.Equal<int?>(units, result.Units);
+        Assert.Equal<decimal?>(
+            units * 19.09m, result.Amount);
+    }
+
+    [Fact]
+    public void Intervals_touching_midnight_do_not_enter_other_day()
+    {
+        var i = Interval(9);
+        var original = Assert.Single(i.Snapshot.Events);
+
+        var dayStart =
+            Instant("2026-10-26T04:00:00Z");
+
+        var dayEnd = dayStart.AddDays(1);
+
+        var earlier = Copy(
+            original, "EARLIER",
+            dayStart.AddMinutes(-9), dayStart);
+
+        var later = Copy(
+            original, "LATER",
+            dayEnd, dayEnd.AddMinutes(9));
+
+        var candidate = i.VerifiedEvents(
+            original, earlier, later);
+
+        var result = candidate.Calculate();
+
+        Assert.False(result.OnHold);
+        Assert.Equal(9m, result.CountedMinutes);
+        Assert.Equal<decimal?>(19.09m, result.Amount);
+        Assert.Equal(
+            original.Id,
+            Assert.Single(result.Trace).EventId);
+    }
+
+    [Fact]
+    public void Missing_start_uses_retained_end_day()
+    {
+        var i = Interval(9);
+        var original = Assert.Single(i.Snapshot.Events);
+
+        var nextDay =
+            Instant("2026-10-27T13:00:00Z");
+
+        var missingStart = Copy(
+            original, original.Id,
+            null, nextDay);
+
+        var result = i.WithEvents(
+            missingStart).Calculate();
+
+        Assert.False(result.OnHold);
+        Assert.Empty(result.Trace);
+        Assert.Equal<decimal?>(0m, result.Amount);
+
+        var followingDay = (i.WithEvents(
+            missingStart) with
+        {
+            Day = i.Day.AddDays(1),
+            KnownAsOf = nextDay.AddHours(1)
+        }).Calculate();
+
+        Held(followingDay,
+            "missing_or_invalid_interval");
+    }
+
+    [Fact]
+    public void Missing_end_uses_retained_start_day()
+    {
+        var i = Interval(9);
+        var original = Assert.Single(i.Snapshot.Events);
+
+        var nextDay =
+            Instant("2026-10-27T13:00:00Z");
+
+        var missingEnd = Copy(
+            original, original.Id, nextDay, null);
+
+        var result =
+            i.WithEvents(missingEnd).Calculate();
+
+        Assert.False(result.OnHold);
+        Assert.Empty(result.Trace);
+        Assert.Equal<decimal?>(0m, result.Amount);
+    }
+
+    [Theory]
+    [InlineData("kind")]
+    [InlineData("channel")]
+    [InlineData("author")]
+    [InlineData("participant")]
+    [InlineData("start")]
+    [InlineData("end")]
+    [InlineData("facts")]
+    public void Distinct_activity_must_not_be_excluded_as_duplicate(
+        string difference)
+    {
+        var i = Interval(9);
+        var original = Assert.Single(i.Snapshot.Events);
+
+        // Permit two channels for this synthetic test only.
+        var json = System.Text.Json.Nodes.JsonNode
+            .Parse(i.Policy.RuleJson)!.AsObject();
+
+        json["eligibleChannels"] =
+            System.Text.Json.Nodes.JsonNode.Parse(
+                "[\"live_phone\",\"alternate_live\"]");
+
+        i = i with
+        {
+            Policy = WithPolicyJson(
+                i.Policy, json.ToJsonString())
+        };
+
+        var duplicate = new CaseEvent(
+            "DISTINCT",
+            original.CaseId,
+            difference == "kind"
+                ? "staffing_call" : original.Kind,
+            difference == "author"
+                ? "OTHER-AUTHOR" : original.AuthorId,
+            difference == "participant"
+                ? "OTHER-PARTICIPANT"
+                : original.ParticipantId,
+            difference == "channel"
+                ? "alternate_live" : original.Channel,
+            difference == "start"
+                ? original.Start!.Value.AddMinutes(1)
+                : original.Start,
+            difference == "end"
+                ? original.End!.Value.AddMinutes(1)
+                : original.End,
+            difference == "facts"
+                ? new[]
+                {
+                    new ConfirmedFact(
+                        "DISTINCT-FACT",
+                        "Different verified activity",
+                        "synthetic")
+                }
+                : original.ConfirmedFacts,
+            original.SourceBlobId,
+            original.BusinessEffectiveAt,
+            original.SystemKnownAt,
+            null,
+            original.Stamp);
+
+        var candidate = i.VerifiedEvents(
+            original, duplicate) with
+        {
+            Duplicates = new[]
+            {
+                new BillingDuplicateResolution(
+                    i.Agency.Id, original.CaseId,
+                    duplicate.Id, original.Id,
+                    "SYNTHETIC-DUPLICATE-REVIEW",
+                    true)
+            }
+        };
+
+        var result = candidate.Calculate();
+
+        Held(result, "duplicate_resolution_invalid");
+
+        Assert.DoesNotContain(
+            result.Trace,
+            t => t.Disposition == "verified_duplicate");
+    }
 }

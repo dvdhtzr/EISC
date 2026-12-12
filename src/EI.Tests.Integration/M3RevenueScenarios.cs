@@ -782,4 +782,1412 @@ public sealed class M3RevenueScenarios
                 "backdated",
                 line.LastKnownAt.AddSeconds(-1)));
     }
+
+    // M3.4 defensive revenue contracts.
+    // Every negative scenario changes one binding or invariant.
+
+    private static AuthorizationRecord ChangedAuthorization(
+        AuthorizationRecord a,
+        string? id = null,
+        string? service = null,
+        DateWindow? period = null,
+        int? version = null,
+        RecordStamp? stamp = null) =>
+        new(
+            id ?? a.Id,
+            service ?? a.ServiceId,
+            period ?? a.Period,
+            a.BalanceUnits,
+            version ?? a.Version,
+            stamp ?? a.Stamp);
+
+    private static ServiceRecord ChangedService(
+        ServiceRecord s,
+        string? discipline = null,
+        string? authorization = null,
+        RecordStamp? stamp = null) =>
+        new(
+            s.Id, s.PlanId,
+            discipline ?? s.Discipline,
+            s.Frequency, s.DurationMinutes,
+            s.Mode, s.Location,
+            authorization ?? s.AuthorizationId,
+            stamp ?? s.Stamp);
+
+    private static PolicyRule ChangedVersion(PolicyRule p) =>
+        new(
+            p.Id, p.Jurisdiction, p.Activity,
+            p.SourceDocumentId, p.Section,
+            p.EffectiveFrom, p.EffectiveTo,
+            p.RuleJson, p.Version + 1, p.Stamp);
+
+    private static RecordStamp ForeignStamp(RecordStamp s) =>
+        new("OTHER-AGENCY", s.CreatedAt, s.CreatedBy);
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("calculation")]
+    [InlineData("binding")]
+    [InlineData("service")]
+    [InlineData("authorization")]
+    [InlineData("stamp")]
+    public void Revenue_creation_requires_complete_inputs(
+        string missing)
+    {
+        var line = NewLine();
+
+        if (missing == "id")
+        {
+            Assert.Throws<ArgumentException>(() =>
+                RevenueLine.Create(
+                    " ", line.Calculation, line.Binding,
+                    line.Authorization, line.Stamp));
+            return;
+        }
+
+        var exception = Assert.Throws<ArgumentNullException>(
+            () => RevenueLine.Create(
+                line.Id,
+                missing == "calculation"
+                    ? null! : line.Calculation,
+                missing == "binding"
+                    ? null!
+                    : missing == "service"
+                        ? line.Binding with { Service = null! }
+                        : line.Binding,
+                missing == "authorization"
+                    ? null! : line.Authorization,
+                missing == "stamp"
+                    ? null! : line.Stamp));
+
+        Assert.False(
+            string.IsNullOrWhiteSpace(exception.ParamName));
+    }
+
+    [Theory]
+    [InlineData("case")]
+    [InlineData("service")]
+    [InlineData("authorization")]
+    [InlineData("stamp")]
+    public void Revenue_creation_rejects_each_foreign_binding(
+        string foreign)
+    {
+        var line = NewLine();
+
+        var binding = line.Binding;
+        var authorization = line.Authorization;
+        var stamp = line.Stamp;
+
+        switch (foreign)
+        {
+            case "case":
+                binding = binding with
+                {
+                    CaseId = "OTHER-CASE"
+                };
+                break;
+
+            case "service":
+                binding = binding with
+                {
+                    Service = ChangedService(
+                        binding.Service,
+                        stamp: ForeignStamp(
+                            binding.Service.Stamp))
+                };
+                break;
+
+            case "authorization":
+                authorization = ChangedAuthorization(
+                    authorization,
+                    stamp: ForeignStamp(
+                        authorization.Stamp));
+                break;
+
+            case "stamp":
+                stamp = ForeignStamp(stamp);
+                break;
+        }
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            RevenueLine.Create(
+                line.Id, line.Calculation, binding,
+                authorization, stamp));
+
+        Assert.Equal(
+            "Cross-case or cross-agency revenue binding.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Revenue_creation_requires_non_backdated_stamp()
+    {
+        var line = NewLine();
+
+        var earlier = new RecordStamp(
+            line.Scope.AgencyId,
+            line.Calculation.KnownAsOf.AddSeconds(-1),
+            line.Stamp.CreatedBy);
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            RevenueLine.Create(
+                line.Id, line.Calculation, line.Binding,
+                line.Authorization, earlier));
+
+        Assert.Equal(
+            "Revenue line precedes its calculation snapshot.",
+            error.Message);
+
+        var later = new RecordStamp(
+            line.Scope.AgencyId,
+            line.Calculation.KnownAsOf.AddSeconds(1),
+            line.Stamp.CreatedBy);
+
+        var created = RevenueLine.Create(
+            line.Id, line.Calculation, line.Binding,
+            line.Authorization, later);
+
+        Assert.Equal(later.CreatedAt, created.LastKnownAt);
+    }
+
+    private static BillingDayCalculation ChangeBinding(
+        BillingDayCalculation c,
+        string field) =>
+        field switch
+        {
+            "agency" => c with
+            {
+                AgencyId = "OTHER-AGENCY"
+            },
+            "case" => c with
+            {
+                CaseId = "OTHER-CASE"
+            },
+            "child" => c with
+            {
+                ChildId = "OTHER-CHILD"
+            },
+            "day" => c with
+            {
+                LocalDay = c.LocalDay.AddDays(1)
+            },
+            "activity" => c with
+            {
+                Activity = "speech"
+            },
+            "policy" => c with
+            {
+                PolicySnapshot =
+                    ChangedVersion(c.PolicySnapshot)
+            },
+            "rate" => c with
+            {
+                RateSnapshot =
+                    ChangedVersion(c.RateSnapshot)
+            },
+            _ => throw new ArgumentException(
+                "Unknown test binding.")
+        };
+
+    [Theory]
+    [InlineData("agency")]
+    [InlineData("case")]
+    [InlineData("child")]
+    [InlineData("day")]
+    [InlineData("activity")]
+    [InlineData("policy")]
+    [InlineData("rate")]
+    public void Refresh_cannot_rebind_calculation(
+        string field)
+    {
+        var line = NewLine();
+
+        var changed = ChangeBinding(
+            line.Calculation, field);
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.RefreshCalculation(
+                    changed, line.LastKnownAt));
+
+        Assert.Equal(
+            "Refreshed calculation binding mismatch.",
+            error.Message);
+
+        Assert.Equal(1, line.Revision);
+    }
+
+    [Theory]
+    [InlineData("calculated")]
+    [InlineData("held")]
+    [InlineData("validated")]
+    [InlineData("released")]
+    public void Refresh_preserves_identity_and_advances_revision(
+        string state)
+    {
+        var line = NewLine();
+
+        line = state switch
+        {
+            "held" => line.Hold(
+                "review", line.LastKnownAt),
+
+            "validated" =>
+                line.Validate(Review(line)),
+
+            "released" => Released(),
+
+            _ => line
+        };
+
+        var at = line.LastKnownAt.AddMinutes(1);
+
+        var snapshot = line.Calculation with
+        {
+            KnownAsOf = at
+        };
+
+        var refreshed =
+            line.RefreshCalculation(snapshot, at);
+
+        Assert.Equal(
+            RevenueState.Calculated, refreshed.State);
+
+        Assert.Equal(line.Id, refreshed.Id);
+        Assert.Equal(line.Revision + 1, refreshed.Revision);
+        Assert.Equal(at, refreshed.LastKnownAt);
+
+        Assert.Same(snapshot, refreshed.Calculation);
+        Assert.Same(line.Authorization, refreshed.Authorization);
+        Assert.Empty(refreshed.HoldReasons);
+        Assert.Null(refreshed.Submission);
+        Assert.Empty(refreshed.Payments);
+    }
+
+    [Fact]
+    public void Refresh_rejects_invalid_state_and_time()
+    {
+        var line = Released();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            line.RefreshCalculation(
+                null!, line.LastKnownAt));
+
+        var earlier = line.LastKnownAt.AddSeconds(-1);
+        var later = line.LastKnownAt.AddSeconds(1);
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.RefreshCalculation(
+                    line.Calculation, earlier));
+
+        Assert.Equal(
+            "Revenue operation precedes known state.",
+            error.Message);
+
+        foreach (var time in new[] { earlier, later })
+        {
+            var error2 =
+                Assert.Throws<InvalidOperationException>(() =>
+                    line.RefreshCalculation(
+                        line.Calculation with
+                        {
+                            KnownAsOf = time
+                        },
+                        line.LastKnownAt));
+
+            Assert.Equal(
+                "Refreshed calculation binding mismatch.",
+                error2.Message);
+        }
+
+        // Equality at both time boundaries is permitted.
+        var current = line.Calculation with
+        {
+            KnownAsOf = line.LastKnownAt
+        };
+
+        var refreshed = line.RefreshCalculation(
+            current, line.LastKnownAt);
+
+        Assert.Equal(line.Revision + 1, refreshed.Revision);
+
+        // The calculation may precede the recording time,
+        // but must not precede the previously known state.
+        var laterRefresh =
+            line.RefreshCalculation(current, later);
+
+        Assert.Equal(later, laterRefresh.LastKnownAt);
+
+        var submitted = Submitted();
+
+        var submittedError =
+            Assert.Throws<InvalidOperationException>(() =>
+                submitted.RefreshCalculation(
+                    submitted.Calculation with
+                    {
+                        KnownAsOf = submitted.LastKnownAt
+                    },
+                    submitted.LastKnownAt));
+
+        Assert.Equal(
+            "Operation not permitted from Submitted.",
+            submittedError.Message);
+    }
+
+    [Theory]
+    [InlineData("discipline")]
+    [InlineData("service_authorization")]
+    [InlineData("authorization_service")]
+    [InlineData("binding_version")]
+    [InlineData("current_id")]
+    [InlineData("current_service")]
+    [InlineData("current_agency")]
+    [InlineData("current_period")]
+    [InlineData("current_future")]
+    public void Each_authorization_binding_is_independently_required(
+        string field)
+    {
+        var line = NewLine();
+        var binding = line.Binding;
+        var authorization = line.Authorization;
+
+        switch (field)
+        {
+            case "discipline":
+                binding = binding with
+                {
+                    Service = ChangedService(
+                        binding.Service,
+                        discipline: "speech")
+                };
+                break;
+
+            case "service_authorization":
+                binding = binding with
+                {
+                    Service = ChangedService(
+                        binding.Service,
+                        authorization: "WRONG-AUTH")
+                };
+                break;
+
+            case "authorization_service":
+                authorization = ChangedAuthorization(
+                    authorization,
+                    service: "WRONG-SERVICE");
+                break;
+
+            case "binding_version":
+                binding = binding with
+                {
+                    AuthorizationVersion = 2
+                };
+                break;
+        }
+
+        line = RevenueLine.Create(
+            line.Id, line.Calculation,
+            binding, authorization, line.Stamp);
+
+        var current = field switch
+        {
+            "current_id" => ChangedAuthorization(
+                authorization, id: "OTHER-AUTH"),
+
+            "current_service" => ChangedAuthorization(
+                authorization, service: "OTHER-SERVICE"),
+
+            "current_agency" => ChangedAuthorization(
+                authorization,
+                stamp: ForeignStamp(authorization.Stamp)),
+
+            "current_period" => ChangedAuthorization(
+                authorization,
+                period: new DateWindow(
+                    authorization.Period.Start.AddDays(1),
+                    authorization.Period.End)),
+
+            "current_future" => ChangedAuthorization(
+                authorization,
+                stamp: new RecordStamp(
+                    line.Scope.AgencyId,
+                    ReviewTime.AddSeconds(1),
+                    line.Stamp.CreatedBy)),
+
+            _ => authorization
+        };
+
+        var held = line.Validate(
+            Review(line) with
+            {
+                Authorization = current
+            });
+
+        Assert.Equal(RevenueState.Held, held.State);
+
+        Assert.Contains(
+            "authorization_mismatch", held.HoldReasons);
+
+        Assert.Null(held.Submission);
+    }
+
+    [Fact]
+    public void Authorization_known_at_review_boundary_is_valid()
+    {
+        var line = NewLine();
+
+        var current = ChangedAuthorization(
+            line.Authorization,
+            stamp: new RecordStamp(
+                line.Scope.AgencyId,
+                ReviewTime,
+                line.Stamp.CreatedBy));
+
+        var result = line.Validate(
+            Review(line) with
+            {
+                Authorization = current
+            });
+
+        Assert.Equal(RevenueState.Validated, result.State);
+        Assert.Empty(result.HoldReasons);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(41)]
+    public void Available_balance_must_be_within_authorization(
+        int available)
+    {
+        var line = NewLine();
+
+        var result = line.Validate(
+            Review(line) with
+            {
+                AvailableUnits = available
+            });
+
+        Assert.Equal(RevenueState.Held, result.State);
+
+        Assert.Contains(
+            "authorization_balance_insufficient",
+            result.HoldReasons);
+    }
+
+    [Fact]
+    public void Validation_and_hold_require_valid_inputs()
+    {
+        var line = NewLine();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            line.Validate(null!));
+
+        Assert.Throws<ArgumentNullException>(() =>
+            line.Validate(
+                Review(line) with
+                {
+                    Authorization = null!
+                }));
+
+        Assert.Throws<ArgumentException>(() =>
+            line.Hold(" ", line.LastKnownAt));
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.Validate(
+                    Review(line,
+                        line.LastKnownAt.AddSeconds(-1))));
+
+        Assert.Equal(
+            "Revenue operation precedes known state.",
+            error.Message);
+
+        var scopeError =
+            Assert.Throws<ArgumentException>(() =>
+                line.Validate(
+                    Review(line) with
+                    {
+                        Scope = line.Scope with
+                        {
+                            LineId = "OTHER-LINE"
+                        }
+                    }));
+
+        Assert.Equal(
+            "Revenue operation scope mismatch.",
+            scopeError.Message);
+    }
+
+    [Theory]
+    [InlineData("held")]
+    [InlineData("negative_units")]
+    [InlineData("missing_amount")]
+    [InlineData("negative_amount")]
+    [InlineData("fractional_cent")]
+    [InlineData("oversized_amount")]
+    [InlineData("negative_minutes")]
+    [InlineData("counted_exceeds_computed")]
+    [InlineData("fractional_computed")]
+    [InlineData("fractional_counted")]
+    [InlineData("oversized_minutes")]
+    [InlineData("zero_units_with_amount")]
+    public void Invalid_calculation_cannot_be_released(
+        string failure)
+    {
+        var c = NewLine().Calculation;
+
+        c = failure switch
+        {
+            "held" => c with
+            {
+                Holds = new[]
+                {
+                    new IntervalHold(
+                        "$day", "synthetic_hold")
+                }
+            },
+            "negative_units" => c with { Units = -1 },
+            "missing_amount" => c with { Amount = null },
+            "negative_amount" => c with { Amount = -1m },
+            "fractional_cent" => c with { Amount = 1.001m },
+            "oversized_amount" => c with
+            {
+                Amount = 10000000000000000m
+            },
+            "negative_minutes" => c with
+            {
+                CountedMinutes = -1m
+            },
+            "counted_exceeds_computed" => c with
+            {
+                CountedMinutes = c.ComputedMinutes + 1
+            },
+            "fractional_computed" => c with
+            {
+                ComputedMinutes = c.ComputedMinutes + 0.5m
+            },
+            "fractional_counted" => c with
+            {
+                CountedMinutes = c.CountedMinutes - 0.5m
+            },
+            "oversized_minutes" => c with
+            {
+                ComputedMinutes = (decimal)int.MaxValue + 1
+            },
+            "zero_units_with_amount" => c with
+            {
+                Units = 0
+            },
+            _ => throw new ArgumentException()
+        };
+
+        var line = NewLine(c);
+
+        var held = line.Validate(Review(line));
+
+        Assert.Equal(RevenueState.Held, held.State);
+
+        Assert.Contains(
+            "calculation_held_or_invalid", held.HoldReasons);
+
+        var released = held.Release(
+            Review(held, held.LastKnownAt));
+
+        Assert.Equal(RevenueState.Held, released.State);
+        Assert.Null(released.Submission);
+        Assert.Empty(released.Payments);
+    }
+
+    [Fact]
+    public void Empty_day_is_valid_but_cannot_consume_units()
+    {
+        var c = NewLine().Calculation with
+        {
+            ComputedMinutes = 0m,
+            CountedMinutes = 0m,
+            Units = 0,
+            Amount = 0m,
+            Trace = Array.Empty<BillingEventTrace>()
+        };
+
+        var line = NewLine(c);
+
+        var held = line.Validate(
+            Review(line) with
+            {
+                AvailableUnits = 0
+            });
+
+        Assert.Equal(RevenueState.Held, held.State);
+
+        Assert.Equal(
+            "no_billable_units",
+            Assert.Single(held.HoldReasons));
+    }
+
+    [Theory]
+    [InlineData("zero_amount")]
+    [InlineData("maximum_amount")]
+    [InlineData("maximum_minutes")]
+    [InlineData("zero_counted_minutes")]
+    public void Calculation_representation_boundaries_are_not_truncated(
+        string boundary)
+    {
+        // These synthetic representation checks do not create
+        // authoritative production billing policies.
+        var c = NewLine().Calculation;
+
+        c = boundary switch
+        {
+            "zero_amount" => c with { Amount = 0m },
+            "maximum_amount" => c with
+            {
+                Amount = 9999999999999999.99m
+            },
+            "maximum_minutes" => c with
+            {
+                ComputedMinutes = int.MaxValue
+            },
+            "zero_counted_minutes" => c with
+            {
+                CountedMinutes = 0m
+            },
+            _ => throw new ArgumentException()
+        };
+
+        var line = NewLine(c);
+
+        var validated = line.Validate(Review(line));
+
+        Assert.DoesNotContain(
+            "calculation_held_or_invalid",
+            validated.HoldReasons);
+
+        Assert.Equal(c.Amount, validated.Calculation.Amount);
+        Assert.Equal(
+            c.ComputedMinutes,
+            validated.Calculation.ComputedMinutes);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("key")]
+    public void Submission_requires_nonblank_identity(
+        string missing)
+    {
+        var line = Released();
+        var request = SubmissionFor(line);
+
+        request = missing == "id"
+            ? request with { SubmissionId = " " }
+            : request with { IdempotencyKey = " " };
+
+        Assert.Throws<ArgumentException>(() =>
+            line.Submit(
+                request,
+                Review(line, line.LastKnownAt)));
+    }
+
+    [Fact]
+    public void Submission_request_and_scope_are_required()
+    {
+        var line = Released();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            line.Submit(
+                null!, Review(line, line.LastKnownAt)));
+
+        Assert.Throws<ArgumentException>(() =>
+            line.Submit(
+                SubmissionFor(line) with
+                {
+                    Scope = line.Scope with
+                    {
+                        CaseId = "OTHER-CASE"
+                    }
+                },
+                Review(line, line.LastKnownAt)));
+
+        var submitted = Submitted();
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                submitted.Submit(
+                    submitted.Submission!.Request with
+                    {
+                        SubmissionId = "CONFLICTING-SUBMISSION"
+                    },
+                    Review(submitted, submitted.LastKnownAt)));
+
+        Assert.Equal(
+            "Conflicting submission retransmission.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("backdated_known")]
+    [InlineData("backdated_effective")]
+    [InlineData("future_effective")]
+    [InlineData("later_review")]
+    public void Submission_chronology_is_independently_enforced(
+        string failure)
+    {
+        var line = Released();
+
+        var request = SubmissionFor(line);
+        var review = Review(line, line.LastKnownAt);
+
+        string expected;
+
+        switch (failure)
+        {
+            case "backdated_known":
+                request = request with
+                {
+                    KnownAt = line.LastKnownAt.AddSeconds(-1)
+                };
+                expected = "Revenue operation precedes known state.";
+                break;
+
+            case "backdated_effective":
+                request = request with
+                {
+                    EffectiveAt = line.LastKnownAt.AddSeconds(-1)
+                };
+                expected = "Invalid submission chronology.";
+                break;
+
+            case "future_effective":
+                request = request with
+                {
+                    EffectiveAt = request.KnownAt.AddSeconds(1)
+                };
+                expected = "Invalid submission chronology.";
+                break;
+
+            default:
+                review = review with
+                {
+                    KnownAt = request.EffectiveAt.AddSeconds(1)
+                };
+                expected = "Submission precedes its eligibility review.";
+                break;
+        }
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.Submit(request, review));
+
+        Assert.Equal(expected, error.Message);
+        Assert.Null(line.Submission);
+    }
+
+    [Fact]
+    public void Submission_allows_exact_chronology_and_key_limit()
+    {
+        var line = Released();
+
+        var request = SubmissionFor(line) with
+        {
+            EffectiveAt = line.LastKnownAt,
+            KnownAt = line.LastKnownAt,
+            IdempotencyKey = new string('K', 200)
+        };
+
+        var review = Review(
+            line, line.LastKnownAt);
+
+        var submitted = line.Submit(request, review);
+
+        Assert.Equal(
+            RevenueState.Submitted, submitted.State);
+
+        Assert.Equal(
+            request.IdempotencyKey,
+            submitted.Submission!.Request.IdempotencyKey);
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            line.Submit(
+                request with
+                {
+                    IdempotencyKey = new string('K', 201)
+                },
+                review));
+
+        Assert.Equal(
+            "Idempotency key is too long.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("key")]
+    [InlineData("long_key")]
+    [InlineData("scope")]
+    public void Payment_requires_valid_identity_and_scope(
+        string failure)
+    {
+        var line = Submitted();
+
+        var request = PaymentFor(line);
+
+        request = failure switch
+        {
+            "id" => request with { RemittanceId = " " },
+            "key" => request with { IdempotencyKey = " " },
+            "long_key" => request with
+            {
+                IdempotencyKey = new string('K', 201)
+            },
+            _ => request with
+            {
+                Scope = line.Scope with
+                {
+                    LineId = "WRONG-LINE"
+                }
+            }
+        };
+
+        Assert.Throws<ArgumentException>(() =>
+            line.PostPayment(request));
+
+        Assert.Empty(line.Payments);
+    }
+
+    [Fact]
+    public void Payment_requires_request_and_submitted_state()
+    {
+        var submitted = Submitted();
+
+        Assert.Throws<ArgumentNullException>(() =>
+            submitted.PostPayment(null!));
+
+        var line = NewLine();
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.PostPayment(
+                    PaymentFor(submitted) with
+                    {
+                        Scope = line.Scope
+                    }));
+
+        Assert.Equal(
+            "Operation not permitted from Calculated.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("before_submission")]
+    [InlineData("future")]
+    public void Invalid_payment_effective_time_requires_review(
+        string failure)
+    {
+        var line = Submitted();
+        var request = PaymentFor(line);
+
+        var time = failure == "before_submission"
+            ? line.Submission!.Request.EffectiveAt
+                .AddSeconds(-1)
+            : request.KnownAt.AddSeconds(1);
+
+        var result = line.PostPayment(
+            request with { EffectiveAt = time });
+
+        Assert.Equal(
+            PaymentOutcome.ReviewRequired, result.Outcome);
+
+        Assert.Equal(
+            "payment_chronology_invalid", result.Reason);
+
+        Assert.Same(line, result.Line);
+        Assert.Empty(result.Line.Payments);
+    }
+
+    [Fact]
+    public void Payment_known_time_cannot_be_backdated()
+    {
+        var line = Submitted();
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.PostPayment(
+                    PaymentFor(line) with
+                    {
+                        KnownAt = line.LastKnownAt.AddSeconds(-1)
+                    }));
+
+        Assert.Equal(
+            "Revenue operation precedes known state.",
+            error.Message);
+    }
+
+    [Fact]
+    public void Payment_may_be_effective_at_submission_time()
+    {
+        var line = Submitted();
+
+        var request = PaymentFor(line) with
+        {
+            EffectiveAt =
+                line.Submission!.Request.EffectiveAt
+        };
+
+        var result = line.PostPayment(request);
+
+        Assert.Equal(PaymentOutcome.Applied, result.Outcome);
+        Assert.Equal(
+            request, Assert.Single(result.Line.Payments));
+    }
+
+    [Fact]
+    public void Zero_remittance_is_retained_without_payment_effect()
+    {
+        var line = Submitted();
+
+        var payment = line.PostPayment(
+            PaymentFor(line, 0m));
+
+        Assert.Equal(PaymentOutcome.Applied, payment.Outcome);
+        Assert.Equal(0m, payment.Line.PaidAmount);
+        Assert.Single(payment.Line.Payments);
+
+        var reconciled = payment.Line.Reconcile(
+            payment.Line.LastKnownAt);
+
+        Assert.Equal(
+            RevenueState.ReconciliationReview,
+            reconciled.State);
+
+        Assert.Equal(
+            "remittance_difference",
+            Assert.Single(reconciled.HoldReasons));
+    }
+
+    [Fact]
+    public void Cumulative_payments_cannot_exceed_money_representation()
+    {
+        const decimal maximum = 9999999999999999.99m;
+
+        var line = Submitted();
+
+        var firstRequest = PaymentFor(
+            line, maximum - 1m);
+
+        var first = line.PostPayment(firstRequest);
+
+        Assert.Equal(PaymentOutcome.Applied, first.Outcome);
+
+        var secondRequest = firstRequest with
+        {
+            RemittanceId = "SECOND",
+            IdempotencyKey = "SECOND-KEY",
+            Amount = 1m,
+            KnownAt = first.Line.LastKnownAt.AddMinutes(1)
+        };
+
+        var second = first.Line.PostPayment(secondRequest);
+
+        Assert.Equal(PaymentOutcome.Applied, second.Outcome);
+        Assert.Equal(maximum, second.Line.PaidAmount);
+
+        Assert.Equal(
+            new[] { firstRequest, secondRequest },
+            second.Line.Payments.ToArray());
+
+        var overflow = second.Line.PostPayment(
+            secondRequest with
+            {
+                RemittanceId = "OVERFLOW",
+                IdempotencyKey = "OVERFLOW-KEY",
+                Amount = 0.01m
+            });
+
+        Assert.Equal(
+            PaymentOutcome.ReviewRequired, overflow.Outcome);
+
+        Assert.Equal(
+            "payment_amount_invalid", overflow.Reason);
+
+        Assert.Equal(maximum, overflow.Line.PaidAmount);
+        Assert.Equal(2, overflow.Line.Payments.Count);
+    }
+
+    // Signed corrections must independently preserve every
+    // identity, chronology and source-lineage constraint.
+
+    [Theory]
+    [InlineData("agency")]
+    [InlineData("case")]
+    [InlineData("child")]
+    [InlineData("day")]
+    [InlineData("activity")]
+    [InlineData("policy")]
+    [InlineData("rate")]
+    public void Correction_cannot_rebind_financial_snapshot(
+        string field)
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var calculation =
+            M3BillingScenarios.CorrectedCalculation(
+                evidence, kind);
+
+        var stamp = new RecordStamp(
+            line.Scope.AgencyId,
+            evidence.KnownAt,
+            line.Stamp.CreatedBy);
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION",
+                    ChangeBinding(calculation, field),
+                    evidence, stamp));
+
+        Assert.Equal(
+            "Correction calculation binding mismatch.",
+            error.Message);
+
+        Assert.Equal(38.18m, line.PaidAmount);
+    }
+
+    [Theory]
+    [InlineData("held")]
+    [InlineData("invalid_amount")]
+    public void Correction_requires_usable_calculation(
+        string failure)
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        c = failure == "held"
+            ? c with
+            {
+                Holds = new[]
+                {
+                    new IntervalHold(
+                        "$day", "synthetic_hold")
+                }
+            }
+            : c with { Amount = -1m };
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION", c, evidence,
+                    new RecordStamp(
+                        line.Scope.AgencyId,
+                        evidence.KnownAt,
+                        line.Stamp.CreatedBy)));
+
+        Assert.Equal(
+            "Correction calculation is held or invalid.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("missing_original")]
+    [InlineData("missing_corrected")]
+    [InlineData("wrong_predecessor")]
+    [InlineData("wrong_blob")]
+    [InlineData("event_too_early")]
+    [InlineData("event_too_late")]
+    [InlineData("original_retained")]
+    public void Correction_requires_exact_persisted_event_lineage(
+        string failure)
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        var snapshot = c.SourceSnapshot;
+
+        var original =
+            line.Calculation.SourceSnapshot.Events.Single(
+                e => e.Id == evidence.PreviousEventId);
+
+        var corrected = snapshot.Events.Single(
+            e => e.Id == evidence.CorrectedEventId);
+
+        if (failure == "missing_original")
+        {
+            evidence = evidence with
+            {
+                PreviousEventId = "MISSING-ORIGINAL"
+            };
+        }
+        else if (failure == "missing_corrected")
+        {
+            evidence = evidence with
+            {
+                CorrectedEventId = "MISSING-CORRECTED"
+            };
+        }
+        else if (failure == "original_retained")
+        {
+            c = c with
+            {
+                SourceSnapshot = snapshot.WithEvent(original)
+            };
+        }
+        else
+        {
+            var modified = new CaseEvent(
+                corrected.Id,
+                corrected.CaseId,
+                corrected.Kind,
+                corrected.AuthorId,
+                corrected.ParticipantId,
+                corrected.Channel,
+                corrected.Start,
+                corrected.End,
+                corrected.ConfirmedFacts,
+                failure == "wrong_blob"
+                    ? "WRONG-BLOB" : corrected.SourceBlobId,
+                corrected.BusinessEffectiveAt,
+                failure == "event_too_early"
+                    ? evidence.KnownAt.AddSeconds(-1)
+                    : failure == "event_too_late"
+                        ? c.KnownAsOf.AddSeconds(1)
+                        : corrected.SystemKnownAt,
+                failure == "wrong_predecessor"
+                    ? "WRONG-EVENT"
+                    : corrected.PreviousEventId,
+                corrected.Stamp);
+
+            c = c with
+            {
+                SourceSnapshot = new CaseSnapshot(
+                    snapshot.Case,
+                    snapshot.Events.Select(e =>
+                        e.Id == corrected.Id
+                            ? modified : e))
+            };
+        }
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION", c, evidence,
+                    new RecordStamp(
+                        line.Scope.AgencyId,
+                        evidence.KnownAt,
+                        line.Stamp.CreatedBy)));
+
+        Assert.Equal(
+            "Signed correction lineage is not established.",
+            error.Message);
+
+        Assert.Equal(38.18m, line.PaidAmount);
+        Assert.Single(line.Payments);
+    }
+
+    [Theory]
+    [InlineData("equal_signature_and_known")]
+    [InlineData("signature_at_original_cutoff")]
+    [InlineData("later_calculation")]
+    [InlineData("later_stamp")]
+    public void Valid_correction_time_boundaries_preserve_history(
+        string boundary)
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        evidence = boundary switch
+        {
+            "equal_signature_and_known" =>
+                evidence with
+                {
+                    SignedAt = evidence.KnownAt
+                },
+
+            "signature_at_original_cutoff" =>
+                evidence with
+                {
+                    SignedAt = line.Calculation.KnownAsOf
+                },
+
+            _ => evidence
+        };
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        if (boundary == "later_calculation")
+            c = c with
+            {
+                KnownAsOf = c.KnownAsOf.AddSeconds(1)
+            };
+
+        var stamp = new RecordStamp(
+            line.Scope.AgencyId,
+            boundary == "later_stamp"
+                ? c.KnownAsOf.AddSeconds(1)
+                : c.KnownAsOf,
+            line.Stamp.CreatedBy);
+
+        var correction = line.CreateCorrection(
+            "CORRECTION", c, evidence, stamp);
+
+        Assert.Equal(
+            RevenueState.CorrectionReview, correction.State);
+
+        Assert.Equal(
+            "correction_review",
+            Assert.Single(correction.HoldReasons));
+
+        Assert.Equal<decimal?>(
+            19.09m, correction.Correction!.PaidDifference);
+
+        Assert.Equal(38.18m, line.PaidAmount);
+        Assert.Empty(correction.Payments);
+    }
+
+    [Fact]
+    public void Correction_cannot_reuse_original_calculation_cutoff()
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        evidence = evidence with
+        {
+            SignedAt = line.Calculation.KnownAsOf,
+            KnownAt = line.Calculation.KnownAsOf
+        };
+
+        c = c with
+        {
+            KnownAsOf = line.Calculation.KnownAsOf
+        };
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION", c, evidence,
+                    new RecordStamp(
+                        line.Scope.AgencyId,
+                        line.LastKnownAt,
+                        line.Stamp.CreatedBy)));
+
+        Assert.Equal(
+            "Correction evidence is invalid.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("calculation")]
+    [InlineData("evidence")]
+    [InlineData("stamp")]
+    [InlineData("scope")]
+    [InlineData("chronology")]
+    public void Correction_requires_complete_authorized_inputs(
+        string failure)
+    {
+        var line = Paid();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        var stamp = new RecordStamp(
+            line.Scope.AgencyId,
+            evidence.KnownAt,
+            line.Stamp.CreatedBy);
+
+        if (failure == "id")
+        {
+            Assert.Throws<ArgumentException>(() =>
+                line.CreateCorrection(
+                    " ", c, evidence, stamp));
+        }
+        else if (failure == "scope")
+        {
+            Assert.Throws<ArgumentException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION", c,
+                    evidence with
+                    {
+                        Scope = line.Scope with
+                        {
+                            LineId = "WRONG-LINE"
+                        }
+                    },
+                    stamp));
+        }
+        else if (failure == "chronology")
+        {
+            var error =
+                Assert.Throws<InvalidOperationException>(() =>
+                    line.CreateCorrection(
+                        "CORRECTION", c, evidence,
+                        new RecordStamp(
+                            line.Scope.AgencyId,
+                            line.LastKnownAt.AddSeconds(-1),
+                            line.Stamp.CreatedBy)));
+
+            Assert.Equal(
+                "Revenue operation precedes known state.",
+                error.Message);
+        }
+        else
+        {
+            Assert.Throws<ArgumentNullException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION",
+                    failure == "calculation" ? null! : c,
+                    failure == "evidence" ? null! : evidence,
+                    failure == "stamp" ? null! : stamp));
+        }
+
+        Assert.Equal(38.18m, line.PaidAmount);
+    }
+
+    [Fact]
+    public void Correction_is_forbidden_before_submission()
+    {
+        var line = NewLine();
+
+        var evidence = CorrectionFor(
+            line, out var kind);
+
+        var c = M3BillingScenarios.CorrectedCalculation(
+            evidence, kind);
+
+        var error =
+            Assert.Throws<InvalidOperationException>(() =>
+                line.CreateCorrection(
+                    "CORRECTION", c, evidence,
+                    new RecordStamp(
+                        line.Scope.AgencyId,
+                        evidence.KnownAt,
+                        line.Stamp.CreatedBy)));
+
+        Assert.Equal(
+            "Operation not permitted from Calculated.",
+            error.Message);
+    }
 }
