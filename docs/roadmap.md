@@ -9,7 +9,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
-| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.3) |
+| M3 | Billing and revenue cycle | `claude/m3-billing` | In progress (M3.4 qualification) |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
@@ -254,7 +254,17 @@ and exact allocation totals. Ambiguous multiple-case histories for the
 same child and unreconciled authorization-version opening balances fail
 closed. Competing applicable policy versions require review.
 
-M3.3B live repository qualification passed, including durable T06 and T09, concurrent submission and payment retransmission, authorization balance enforcement, pre-submission recalculation history, audit integrity, and retained M2 acceptance. M3.4 consolidated qualification remains pending. Consolidated qualification remains M3.4.
+M3.3B live repository qualification passed, including durable T06 and T09, concurrent submission and payment retransmission, authorization balance enforcement, pre-submission recalculation history, audit integrity, and retained M2 acceptance. M3.4 consolidated qualification candidate includes mandatory live
+shared-sibling allocation acceptance. Incomplete shared membership
+must hold; complete equal allocation divides one 18-minute interval
+into two nine-minute contributions without duplicate elapsed time.
+
+Both new M3 rule modules are explicitly required in the existing
+strict mutation report. The pinned tool, denominator, automatic-filter
+treatment, and unrounded 80% threshold remain unchanged.
+
+Consolidated qualification and all six mandatory CI jobs must pass
+before M3 is eligible for user-approved closure. Consolidated qualification remains M3.4.
 
 **Scope:**
 - `EI.Rules` billing module: minute grouping, unit calc (6–15→1, 16–30→2, 31–45→3), prorate, exclude duplicates, hold unresolved overlaps (p. 13).

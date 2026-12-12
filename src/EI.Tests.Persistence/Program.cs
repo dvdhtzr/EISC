@@ -99,6 +99,7 @@ internal static partial class Program
         await VerifyRepositoryAsync(admin, password);
         await VerifyT02Async(admin);
         await VerifyRevenueAsync(admin, password);
+        await VerifySiblingAllocationAsync(admin, password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),
