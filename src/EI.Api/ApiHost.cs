@@ -365,6 +365,54 @@ public static class ApiHost
                         return Results.Ok(result);
                     }));
 
+        app.MapPost(
+            "/cases/{id}/workflow/intake/tasks",
+            (HttpContext http, string id) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await IntakeAgent.StartReferralClockAsync(
+                                events,
+                                context,
+                                new StageTaskCommand(
+                                    id,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapPost(
+            "/cases/{id}/workflow/evaluation/followup",
+            (HttpContext http, string id) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await EvaluationAgent.AssignFollowupAsync(
+                                events,
+                                context,
+                                new StageTaskCommand(
+                                    id,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
         app.MapGet(
             "/cases/{id}/workflow/{stage}",
             (HttpContext http,

@@ -69,7 +69,7 @@ GRANT SELECT ON
     case_document_evidence, case_stage_evidence
 TO eisc_runtime;
 
-GRANT SELECT, INSERT ON staffing_action
+GRANT SELECT, INSERT ON staffing_action, stage_task_request
 TO eisc_runtime;
 
 GRANT SELECT, INSERT ON

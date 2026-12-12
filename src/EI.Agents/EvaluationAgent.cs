@@ -47,4 +47,16 @@ public sealed class EvaluationAgent
             DocumentWriteCommand, DocumentWriteResult>(
                 workflow, command, cancellationToken);
     }
+
+    public static Task<StageTaskResult> AssignFollowupAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        StageTaskCommand command,
+        CancellationToken cancellationToken = default) =>
+        StageTaskWorkflow.ExecuteAsync(
+            repository,
+            context,
+            "assign_health_followup",
+            command,
+            cancellationToken);
 }

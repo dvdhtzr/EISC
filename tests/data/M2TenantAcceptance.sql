@@ -49,7 +49,7 @@ DECLARE
         'revenue_revision','revenue_request',
         'revenue_payment','revenue_unit_consumption',
         'draft_job','draft_decision','task_close_receipt',
-        'case_document_evidence','case_document_receipt','case_stage_evidence','staffing_action'
+        'case_document_evidence','case_document_receipt','case_stage_evidence','staffing_action','stage_task_request'
     ];
 BEGIN
     FOR i IN 1..1000 LOOP

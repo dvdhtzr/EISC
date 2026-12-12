@@ -471,5 +471,8 @@ internal static partial class Program
 
         Console.WriteLine(
             "M4_STAFFING_CORRECTION_REVIEW_PASS");
+
+        await VerifyReferralTasksAsync(
+            admin, coordinator, biller, anonymous);
     }
 }

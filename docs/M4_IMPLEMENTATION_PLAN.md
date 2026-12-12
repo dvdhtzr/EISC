@@ -749,3 +749,60 @@ administrative boundaries, general durable orchestration,
 locked tool contracts and consolidated qualification.
 
 M4 remains open.
+
+## Intake and evaluation task creation
+
+Accepted staffing checkpoint:
+035c065be94e7ca7a37f2d0f54e554199f68cf72
+
+Staffing search, provider offer, reported family choice,
+replacement search and correction review passed.
+All prior live acceptance gates remained green.
+
+This batch implements StartReferralClock,
+ScheduleFirstContact and evaluation AssignFollowup
+through actual MAF workflows and authenticated HTTPS.
+
+Referral scheduling creates four policy-bound tasks:
+initial contact, initial appointment, MDE packet and
+day-45 plan meeting. Every calculation uses the original
+referral date and applicable persisted policy snapshots.
+
+The application represents a calendar deadline at the
+end of the agency-local due date. This is a task
+representation convention, not a new legal deadline rule.
+
+Missing signed health evidence permits an evaluation
+follow-up task referencing the existing packet deadline.
+Sufficient evidence prevents unnecessary task creation.
+
+Only the current assigned coordinator with explicit
+stage authorization may establish these schedules.
+
+The schedule receipt, newly created tasks and audit
+commit together. Exact replay returns retained results.
+A different key cannot restart an established schedule.
+
+The current implementation supports one initial
+schedule per case and operation. Reassignment,
+rescheduling and recurrence require separate explicit
+workflows rather than resetting the referral clock.
+
+Qualification uses a distinct fictional referral
+provisioned by the privileged fixture. It does not
+qualify production case creation or coordinator
+assignment. The existing first-contact, appointment,
+packet and meeting tasks still require their own
+evidence-backed completion workflows.
+
+All previously successful live acceptance properties
+remain mandatory. Tenant isolation includes the new
+immutable scheduling receipt table.
+
+Remaining work includes intake creation and assignment,
+remaining review and transition writes, correction
+resolution, AuditAgent, administrative boundaries,
+general durable orchestration, locked tool contracts
+and final consolidated qualification.
+
+M4 remains open.

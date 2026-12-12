@@ -14,4 +14,16 @@ public sealed class IntakeAgent : CaseStageAgent
             context)
     {
     }
+
+    public static Task<StageTaskResult> StartReferralClockAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        StageTaskCommand command,
+        CancellationToken cancellationToken = default) =>
+        StageTaskWorkflow.ExecuteAsync(
+            repository,
+            context,
+            "start_referral_clock",
+            command,
+            cancellationToken);
 }
