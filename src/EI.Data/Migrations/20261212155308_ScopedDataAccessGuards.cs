@@ -43,6 +43,18 @@ namespace EI.Data.Migrations
                     -- Administrative migrations and synthetic seeds
                     -- retain their supplied historical timestamps.
                     -- Normal runtime writers cannot backdate them.
+                    -- Privileged offline migration and seed operations
+                    -- preserve explicitly supplied historical times.
+                    -- PostgreSQL superusers can satisfy membership tests
+                    -- for roles they were never explicitly granted.
+                    IF EXISTS (
+                        SELECT 1 FROM pg_roles
+                        WHERE rolname = current_user
+                          AND rolsuper
+                    ) THEN
+                        RETURN NEW;
+                    END IF;
+
                     IF to_regrole('eisc_runtime') IS NULL THEN
                         RETURN NEW;
                     END IF;

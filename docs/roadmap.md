@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; scoped repository, blob adapter and relational seed implemented; consolidated live acceptance pending** |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; consolidated local database/blob acceptance passed; remote CI acceptance pending** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -116,7 +116,23 @@ DEMO-001 SQL seed preserves the original acceptance fixture and explicit synthet
 
 Fresh database migrations, runtime-role provisioning and the relational seed smoke test passed locally.
 
-**Open safeguards:** Database execution, least-privilege role provisioning, trusted server-side assignment of system-known timestamps, anti-backdating behavior, role/assignment/purpose checks, audited writes, idempotency persistence and live tenant-isolation testing remain outstanding. The offline model tests do not establish database security or historical-preservation acceptance. No new runtime repository or write endpoint is enabled by M2.1.
+**MinIO dependency correction (2026-12-12):** The original public MinIO Docker Hub image is unavailable. The acceptance harness and Compose configuration now use an EISC-built image from the pinned upstream Community Edition source release `RELEASE.2025-10-15T17-29-55Z`, which includes the fix for CVE-2025-62506. See https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z.
+
+Image construction and dependency acquisition occur during development and CI only. Runtime containers remain network-isolated. Offline deployments must receive the prebuilt image through the release bundle. No anonymous third-party MinIO image mirror is authorized.
+
+The upstream Community Edition repository is archived. Production suitability, ongoing vulnerability management, source/license compliance, reproducible image provenance and signed offline distribution remain explicit release concerns. Successful synthetic acceptance does not establish production suitability.
+
+**M2.3 consolidated local qualification (2026-12-12):** The mandatory live persistence harness passed fresh PostgreSQL migration, least-privilege role provisioning, synthetic seed verification, all four seed blob objects, MinIO upload and verified fetch, signed-link expiry, scoped event repository authorization, transactional idempotency, correction history and audit-chain verification.
+
+T02 passed against persisted DEMO-001 service and task state. The database property suite passed all 10,000 randomized original/correction pairs, preserving complete historical snapshots. Tenant fuzzing passed 1,000 bogus agency identifiers against all 17 data and fixture tables and the historical query function.
+
+The ordinary regression suites passed 39 unit tests and 31 integration tests. Five acceptance placeholders remain intentionally skipped for M3, M4 and M6. T02 is now executed by the mandatory live persistence harness rather than an in-memory placeholder.
+
+PostgreSQL and MinIO ran in a shared network-none namespace without published ports. Windows local qualification passed; Linux socket-traced CI qualification and the existing strict M1 mutation gate remain mandatory before merge.
+
+The source-built MinIO image reports DEVELOPMENT.GOGET version branding. The image release label and pinned build input identify the intended upstream version but do not independently establish binary provenance. Production security maintenance, licensing, reproducible provenance and signed distribution remain release blockers.
+
+**Open safeguards:** Local persistence qualification has passed within the implemented coordinator event scope. Remote Linux socket-traced acceptance and the M1 mutation regression gate remain outstanding. No production endpoint, real-user authentication boundary or workflow orchestration has been enabled. Broader role and record authorization, deployment credential provisioning, production blob access controls, and release security requirements remain subject to their scheduled milestones.
 
 
 **Branch:** `claude/m2-data`

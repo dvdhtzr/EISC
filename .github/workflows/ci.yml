@@ -76,6 +76,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends strace iproute2 util-linux
       - name: Run integration tests inside isolated network namespace
         run: bash tests/air-gap/run.sh
+      - name: Run M2 live database and blob acceptance
+        shell: pwsh
+        run: ./tests/data/Test-M2Acceptance.ps1 -TraceLinux -EvidenceDirectory "${{ runner.temp }}/eisc-m2-acceptance"
+      - name: Preserve M2 acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eisc-m2-acceptance
+          path: |
+            ${{ runner.temp }}/eisc-m2-acceptance/*.txt
+            ${{ runner.temp }}/eisc-m2-acceptance/*.json
+            ${{ runner.temp }}/eisc-m2-acceptance/*.sql
+            ${{ runner.temp }}/eisc-m2-acceptance/network.trace
+          if-no-files-found: warn
 
   build-web:
     name: Build web

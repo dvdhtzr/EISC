@@ -1,0 +1,587 @@
+using EI.Blobs;
+using EI.Data;
+using EI.Domain;
+using Npgsql;
+
+namespace EI.Tests.Persistence;
+
+internal static class Program
+{
+    private const string Agency = "AGY-A";
+    private const string CaseId = "DEMO-001";
+
+    private static string RequiredEnvironment(string name) =>
+        Environment.GetEnvironmentVariable(name)
+        ?? throw new InvalidOperationException(
+            $"Missing test configuration: {name}");
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    private static async Task Reject<T>(Func<Task> action)
+        where T : Exception
+    {
+        try
+        {
+            await action();
+        }
+        catch (T)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Expected rejection: {typeof(T).Name}");
+    }
+
+    private static string Connection(
+        string username, string password) =>
+        new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Port = 5432,
+            Database = "eisc_m2",
+            Username = username,
+            Password = password,
+            Pooling = false,
+            SslMode = SslMode.Disable,
+            Timeout = 10,
+            CommandTimeout = 120
+        }.ConnectionString;
+
+    private static async Task<object?> Scalar(
+        NpgsqlConnection db,
+        string sql,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var command = new NpgsqlCommand(sql, db);
+
+        foreach (var parameter in parameters)
+            command.Parameters.AddWithValue(
+                parameter.Name, parameter.Value);
+
+        return await command.ExecuteScalarAsync();
+    }
+
+    private static async Task Execute(
+        NpgsqlConnection db, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, db);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<long> Count(
+        NpgsqlConnection db, string sql) =>
+        Convert.ToInt64(await Scalar(db, sql));
+
+    private static async Task<bool> True(
+        NpgsqlConnection db, string sql) =>
+        await Scalar(db, sql) is true;
+
+    private static async Task Main()
+    {
+        var password = RequiredEnvironment(
+            "EISC_M2_DB_PASSWORD");
+
+        await using var admin = new NpgsqlConnection(
+            Connection("postgres", password));
+
+        await admin.OpenAsync();
+
+        await Execute(admin,
+            "SELECT set_config('eisc.agency_id','AGY-A',false)");
+
+        await VerifySeedAsync(admin);
+        await VerifyBlobsAsync(admin);
+        await VerifyRepositoryAsync(admin, password);
+        await VerifyT02Async(admin);
+
+        Check(await True(admin,
+            "SELECT eisc_verify_audit_chain()"),
+            "Final audit chain invalid.");
+
+        Console.WriteLine("M2_LIVE_ADAPTERS_PASS");
+    }
+
+    private static async Task VerifySeedAsync(
+        NpgsqlConnection admin)
+    {
+        var fixture = await File.ReadAllTextAsync(
+            Path.Combine(
+                AppContext.BaseDirectory,
+                "seed", "EI_Synthetic_Cases.json"));
+
+        Check(await Scalar(admin,
+            """
+            SELECT payload = CAST(@fixture AS jsonb)
+            FROM synthetic_fixture
+            WHERE id = 'DEMO-001'
+            """, ("fixture", fixture)) is true,
+            "Persisted fixture differs from source fixture.");
+
+        Check(await True(admin,
+            """
+            SELECT count(*) = 5
+            FROM event
+            WHERE id IN ('E01','E02','E03','E04','E05')
+              AND st_known_at =
+                  end_ts + interval '1 minute'
+            """),
+            "Historical seed times were not preserved.");
+
+        Check(await True(admin,
+            """
+            SELECT count(*) = 1
+            FROM effective_as_of(
+                'DEMO-001', '2026-10-26T13:15:00Z')
+            WHERE id = 'E01'
+            """),
+            "Historical E01 cannot be retrieved.");
+
+        Check(await True(admin,
+            """
+            SELECT count(*) = 5
+            FROM synthetic_fixture
+            WHERE id IN ('T02','T05','T08','T09','T11')
+            """),
+            "Independent synthetic scenarios are missing.");
+
+        Check(await True(admin,
+            """
+            SELECT
+                payload->'expected_results'->'T01'
+                    ->>'day_45' = '2026-10-15'
+                AND payload->'expected_results'->'T04'
+                    ->>'amount_usd' = '38.18'
+                AND payload->'expected_results'->'T06'
+                    ->>'flagged_usd' = '19.09'
+                AND payload->'m1_scenarios' ? 'T03'
+                AND payload->'m1_scenarios' ? 'T07'
+                AND payload->'m1_scenarios' ? 'T10'
+            FROM synthetic_fixture
+            WHERE id = 'DEMO-001'
+            """),
+            "Required scenario facts are missing.");
+
+        Check(await True(admin,
+            """
+            SELECT NOT EXISTS (
+                SELECT 1 FROM user_account
+                WHERE disabled_at IS NULL
+            )
+            """),
+            "Seed unexpectedly enabled a user account.");
+
+        Console.WriteLine("M2_SEED_FACTS_PASS");
+    }
+
+    private static async Task VerifyBlobsAsync(
+        NpgsqlConnection admin)
+    {
+        using var store = new LocalBlobStore(
+            new Uri("http://127.0.0.1:9000/"),
+            RequiredEnvironment("EISC_M2_BLOB_KEY"),
+            RequiredEnvironment("EISC_M2_BLOB_SECRET"));
+
+        await store.ProvisionBucketsAsync();
+
+        foreach (var item in new[]
+        {
+            (Name: "plan", Id: "BLOB-PLAN"),
+            (Name: "consent", Id: "BLOB-CONSENT"),
+            (Name: "optout", Id: "BLOB-OPTOUT"),
+            (Name: "contact", Id: "BLOB-CONTACT")
+        })
+        {
+            var bytes = await File.ReadAllBytesAsync(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "seed", item.Name + ".txt"));
+
+            var address = await store.PutAsync(
+                "originals", bytes, "text/plain");
+
+            Check(await Scalar(admin,
+                """
+                SELECT hash = @hash
+                   AND length_bytes = @length
+                   AND bucket = @bucket
+                FROM blob
+                WHERE id = @id
+                """,
+                ("hash", address.Sha256),
+                ("length", address.LengthBytes),
+                ("bucket", address.Bucket),
+                ("id", item.Id)) is true,
+                "Seed blob address does not match persisted bytes.");
+
+            var restored = await store.FetchVerifiedAsync(
+                address);
+
+            Check(bytes.SequenceEqual(restored),
+                "Seed blob round trip changed content.");
+        }
+
+        byte[] sample = [0, 1, 2, 3, 254, 255];
+
+        var testAddress = await store.PutAsync(
+            "originals",
+            sample,
+            "application/octet-stream");
+
+        var duplicate = await store.PutAsync(
+            "originals",
+            sample,
+            "application/octet-stream");
+
+        Check(testAddress == duplicate,
+            "Identical bytes received different addresses.");
+
+        bool integrityRejected = false;
+
+        try
+        {
+            await store.FetchVerifiedAsync(
+                testAddress with
+                {
+                    LengthBytes = testAddress.LengthBytes + 1
+                });
+        }
+        catch (Exception)
+        {
+            integrityRejected = true;
+        }
+
+        Check(integrityRejected,
+            "Incorrect object length was accepted.");
+
+        using var http = new HttpClient(
+            new HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false
+            })
+        {
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+
+        var link = await store.CreateReadLinkAsync(
+            testAddress, 60);
+
+        var downloaded = await http.GetByteArrayAsync(link);
+
+        Check(sample.SequenceEqual(downloaded),
+            "Signed read link returned different bytes.");
+
+        var shortLink = await store.CreateReadLinkAsync(
+            testAddress, 1);
+
+        await Task.Delay(TimeSpan.FromSeconds(3));
+
+        using var expired = await http.GetAsync(shortLink);
+
+        Check(!expired.IsSuccessStatusCode,
+            "Expired signed link was accepted.");
+
+        await Reject<UnauthorizedAccessException>(
+            () => store.CreateReadLinkAsync(
+                testAddress with { Bucket = "backups" }));
+
+        Console.WriteLine("M2_MINIO_ROUNDTRIP_PASS");
+    }
+
+    private static AppendEventRequest Request(
+        string text, string? previous = null) =>
+        new(
+            CaseId,
+            "service_coordination",
+            "PRN-001",
+            "live_phone",
+            new DateTimeOffset(
+                2026, 10, 26, 15, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(
+                2026, 10, 26, 15, 5, 0, TimeSpan.Zero),
+            [new ConfirmedFact("F1", text, "coordinator")],
+            null,
+            new DateTimeOffset(
+                2026, 10, 26, 15, 0, 0, TimeSpan.Zero),
+            previous);
+
+    private static async Task VerifyRepositoryAsync(
+        NpgsqlConnection admin, string password)
+    {
+        // Credentials below are intentionally unusable as real
+        // credentials. Only this disposable repository test
+        // simulates an already authenticated identity.
+        await Execute(admin,
+            """
+            UPDATE user_account
+            SET disabled_at = NULL,
+                argon2_hash = 'DISPOSABLE-TEST-ONLY',
+                totp_secret = 'DISPOSABLE-TEST-ONLY'
+            WHERE id = 'OSC-001';
+            """);
+
+        var repository = new ScopedEventRepository(
+            Connection("eisc_m2_probe", password), Agency);
+
+        var identity = new RepositoryIdentity(
+            Agency, "OSC-001", "coordination");
+
+        var historic = await repository.ReadAsOfAsync(
+            identity,
+            CaseId,
+            new DateTimeOffset(
+                2026, 10, 26, 13, 15, 0, TimeSpan.Zero));
+
+        Check(historic.Any(x => x.Id == "E01"),
+            "Repository historical read lost seed evidence.");
+
+        await Reject<UnauthorizedAccessException>(
+            () => repository.ReadAsOfAsync(
+                identity with { AgencyId = "BOGUS" },
+                CaseId, DateTimeOffset.UtcNow));
+
+        await Reject<UnauthorizedAccessException>(
+            () => repository.ReadAsOfAsync(
+                identity with { Purpose = "unapproved" },
+                CaseId, DateTimeOffset.UtcNow));
+
+        await Reject<UnauthorizedAccessException>(
+            () => repository.ReadAsOfAsync(
+                identity with { ActorId = "UNKNOWN" },
+                CaseId, DateTimeOffset.UtcNow));
+
+        await Reject<UnauthorizedAccessException>(
+            () => repository.ReadAsOfAsync(
+                identity,
+                "UNASSIGNED-CASE",
+                DateTimeOffset.UtcNow));
+
+        var before = await Count(admin,
+            "SELECT count(*) FROM event");
+
+        var request = Request("Original synthetic fact");
+
+        var original = await repository.AppendAsync(
+            identity, request, "M2-REQUEST-1", "new");
+
+        Check(!original.Replayed,
+            "First append incorrectly marked as replay.");
+
+        Check(
+            original.Event.SystemKnownAt >
+                original.Event.BusinessEffectiveAt,
+            "Runtime known time was backdated.");
+
+        Check(
+            original.Event.Stamp.CreatedAt ==
+                original.Event.SystemKnownAt,
+            "Authoritative creation time is inconsistent.");
+
+        var replay = await repository.AppendAsync(
+            identity, request, "M2-REQUEST-1", "new");
+
+        Check(
+            replay.Replayed &&
+            replay.Event.Id == original.Event.Id,
+            "Identical retransmission did not replay.");
+
+        await Reject<InvalidOperationException>(
+            () => repository.AppendAsync(
+                identity,
+                Request("Conflicting request"),
+                "M2-REQUEST-1",
+                "new"));
+
+        var correctionRequest = Request(
+            "Corrected synthetic fact",
+            original.Event.Id);
+
+        var correction = await repository.AppendAsync(
+            identity,
+            correctionRequest,
+            "M2-REQUEST-2",
+            original.Event.Id);
+
+        Check(
+            correction.Event.SystemKnownAt >
+                original.Event.SystemKnownAt &&
+            correction.Event.PreviousEventId ==
+                original.Event.Id,
+            "Correction lineage or timestamps invalid.");
+
+        var past = await repository.ReadAsOfAsync(
+            identity,
+            CaseId,
+            original.Event.SystemKnownAt);
+
+        var current = await repository.ReadAsOfAsync(
+            identity,
+            CaseId,
+            correction.Event.SystemKnownAt);
+
+        Check(
+            past.Any(x => x.Id == original.Event.Id) &&
+            past.All(x => x.Id != correction.Event.Id),
+            "Original release-time view changed.");
+
+        Check(
+            current.Any(x => x.Id == correction.Event.Id) &&
+            current.All(x => x.Id != original.Event.Id),
+            "Current correction view is invalid.");
+
+        var originalReplay = await repository.AppendAsync(
+            identity, request, "M2-REQUEST-1", "new");
+
+        Check(
+            originalReplay.Replayed &&
+            originalReplay.Event.Id == original.Event.Id,
+            "Correction changed the original stored receipt.");
+
+        await Reject<InvalidOperationException>(
+            () => repository.AppendAsync(
+                identity,
+                correctionRequest,
+                "M2-STALE-PREDECESSOR",
+                original.Event.Id));
+
+        Check(await Count(admin,
+            "SELECT count(*) FROM event") == before + 2,
+            "Rejected or replayed operation changed event count.");
+
+        Check(await Count(admin,
+            "SELECT count(*) FROM event_request") == 2,
+            "Idempotency receipt count is incorrect.");
+
+        Check(await True(admin,
+            """
+            SELECT count(*) = 2
+            FROM audit_event
+            WHERE action IN ('append','correct')
+            """),
+            "Required event-write audit records are missing.");
+
+        Check(await True(admin,
+            """
+            SELECT count(*) = 2
+            FROM audit_event
+            WHERE action = 'idempotent_replay'
+            """),
+            "Idempotency replay audit records are missing.");
+
+        // Privileged database connections must not be accepted
+        // by the application repository.
+        var privileged = new ScopedEventRepository(
+            Connection("postgres", password), Agency);
+
+        await Reject<UnauthorizedAccessException>(
+            () => privileged.ReadAsOfAsync(
+                identity, CaseId, DateTimeOffset.UtcNow));
+
+        // Direct database permissions must reject modification
+        // of an existing event even with a correct tenant setting.
+        await using var runtime = new NpgsqlConnection(
+            Connection("eisc_m2_probe", password));
+
+        await runtime.OpenAsync();
+
+        await Execute(runtime,
+            "SELECT set_config('eisc.agency_id','AGY-A',false)");
+
+        try
+        {
+            await Execute(runtime,
+                "UPDATE event SET channel='tampered' WHERE id='E01'");
+
+            throw new InvalidOperationException(
+                "Runtime event update unexpectedly succeeded.");
+        }
+        catch (PostgresException error)
+            when (error.SqlState == "42501")
+        {
+            // Expected permission denial.
+        }
+
+        await Execute(runtime,
+            "SELECT set_config('eisc.agency_id','BOGUS',false)");
+
+        Check(await Count(runtime,
+            "SELECT count(*) FROM event") == 0,
+            "Direct runtime query leaked across agency.");
+
+        await Execute(runtime,
+            "SELECT set_config('eisc.agency_id','',false)");
+
+        Check(await Count(runtime,
+            "SELECT count(*) FROM event_request") == 0,
+            "Missing tenant context exposed receipts.");
+
+        await Execute(admin,
+            """
+            UPDATE user_account
+            SET disabled_at = clock_timestamp(),
+                argon2_hash = NULL,
+                totp_secret = NULL
+            WHERE id = 'OSC-001';
+            """);
+
+        await Reject<UnauthorizedAccessException>(
+            () => repository.ReadAsOfAsync(
+                identity, CaseId, DateTimeOffset.UtcNow));
+
+        Check(await True(admin,
+            "SELECT eisc_verify_audit_chain()"),
+            "Repository activity damaged audit chain.");
+
+        Console.WriteLine("M2_SCOPED_REPOSITORY_PASS");
+    }
+
+    private static async Task VerifyT02Async(
+        NpgsqlConnection admin)
+    {
+        Check(await True(admin,
+            """
+            SELECT
+                EXISTS (
+                    SELECT 1 FROM service
+                    WHERE id = 'SVC-SPCH-001'
+                      AND status = 'accepted_no_first_visit'
+                      AND first_visit_on IS NULL
+                      AND first_visit_evidence_event_id IS NULL
+                )
+                AND EXISTS (
+                    SELECT 1 FROM event
+                    WHERE id = 'SPCH-PROPOSED'
+                      AND kind = 'proposed_appointment'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM task
+                    WHERE id = 'TASK-SPCH-FIRST'
+                      AND service_id = 'SVC-SPCH-001'
+                      AND status = 'open'
+                      AND closing_evidence_event_id IS NULL
+                )
+                AND EXISTS (
+                    SELECT 1 FROM service
+                    WHERE id = 'SVC-SI-001'
+                      AND status = 'in_progress'
+                      AND first_visit_on = '2026-10-15'
+                      AND first_visit_evidence_event_id = 'SI-FIRST'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM task
+                    WHERE id = 'TASK-SI-FIRST'
+                      AND service_id = 'SVC-SI-001'
+                      AND status = 'closed'
+                      AND closing_evidence_event_id = 'SI-FIRST'
+                )
+            """),
+            "T02: independent service states were not preserved.");
+
+        Console.WriteLine("T02_PERSISTED_ACCEPTANCE_PASS");
+    }
+}

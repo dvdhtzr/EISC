@@ -35,7 +35,11 @@ services:
       retries: 10
 
   blobs:
-    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    image: eisc/minio:RELEASE.2025-10-15T17-29-55Z
+    pull_policy: never
+    build:
+      context: ./minio
+      dockerfile: Dockerfile
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
