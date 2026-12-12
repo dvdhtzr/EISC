@@ -943,3 +943,71 @@ general durable deterministic worker dispatch, locked
 contracts and consolidated qualification.
 
 M4 remains open.
+
+## Approved authorization versioning
+
+Accepted review and transition checkpoint:
+65cc527159571f819a7b6b88fdad7dc4bc126de1
+
+Verified parent change requests, internal EIOD routing,
+original authorization preservation and transition planning
+passed all live acceptance and regression gates.
+
+This batch registers a separately verified approval and
+appends its exact replacement therapy authorization version.
+
+The approval binds the original authorization version,
+signed change evidence, routed request, approval document,
+reviewer, approved terms and effective date.
+
+The existing AuthorizationRules evaluate the approval
+before the replacement version can be persisted.
+
+An immutable receipt, replacement authorization and audit
+commit together. The independent database trigger requires
+an exact approval and receipt binding.
+
+The runtime cannot register its own approval evidence or
+rewrite authorization history.
+
+Historical authorization selection distinguishes the
+business-effective date from the system-known cutoff.
+
+The original service authorization pointer remains
+unchanged. The dedicated historical authorization query
+selects the applicable approved replacement.
+
+This batch permits one replacement of the original therapy
+authorization. Further changes require explicit lineage
+extension. It does not extend the service-coordination
+billing calculation to therapy services.
+
+All existing service records and financial snapshots remain
+unchanged. Historical authorization selection is qualified;
+explicit prior-visit associations, downstream therapy
+billing integration and approval correction resolution
+remain separate capabilities.
+
+Qualification uses fictional independently registered
+approval evidence and actual HTTPS, MAF and PostgreSQL.
+
+Remaining work includes transition completion operations,
+explicit prior-visit linkage, AuditAgent, administrative
+boundaries, deterministic worker dispatch, locked contracts,
+remaining correction resolution and consolidated acceptance.
+
+M4 remains open.
+
+## Authorization workflow compilation remediation
+
+The initial authorization approval build reported CS8714
+because AuthorizationReviewWorkflow did not propagate the
+DeterministicWorkflow notnull generic constraints.
+
+Both input and output constraints were corrected and
+verified through source readback and a successful
+non-incremental complete solution build.
+
+No nullable warning suppression, database grant,
+authorization rule or acceptance criterion was changed.
+Consolidated runtime qualification remains mandatory.

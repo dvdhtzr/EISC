@@ -62,4 +62,46 @@ public sealed class ReviewAgent
             repository, context, "ReviewAgent",
             command, cancellationToken);
     }
+
+    public static Task<AuthorizationApprovalResult>
+        RegisterApprovalAsync(
+            ScopedEventRepository repository,
+            CallContext context,
+            AuthorizationApprovalCommand command,
+            CancellationToken ct = default)
+    {
+        var identity = context.Require(
+            ToolPurpose.Coordination);
+
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            AuthorizationApprovalCommand,
+            AuthorizationApprovalResult>(
+                "RegisterAuthorizationApproval",
+                command,
+                (input, token) =>
+                    repository.RegisterAuthorizationApprovalAsync(
+                        identity, input, token),
+                ct);
+    }
+
+    public static Task<AuthorizationHistoryResult>
+        ReadAuthorizationAsync(
+            ScopedEventRepository repository,
+            CallContext context,
+            AuthorizationHistoryCommand command,
+            CancellationToken ct = default)
+    {
+        var identity = context.Require(
+            ToolPurpose.Coordination);
+
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            AuthorizationHistoryCommand,
+            AuthorizationHistoryResult>(
+                "ReadAuthorizationHistory",
+                command,
+                (input, token) =>
+                    repository.ReadAuthorizationHistoryAsync(
+                        identity, input, token),
+                ct);
+    }
 }

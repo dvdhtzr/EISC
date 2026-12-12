@@ -438,6 +438,58 @@ public static class ApiHost
                     }));
 
         app.MapPost(
+            "/cases/{id}/authorizations/approve",
+            (HttpContext http,
+             string id,
+             AuthorizationApprovalBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await ReviewAgent.RegisterApprovalAsync(
+                                events,
+                                context,
+                                new AuthorizationApprovalCommand(
+                                    id,
+                                    body.ApprovalId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapGet(
+            "/cases/{id}/services/{serviceId}/authorization",
+            (HttpContext http,
+             string id,
+             string serviceId,
+             DateOnly businessDate,
+             DateTimeOffset asOf) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var result =
+                            await ReviewAgent.ReadAuthorizationAsync(
+                                events,
+                                context,
+                                new AuthorizationHistoryCommand(
+                                    id, serviceId,
+                                    businessDate, asOf),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapPost(
             "/cases/{id}/workflow/actions",
             (HttpContext http,
              string id,

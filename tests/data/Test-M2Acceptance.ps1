@@ -528,6 +528,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_CHANGE_REQUEST_ROUTING_PASS',
         'M4_TRANSITION_PLANNING_PASS',
         'M4_PENDING_AUTHORIZATION_PRESERVATION_PASS',
+        'M4_AUTHORIZATION_APPROVAL_PASS',
+        'M4_AUTHORIZATION_BITEMPORAL_PASS',
+        'M4_AUTHORIZATION_INSERT_GUARD_PASS',
+        'M4_T10_APPROVED_CHANGE_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -591,6 +595,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4ChangeRequestRouting = $true
         M4TransitionPlanning = $true
         M4PendingAuthorizationPreservation = $true
+        M4AuthorizationApproval = $true
+        M4AuthorizationBitemporal = $true
+        M4AuthorizationInsertGuard = $true
+        M4T10ApprovedChange = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

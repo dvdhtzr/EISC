@@ -78,6 +78,17 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON referral_admission_receipt, review_transition_action
 TO eisc_runtime;
 
+GRANT SELECT ON authorization_change_approval
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON authorization_change_receipt
+TO eisc_runtime;
+
+-- Authorization inserts are constrained by the
+-- independently verified approval trigger.
+GRANT INSERT ON "authorization"
+TO eisc_runtime;
+
 -- Inserts are independently bound to the exact approved
 -- referral and fixed initial assignment scopes.
 GRANT INSERT ON "case", assignment

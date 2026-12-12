@@ -369,5 +369,8 @@ internal static partial class Program
 
         Console.WriteLine("M4_TRANSITION_PLANNING_PASS");
         Console.WriteLine("M4_PENDING_AUTHORIZATION_PRESERVATION_PASS");
+
+        await VerifyAuthorizationApprovalAsync(
+            admin, coordinator, biller, anonymous);
     }
 }
