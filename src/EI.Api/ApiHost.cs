@@ -336,6 +336,28 @@ public static class ApiHost
                     }));
 
         app.MapGet(
+            "/cases/{id}/workflow/{stage}",
+            (HttpContext http,
+             string id,
+             string stage) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var result =
+                            await CaseStageAgent.ExecuteAsync(
+                                events,
+                                context,
+                                stage,
+                                new StageReadCommand(id),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapGet(
             "/cases/{id}",
             (HttpContext http, string id, DateTimeOffset? asOf) =>
                 AuthorizedAsync(

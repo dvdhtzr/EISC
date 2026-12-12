@@ -582,3 +582,68 @@ SQL script output is now captured incrementally alongside
 the previously implemented live C# runner diagnostics.
 
 The complete acceptance harness must pass before commit.
+
+## Operational workflow intelligence
+
+Accepted verified-document checkpoint:
+b0376c7099cb7b2e1eba886ad6df48f5f428a6a9
+
+Verified plan and consent binding passed through actual
+HTTPS, MAF and PostgreSQL after correcting the migration
+bootstrap role lookup. Historical, financial and assignment
+isolation regression gates passed.
+
+This batch adds current operational stage decisions through
+the authenticated GET /cases/{id}/workflow/{stage} endpoint.
+
+IntakeAgent uses the original referral date and explicitly
+applicable persisted policy snapshots for referral deadlines.
+
+EvaluationChecklistAgent implements the checklist decision
+portion of the EvaluationAgent responsibility using the
+existing EvaluationRules health-evidence rule.
+
+StaffingAgent retrieves service-specific first-visit evidence
+and task state. A proposed appointment does not establish a
+confirmed first visit, and special instruction does not close
+a speech first-visit task.
+
+TransitionAgent uses the existing TransitionRules schedule
+and notification decisions, persisted policy and birth date,
+written opt-outs, and current transition task state.
+
+An unverified recorded opt-out blocks notification pending
+verification. A verified opt-out blocks notification while
+permitting other transition work. Corrections cannot silently
+remove an opt-out safeguard.
+
+Each stage requires explicit current coordinator assignment
+in addition to the existing case and account authorization.
+
+Stage evidence is registered through a separate trusted
+boundary. The runtime role receives SELECT only.
+
+The endpoint returns current decisions, not a historical
+reconstruction of mutable service state.
+
+Stage decisions emit audit records but do not change service,
+task, authorization, consent or financial state. The separate
+write workflows retain their existing idempotency requirements.
+
+The additional policies and registered evidence in the
+acceptance harness are explicitly fictional qualification
+inputs, not authoritative production policy or clinical
+signature verification.
+
+T01, T02, T03 and T07 are exercised through actual HTTPS,
+MAF and live PostgreSQL with negative authorization controls
+and positive/negative evidence controls.
+
+This is a partial agent-catalog implementation, not complete
+operational write support. Remaining work includes intake
+creation and assignment, specialized task and staffing
+transitions, evaluation follow-up writes, change routing,
+transition workflow writes, general deterministic worker
+dispatch, audit/admin boundaries and locked tool contracts.
+
+Final M4 and Linux socket-traced qualification remain open.

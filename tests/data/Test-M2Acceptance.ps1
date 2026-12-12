@@ -511,6 +511,11 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_HTTP_CONSENT_PASS',
         'M4_DOCUMENT_HISTORY_PASS',
         'M4_DOCUMENT_AUTHORIZATION_ISOLATION_PASS',
+        'M4_T01_MAF_HTTP_PASS',
+        'M4_T02_MAF_HTTP_PASS',
+        'M4_T03_MAF_HTTP_PASS',
+        'M4_T07_MAF_HTTP_PASS',
+        'M4_OPERATIONAL_STAGE_ISOLATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -557,6 +562,11 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4HttpConsent = $true
         M4DocumentHistory = $true
         M4DocumentAuthorizationIsolation = $true
+        M4T01MafHttp = $true
+        M4T02MafHttp = $true
+        M4T03MafHttp = $true
+        M4T07MafHttp = $true
+        M4OperationalStageIsolation = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

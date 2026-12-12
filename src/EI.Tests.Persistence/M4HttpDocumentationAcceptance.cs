@@ -309,6 +309,12 @@ internal static partial class Program
                     biller,
                     anonymous);
 
+                await VerifyOperationalStagesAsync(
+                    admin,
+                    coordinator,
+                    biller,
+                    anonymous);
+
                 Console.WriteLine(
                     "M4_E01_HTTP_MAF_PASS");
 
