@@ -78,6 +78,34 @@
       ]
     }
   ],
+  "m1_scenarios": {
+    "T01": { "consent_recorded_on": "2026-09-08" },
+    "T03": {
+      "followup_owner_id": "OSC-001",
+      "health_evidence_signed": false,
+      "health_evidence_verified": false
+    },
+    "T05": {
+      "missing_end_event_id": "E02",
+      "expected_hold_reason": "missing_or_invalid_interval"
+    },
+    "T07": {
+      "written_opt_out_received": "2026-10-26T09:00:00-04:00",
+      "notification_review_at": "2026-10-27T09:00:00-04:00",
+      "evidence_blob_id": "SYNTHETIC-OPT-OUT"
+    },
+    "T10": {
+      "authorization_id": "AUTH-SPCH-001",
+      "service_id": "SVC-SPCH-001",
+      "original_version": 1,
+      "original_units": 40,
+      "replacement_units": 20,
+      "requested_frequency": "1x weekly",
+      "parent_signed_at": "2026-10-26T09:00:00-04:00",
+      "approval_at": "2026-10-28T09:00:00-04:00",
+      "effective_on": "2026-11-01"
+    }
+  },
   "expected_results": {
     "T01": { "referral_date": "2026-09-01", "day_45": "2026-10-15" },
     "T04": { "events_counted": 5, "eligible_minutes": 16, "sc_units": 2, "speech_visits": 0, "amount_usd": "38.18" },

@@ -89,17 +89,17 @@ Last merged milestone: M0 formally accepted and closed (PR #1 and corrective PR 
 Accepted PR head: 01e3cc9de5555e6b2b8b2cb3d83489531e77f13c
 Accepted merge commit: 0617eac0dd6c807bbdeec3c48164de9a9d928c48
 Evidence: https://github.com/dvdhtzr/EISC/actions/runs/48978775680 (all six jobs passed); local validation passed; user approved merge and closure on 2026-12-12.
-Open branch: none for M1 yet.
-Open PR: none for M1 yet.
-Failing acceptance tests: T01-T11 remain skipped, by design in M0.
-Open TODOs: Begin M1 from accepted main after the documentation-only closeout is merged. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
+Open branch: claude/m1-rules
+Open PR: none yet; M1 implementation local only pending consolidated qualification.
+Failing acceptance tests: T01, T03, T05, T07 and T10 locally pass. T02, T04, T06, T08, T09 and T11 remain intentionally skipped.
+Open TODOs: Domain and policy contracts refined; ordinary local tests pass. Run tests/mutation/Test-M1Mutation.ps1 and require at least 80% actual mutant kills. Automatically filtered block-removal mutants remain in the denominator; other ignored or unresolved statuses fail qualification. Review retained evidence, complete consolidated validation and CI acceptance. Do not close M1 until every exit criterion passes. Runtime air-gap and T08 end-to-end behavior remain subject to their scheduled acceptance gates.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
 Milestone: M1 — Domain model and rule engine (deadlines, consent).
-Branch to create from main: `claude/m1-rules`.
+Active branch created from accepted main: `claude/m1-rules`.
 Scope and exit criteria: see `docs/roadmap.md` § M1.
 Tests to unblock: T01, T03, T05, T07, T10.
 Interview the user only for genuinely unresolved choices. Start with the
