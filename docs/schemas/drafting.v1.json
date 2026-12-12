@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eisc.local/schemas/drafting.v1.json",
+  "title": "DraftingAgent output",
+  "description": "Locked output schema for the DraftingAgent. Mirrors the brief p. 21 example.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "proposals", "unknowns", "review"],
+  "properties": {
+    "case_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fact", "by", "source", "locator"],
+            "properties": {
+              "fact": { "type": "string", "minLength": 1 },
+              "by":   { "type": "string", "enum": ["parent", "provider", "staffer", "osc", "isc"] },
+              "source":  { "type": "string" },
+              "locator": { "type": "string", "pattern": "^F[0-9]+$" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["task", "due", "source", "locator"],
+            "properties": {
+              "task": { "type": "string", "minLength": 1 },
+              "due":  { "type": "string", "format": "date" },
+              "source":  { "type": "string" },
+              "locator": { "type": "string", "pattern": "^F[0-9]+$" }
+            }
+          }
+        ]
+      }
+    },
+    "unknowns": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "review": { "type": "string", "enum": ["required"] }
+  }
+}

@@ -1,0 +1,22 @@
+# Multi-stage build for the EISC web (API + static React).
+# Implemented in M5; M0 ships this skeleton so compose config is valid.
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build-dotnet
+WORKDIR /src
+COPY src/ ./src/
+RUN dotnet publish src/EI.Api/EI.Api.csproj -c Release -o /app/api
+
+FROM node:20-alpine AS build-web
+WORKDIR /web
+COPY web/package*.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+WORKDIR /app
+COPY --from=build-dotnet /app/api ./
+COPY --from=build-web   /web/dist ./wwwroot
+ENV ASPNETCORE_URLS=http://0.0.0.0:8080
+USER app
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "EI.Api.dll"]

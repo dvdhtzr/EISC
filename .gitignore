@@ -55,3 +55,9 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# EISC additions
+deploy/.env
+web/node_modules/
+web/dist/
+**/.vs/
