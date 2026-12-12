@@ -386,5 +386,8 @@ internal static partial class Program
 
         Console.WriteLine(
             "M4_EVALUATION_FOLLOWUP_PASS");
+
+        await VerifyIntakeAdmissionAsync(
+            admin, coordinator, biller, anonymous);
     }
 }

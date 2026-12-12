@@ -53,3 +53,6 @@ public sealed record DocumentEvidenceBody(
 public sealed record StaffingActionBody(
     string Operation,
     string EvidenceEventId);
+
+public sealed record ReferralAdmissionBody(
+    string EvidenceId);

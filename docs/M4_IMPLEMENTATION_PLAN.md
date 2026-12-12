@@ -806,3 +806,87 @@ general durable orchestration, locked tool contracts
 and final consolidated qualification.
 
 M4 remains open.
+
+## Verified referral admission and initial assignment
+
+Accepted referral task checkpoint:
+4ad8be6181ebf14179c795403cabe71bf921658f
+
+Policy-bound referral task scheduling and missing-health
+follow-up creation passed. All previously successful live
+acceptance gates remained green.
+
+This batch implements initial CreateCase and AssignCoordinator
+through IntakeAgent, actual HTTPS and scoped PostgreSQL.
+
+The independently registered referral identifies the exact
+child, original referral date, case identity, coordinator,
+reviewer and source blob.
+
+The caller cannot substitute these values or independently
+grant assignment scope. Only the designated active
+coordinator may admit the approved referral.
+
+Case creation, initial assignments, immutable admission
+receipt and chained audit commit atomically.
+
+The initial assignments are limited to events, intake and
+evaluation. Other stage and document access remains subject
+to separate authorization.
+
+Database triggers independently bind runtime case and
+assignment inserts to the approved registration and receipt.
+Runtime credentials cannot register referral evidence or
+update cases and assignments.
+
+Exact replay returns the retained response under current
+authorization. Duplicate admission under a different key
+is rejected. The initial admission model permits one
+registered referral per child and referral date; ambiguous
+same-day referrals require separate review.
+
+The actual referral task workflow is then exercised against
+the newly admitted case. The task schedule is a separate
+idempotent transaction and does not reset the original clock.
+
+The qualification fixture supplies fictional approved
+referral evidence and a verified MinIO blob. Production
+evidence ingestion and reviewer approval interfaces remain
+unqualified. Existing coordinator reassignment and case
+closure are not enabled by this batch.
+
+Remaining work includes review/change routing, transition
+writes, AuditAgent, administrative boundaries, general
+durable worker orchestration, locked tool contracts,
+correction resolution and final consolidated acceptance.
+
+M4 remains open.
+
+## Referral admission trigger remediation
+
+The initial intake qualification failed during the
+existing privileged synthetic database seed.
+
+PostgreSQL superusers satisfy pg_has_role membership
+checks regardless of explicit role grants. The referral
+case and initial assignment guards incorrectly treated
+the privileged seed principal as an application runtime
+principal.
+
+Both triggers now explicitly distinguish superusers
+before performing the bootstrap-safe runtime role lookup,
+consistent with the previously qualified document guard.
+
+The existing nonprivileged runtime principal checks,
+verified referral binding, limited initial assignment
+scopes, immutable receipts and database rejection
+requirements remain unchanged.
+
+The existing migration and seed ordering is preserved.
+
+Consolidated acceptance must still demonstrate that
+the application runtime cannot admit an unapproved case,
+grant an unauthorized assignment, or register its own
+verified referral evidence.
+
+No acceptance criteria are waived.

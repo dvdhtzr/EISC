@@ -366,6 +366,30 @@ public static class ApiHost
                     }));
 
         app.MapPost(
+            "/cases/referrals",
+            (HttpContext http, ReferralAdmissionBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await IntakeAgent.AdmitReferralAsync(
+                                events,
+                                context,
+                                new ReferralAdmissionCommand(
+                                    body.EvidenceId,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapPost(
             "/cases/{id}/workflow/intake/tasks",
             (HttpContext http, string id) =>
                 AuthorizedAsync(

@@ -72,6 +72,17 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON staffing_action, stage_task_request
 TO eisc_runtime;
 
+GRANT SELECT ON referral_admission_evidence
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON referral_admission_receipt
+TO eisc_runtime;
+
+-- Inserts are independently bound to the exact approved
+-- referral and fixed initial assignment scopes.
+GRANT INSERT ON "case", assignment
+TO eisc_runtime;
+
 GRANT SELECT, INSERT ON
     plan, consent, case_document_receipt
 TO eisc_runtime;
