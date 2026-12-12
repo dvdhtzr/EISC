@@ -6,7 +6,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 
 | Milestone | Scope | Branch | Status |
 |---|---|---|---|
-| M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton` | **In progress** |
+| M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Merged (#1); acceptance failed; corrective PR pending** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | Not started |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
@@ -36,7 +36,9 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 
 ## M0 — Repository skeleton and CI
 
-**Branch:** `claude/m0-skeleton`
+**Branch:** `claude/m0-skeleton`; corrective branch `fix/m0-baseline`.
+
+**Baseline remediation (approved 2026-12-12):** [PR #1](https://github.com/dvdhtzr/EISC/pull/1) merged before CI passed. Fix the Worker hosting dependency, commit a real npm lockfile, remove the web egress network, remove the unsolicited Ollama health probe, and enforce the air-gap in a private IPv4/IPv6 network namespace with socket-attempt detection and compose topology checks. No acceptance criteria are waived; M1 remains blocked until every M0 gate passes. Attribution for ChatGPT work is accurately recorded as ChatGPT (OpenAI), not Claude.
 
 **Scope:**
 - `src/EI.sln` with 10 project stubs (`EI.Domain`, `EI.Rules`, `EI.Data`, `EI.Blobs`, `EI.Agents`, `EI.Api`, `EI.Worker`, `EI.Ingest`, `EI.Export`, `EI.Shared`) plus `EI.Tests.Unit` and `EI.Tests.Integration`.

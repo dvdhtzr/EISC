@@ -12,7 +12,7 @@ The running system makes **zero outbound HTTP calls**.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **In progress** |
+| **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Merged (#1); acceptance failed; corrective PR pending** |
 | M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | Not started |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | Not started |
 | M3 | Billing and revenue cycle, T04/T06/T09 | Not started |
@@ -71,13 +71,16 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env config
 
 The running appliance never calls the public internet. It is enforced three ways:
 
-1. The compose network for `db`, `blobs`, `ollama` and `worker` is declared
-   `internal: true` — the Docker network driver blocks egress entirely.
-2. Only the `web` service publishes a port, and only to `127.0.0.1` on the host
-   (or an agency-LAN-only interface the operator binds).
-3. CI runs a dedicated `air-gap` job (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml))
-   that rejects every non-loopback destination before running the integration
-   suite. Any outbound attempt fails the build.
+1. All five services use a single `internal: true` Docker network. No service
+   has a second network that provides external egress.
+2. Only `web` publishes a port, bound to `127.0.0.1` on the host in M0.
+   Agency LAN access must preserve the internal-only network boundary.
+3. CI runs the integration suite in a private network namespace with only
+   loopback, for both IPv4 and IPv6. A socket trace detects attempted external
+   destinations even if application code catches the connection error.
+   CI also validates the normalized Compose network and port configuration.
+   Actual deployment connectivity and end-to-end AI-OFF behavior remain to
+   be qualified under the roadmap; M0 is not accepted until its gates pass.
 
 Model weights, container images and the signed government-document corpus
 arrive through an offline bundle produced by an operator-side tool. See the
