@@ -8,7 +8,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 |---|---|---|---|
 | M0 | Repository skeleton, CI, prompt + schema registry, roadmap | `claude/m0-skeleton`; `fix/m0-baseline` | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
-| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | Not started |
+| M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **In progress; persistence foundation locally validated; database acceptance pending** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | Not started |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Not started |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
@@ -95,6 +95,15 @@ The M1 domain and rule implementation does not authorize any workflow write, not
 - Daylight-saving boundary test: a referral on 2026-11-01 computes day-45 correctly across the US DST transition.
 
 ## M2 — Data layer, bi-temporal store, seed
+
+**Implementation sequence:** M2.1 establishes EF Core 9, core persistence mappings and event history migrations. M2.2 completes the remaining section 4.1 tables, MinIO storage, audit chain, scoped repositories and DEMO-001 seed. M2.3 performs the complete fresh-container, T02, 10,000-pair historical-preservation and tenant-isolation acceptance gates. These are implementation batches, not separate milestones.
+
+**Persistence decisions:** Immutable domain records remain separate from EF persistence rows. Agency-scoped composite relationships prevent cross-case correction and closing-evidence links. PostgreSQL row-level security policies deny access when the agency context is absent. Runtime database principals must be non-superusers without BYPASSRLS and without schema administration rights. A session agency setting is not itself an authentication mechanism; trusted configuration and scoped repository authorization remain mandatory.
+
+Events cannot be updated, deleted or truncated. Corrections are new rows with strictly later system-known timestamps and one successor per predecessor. The two-argument effective_as_of function selects versions visible at a known-time cutoff and preserves their independent business-effective timestamps.
+
+**Open safeguards:** Database execution, least-privilege role provisioning, trusted server-side assignment of system-known timestamps, anti-backdating behavior, role/assignment/purpose checks, audited writes, idempotency persistence and live tenant-isolation testing remain outstanding. The offline model tests do not establish database security or historical-preservation acceptance. No new runtime repository or write endpoint is enabled by M2.1.
+
 
 **Branch:** `claude/m2-data`
 
