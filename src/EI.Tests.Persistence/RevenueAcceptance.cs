@@ -278,7 +278,9 @@ internal static partial class Program
 
     private static async Task VerifyRevenueAsync(
         NpgsqlConnection admin,
-        string password)
+        string password,
+        Func<RevenueCommand,Task<RevenueResult>>? browserCorrection = null,
+        string? browserActor = null)
     {
         await PrepareRevenueCase(admin);
 
@@ -731,8 +733,9 @@ internal static partial class Program
             correctionId,
             newLine: "M3-CORRECTION");
 
-        var correction = await ExecuteRevenueThroughApiAsync(
-            admin, password, correct);
+        var correction = browserCorrection is null
+            ? await ExecuteRevenueThroughApiAsync(admin,password,correct)
+            : await browserCorrection(correct);
 
         Check(
             correction.Line.State == "CorrectionReview" &&
@@ -749,7 +752,14 @@ internal static partial class Program
             "T06 correction review invariant failed.");
 
         var correctionReplay =
-            await repository.ExecuteAsync(identity, correct);
+            await repository.ExecuteAsync(
+                browserCorrection is null
+                    ? identity
+                    : identity with {
+                        ActorId = browserActor ??
+                            throw new InvalidOperationException("Browser actor required.")
+                    },
+                correct);
 
         Check(
             correctionReplay.Replayed &&

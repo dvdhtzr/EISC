@@ -60,7 +60,7 @@ public sealed record RevenueResult(
     string? Reason = null,
     bool Replayed = false);
 
-public sealed class ScopedRevenueRepository
+public sealed partial class ScopedRevenueRepository
 {
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web);
@@ -382,10 +382,8 @@ public sealed class ScopedRevenueRepository
         }
     }
 
-    private async Task<T> Transaction<T>(
+    private async Task<T> BillingTransaction<T>(
         RepositoryIdentity identity,
-        string caseId,
-        string serviceId,
         Func<Session, Task<T>> action,
         CancellationToken ct)
     {
@@ -397,8 +395,6 @@ public sealed class ScopedRevenueRepository
             throw new UnauthorizedAccessException(
                 "Revenue access denied.");
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
 
         await using var db =
             new EiscDbContext(_options, _agencyId);
@@ -462,6 +458,46 @@ public sealed class ScopedRevenueRepository
                 x.TotpSecret != null &&
                 x.Roles.Contains("biller"), ct);
 
+        if (!account)
+            throw new UnauthorizedAccessException(
+                "Active billing account required.");
+
+        var session = new Session(
+            db, transaction, identity, now, ct);
+
+        var result = await action(session);
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return result;
+    }
+
+    private Task<T> Transaction<T>(
+        RepositoryIdentity identity,
+        string caseId,
+        string serviceId,
+        Func<Session, Task<T>> action,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceId);
+
+        return BillingTransaction(identity, async s =>
+        {
+            await RequireBillingScopeAsync(s,caseId,serviceId);
+            return await action(s);
+        },ct);
+    }
+
+    private static async Task RequireBillingScopeAsync(
+        Session s,string caseId,string serviceId)
+    {
+        var db = s.Db;
+        var identity = s.Identity;
+        var now = s.Now;
+        var ct = s.Ct;
+
         var assigned = await db.Assignments
             .AsNoTracking()
             .AnyAsync(x =>
@@ -479,19 +515,9 @@ public sealed class ScopedRevenueRepository
                 x.CaseId == caseId &&
                 x.Discipline == "service_coordination", ct);
 
-        if (!account || !assigned || !service)
+        if (!assigned || !service)
             throw new UnauthorizedAccessException(
                 "Case billing access denied.");
-
-        var session = new Session(
-            db, transaction, identity, now, ct);
-
-        var result = await action(session);
-
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-
-        return result;
     }
 
     private static async Task<List<Evidence>> EvidenceFor(

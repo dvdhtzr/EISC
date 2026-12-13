@@ -1,3 +1,4 @@
+import BillingQueue from './BillingQueue';
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
@@ -9,21 +10,27 @@ type CaseItem = { caseId: string; referralDate: string; status: string };
 
 export default function RoleQueue() {
   const context = useOutletContext<Context>();
-  const evaluator = context.session.roles.includes('evaluator');
-  const coordinator = context.session.roles.includes('coordinator');
-  const [evaluation, setEvaluation] = useState(false);
+  const available = ['coordinator', 'evaluator', 'biller']
+    .filter(role => context.session.roles.includes(role));
+  const [selection, setSelection] = useState('');
+  const selected = available.includes(selection) ? selection : available[0];
 
-  if (!evaluator) return <Queue />;
+  if (!selected) return <p>No operational workspace assigned to this account.</p>;
+
+  const labels: Record<string, string> = {
+    coordinator: 'Coordinator work', evaluator: 'Evaluation work', biller: 'Billing work'
+  };
 
   return <>
-    {coordinator && <div className="evaluation-switch">
-      <button className="secondary-button" aria-pressed={!evaluation}
-        onClick={() => setEvaluation(false)}>Coordinator work</button>
-      <button className="secondary-button" aria-pressed={evaluation}
-        onClick={() => setEvaluation(true)}>Evaluation work</button>
+    {available.length > 1 && <div className="evaluation-switch">
+      {available.map(role => <button key={role} className="secondary-button"
+        aria-pressed={selected === role} onClick={() => setSelection(role)}>
+        {labels[role]}
+      </button>)}
     </div>}
-    {coordinator && !evaluation ? <Queue /> : <EvaluationQueue
-      key={`${context.session.agencyId}:${context.session.actorId}`} context={context} />}
+    {selected === 'coordinator' ? <Queue /> :
+      selected === 'biller' ? <BillingQueue key={context.session.actorId} /> :
+      <EvaluationQueue key={context.session.actorId} context={context} />}
   </>;
 }
 

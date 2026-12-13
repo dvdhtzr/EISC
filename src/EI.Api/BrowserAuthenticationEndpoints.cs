@@ -129,6 +129,11 @@ internal static class BrowserAuthenticationEndpoints
             new EvaluationWorkspace(
                 new ScopedEventRepository(connectionString,agency)));
 
+        BillingBrowserEndpoints.Install(
+            app,browserContexts,
+            new BillingWorkspace(
+                new ScopedRevenueRepository(connectionString,agency)));
+
         BrowserApplicationHost.Install(
             app, configuration, origin);
 

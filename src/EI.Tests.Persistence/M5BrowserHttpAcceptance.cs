@@ -1281,6 +1281,167 @@ internal static partial class Program
                             "Evaluation operations damaged audit chain.");
 
                         Console.WriteLine("M5_EVALUATION_VERIFIED_EVIDENCE_PASS");
+
+                        await VerifyBlobsAsync(admin);
+
+                        const string bQueue = "/api/workspace/billing/lines";
+                        const string bOriginal = bQueue+"/M3-ORIGINAL";
+
+                        var bCsrf = (await QRead(billerClient,session))
+                            .GetProperty("csrfToken").GetString()!;
+
+                        await VerifyRevenueAsync(admin,password,async command =>
+                        {
+                            await Expect(Send(anonymous,HttpMethod.Get,bOriginal),
+                                HttpStatusCode.Unauthorized,"Anonymous billing access.");
+
+                            await Expect(Send(assignedClient,HttpMethod.Get,bOriginal),
+                                HttpStatusCode.Forbidden,"Coordinator billing access.");
+
+                            await Expect(Send(billerClient,HttpMethod.Get,bOriginal),
+                                HttpStatusCode.Forbidden,"Unassigned billing access.");
+
+                            Check((await QRead(billerClient,bQueue))
+                                .GetProperty("lines").GetArrayLength()==0,
+                                "Unassigned biller received financial lines.");
+
+                            await Execute(admin,"""
+                                INSERT INTO assignment(
+                                    agency_id,id,case_id,agency_user_id,
+                                    role,scope,"start",approver_id,
+                                    created_by,created_at)
+                                VALUES('AGY-A','M5-BILLING-ASSIGN',
+                                    'M3-CASE','M5-QUEUE-BILLER',
+                                    'biller','billing',clock_timestamp(),
+                                    'M3-REVIEWER','SYNTHETIC-TEST',
+                                    clock_timestamp());
+                                """);
+
+                            var lines = (await QRead(billerClient,bQueue))
+                                .GetProperty("lines").EnumerateArray().ToArray();
+
+                            Check(lines.Length==1 &&
+                                lines[0].GetProperty("lineId").GetString()=="M3-ORIGINAL",
+                                "Incorrect billing queue projection.");
+
+                            await Expect(Send(billerClient,HttpMethod.Get,
+                                bQueue+"/UNASSIGNED"),
+                                HttpStatusCode.Forbidden,"Unknown billing line disclosed.");
+
+                            Console.WriteLine("M5_BILLING_AUTHORIZATION_PASS");
+
+                            var detail = await QRead(billerClient,bOriginal);
+                            var original = detail.GetProperty("line");
+
+                            Check(original.GetProperty("countedMinutes").GetDecimal()==16m &&
+                                original.GetProperty("units").GetInt32()==2 &&
+                                original.GetProperty("amount").GetDecimal()==38.18m &&
+                                detail.GetProperty("policyId").GetString()=="SYNTHETIC-SC-BILLING" &&
+                                detail.GetProperty("rateId").GetString()=="SYNTHETIC-RATE-V1" &&
+                                detail.GetProperty("trace").GetArrayLength()==5,
+                                "T04 authoritative browser projection incorrect.");
+
+                            Console.WriteLine("M5_BILLING_T04_PROJECTION_PASS");
+
+                            Check(detail.GetProperty("registeredEvidence")
+                                .EnumerateArray().Any(e =>
+                                    e.GetProperty("id").GetString()==command.EvidenceId &&
+                                    e.GetProperty("kind").GetString()=="correction"),
+                                "Registered correction evidence missing.");
+
+                            var body = new {
+                                evidenceId=command.EvidenceId,
+                                newLineId=command.NewLineId
+                            };
+
+                            var version = command.ExpectedRevision.ToString(
+                                System.Globalization.CultureInfo.InvariantCulture);
+
+                            await Expect(QPost(billerClient,bOriginal+"/correct",
+                                body,"M5-NO-CSRF",version,null),
+                                HttpStatusCode.Forbidden,"Missing billing CSRF accepted.");
+
+                            await Expect(QPost(billerClient,bOriginal+"/correct",
+                                body,"M5-NO-VERSION",null,bCsrf),
+                                (HttpStatusCode)428,"Missing billing revision accepted.");
+
+                            await Expect(QPost(billerClient,bOriginal+"/correct",
+                                body,"M5-STALE-REVISION","1",bCsrf),
+                                HttpStatusCode.Conflict,"Stale billing revision accepted.");
+
+                            await Expect(QPost(billerClient,bOriginal+"/correct",
+                                body with { evidenceId="UNVERIFIED" },
+                                "M5-INVALID-EVIDENCE",version,bCsrf),
+                                HttpStatusCode.Conflict,"Unverified correction accepted.");
+
+                            await Expect(QPost(billerClient,bOriginal+"/submit",
+                                body,"M5-FORBIDDEN-SUBMIT",version,bCsrf),
+                                HttpStatusCode.BadRequest,"Browser submission enabled.");
+
+                            var before = await Count(admin,
+                                "SELECT count(*) FROM revenue_line");
+
+                            using var first = await QPost(
+                                billerClient,bOriginal+"/correct",body,
+                                command.IdempotencyKey,version,bCsrf);
+
+                            Check(first.StatusCode==HttpStatusCode.OK,
+                                "Browser correction failed: "+first.StatusCode);
+
+                            var raw = await first.Content.ReadAsStringAsync();
+
+                            using var replay = await QPost(
+                                billerClient,bOriginal+"/correct",body,
+                                command.IdempotencyKey,version,bCsrf);
+
+                            Check(replay.StatusCode==HttpStatusCode.OK &&
+                                await replay.Content.ReadAsStringAsync()==raw,
+                                "Correction replay response changed.");
+
+                            await Expect(QPost(billerClient,bOriginal+"/correct",
+                                body with { newLineId="M5-CONFLICTING-LINE" },
+                                command.IdempotencyKey,version,bCsrf),
+                                HttpStatusCode.Conflict,"Conflicting correction replay accepted.");
+
+                            Check(await Count(admin,"SELECT count(*) FROM revenue_line")
+                                ==before+1,"Correction replay created duplicate lines.");
+
+                            var corrected = (await QRead(billerClient,
+                                bQueue+"/"+command.NewLineId)).GetProperty("line");
+
+                            var retained = (await QRead(billerClient,bOriginal))
+                                .GetProperty("line");
+
+                            Check(corrected.GetProperty("state").GetString()=="CorrectionReview" &&
+                                corrected.GetProperty("previousLineId").GetString()=="M3-ORIGINAL" &&
+                                corrected.GetProperty("correctedAmount").GetDecimal()==19.09m &&
+                                corrected.GetProperty("originalPaidAmount").GetDecimal()==38.18m &&
+                                corrected.GetProperty("paidDifference").GetDecimal()==19.09m &&
+                                retained.GetProperty("paidAmount").GetDecimal()==38.18m &&
+                                retained.GetProperty("revision").GetInt32()==command.ExpectedRevision,
+                                "T06 immutable correction lineage violated.");
+
+                            Console.WriteLine("M5_BILLING_T06_CORRECTION_PASS");
+                            Console.WriteLine("M5_BILLING_T09_REPLAY_PASS");
+
+                            return JsonSerializer.Deserialize<EI.Data.RevenueResult>(
+                                raw,new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                                ?? throw new InvalidOperationException(
+                                    "Missing correction result.");
+                        },"M5-QUEUE-BILLER");
+
+                        var bHeld = (await QRead(billerClient,
+                            bQueue+"/M3-BALANCE-LINE")).GetProperty("line");
+
+                        Check(bHeld.GetProperty("state").GetString()=="Held" &&
+                            bHeld.GetProperty("holdReasons").EnumerateArray().Any(
+                                reason => reason.GetString()=="authorization_balance_insufficient"),
+                            "T05 financial hold not preserved.");
+
+                        Check(await True(admin,"SELECT eisc_verify_audit_chain()"),
+                            "Billing workspace audit integrity failed.");
+
+                        Console.WriteLine("M5_BILLING_T05_HOLD_PASS");
                     }
                 }
                 finally

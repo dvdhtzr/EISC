@@ -721,3 +721,41 @@ AI remains OFF.
 
 Next: M5.4A - Billing workspace.
 This checkpoint does not constitute final M5 acceptance.
+
+## M5.4A - Billing workspace
+
+Status: QUALIFIED
+
+Acceptance marker: M5_BILLING_WORKSPACE_PASS
+
+All 33 required live acceptance markers passed.
+
+Qualified implementation tree:
+8b32ac417856f4e608872ea43490b8eadd3d1faf
+
+Evidence directory under LOCALAPPDATA:
+EISC-M5Acceptance/M5.4A-57535cfd6b31-6fcae77d532641b6bc5e20b870cf2597
+
+Live acceptance SHA256:
+2E06DD4E4883292C5C563696F078C18DF80AAA6BE46CCFF6C2A21C58DD988DF7
+
+Qualified capabilities:
+- Assignment-scoped billing discovery and line reconstruction.
+- Authoritative financial calculations and versioned snapshots.
+- T04: 16 counted minutes, two units, USD 38.18.
+- T05: Financial hold and authorization balance enforcement.
+- T06: Separate signed correction and immutable paid history.
+- T09: Stable replay and conflicting request rejection.
+- Browser CSRF, expected revision and role isolation.
+- Existing revenue MAF workflows reused.
+- MinIO evidence integrity and isolated network namespace.
+- All twenty-two preceding M5 markers retained.
+
+Production React and Release .NET compilation passed.
+Disposable qualification containers removed successfully.
+No external claim transmission or payment initiation exposed.
+Actual browser interaction and durable uncertain-write recovery
+remain outstanding.
+
+Next: M5.4B - Protected AI-OFF draft review.
+AI remains OFF.
