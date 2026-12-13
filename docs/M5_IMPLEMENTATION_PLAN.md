@@ -540,3 +540,39 @@ trusted CallContext integration and explicit authorization policies.
 Full prior regression gates remain scheduled for M5.5.
 
 This checkpoint is not milestone acceptance.
+
+## M5.2B2A - Account provisioning and lifecycle
+
+Targeted isolated PostgreSQL qualification passed for:
+
+- Offline privileged operator provisioning.
+- Rejection of provisioning through the runtime principal.
+- Explicit account creation without duplicate overwrite.
+- No implicit clinical assignment creation.
+- Password and encrypted TOTP persistence.
+- Provisioning audit-chain integration.
+- Permanent session and challenge invalidation.
+- Disable/re-enable resurrection rejection.
+- Independent idle and absolute expiry checks.
+- Credential re-enrollment with role preservation.
+- Rejection of prior password after re-enrollment.
+
+The existing persistence acceptance runner includes
+the additional live security gates.
+
+An interactive provisioning command is implemented and
+documented in LOCAL_ACCOUNT_PROVISIONING.md.
+
+Its persistence implementation is live-tested.
+Interactive terminal enrollment remains to be exercised
+during consolidated browser qualification.
+
+Remaining work: key deployment and recovery policy,
+HTTP authentication integration, secure cookies,
+same-origin and CSRF enforcement, trusted context creation,
+session retention and explicit application authorization.
+
+No actual production accounts provisioned.
+No browser routes enabled.
+Certificate authentication remains unchanged.
+AI remains OFF.
