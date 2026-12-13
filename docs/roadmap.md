@@ -10,9 +10,9 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | **Accepted and closed (#8)** |
-| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Implementation checkpoints passed; final qualification pending |
-| M5 | React UI on real data | `claude/m5-ui` | Not started |
-| M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
+| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | **Accepted and closed (#10)** |
+| M5 | React UI on real data | `claude/m5-ui` | Authorized after final M4 closeout CI |
+| M6 | Signed offline corpus and AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
 
@@ -373,10 +373,53 @@ isolation passed 1000/1000.
 See `M4_IMPLEMENTATION_PLAN.md` and
 `M4_FINAL_COMPLIANCE_REVIEW.md`.
 
-M4 is not yet accepted. Fresh consolidated qualification,
-strict mutation regression, Linux socket tracing, all six
-required PR CI jobs and explicit user merge authorization
-remain mandatory.
+**Formal acceptance (2026-12-13):**
+
+The user explicitly authorized merging and formally closing M4
+after every consolidated acceptance gate passed.
+
+- Implementation PR: https://github.com/dvdhtzr/EISC/pull/10
+- Accepted candidate: 81342940c7d43fb86383de5efc333e289dffb8b4
+- Implementation PR CI: https://github.com/dvdhtzr/EISC/actions/runs/49104106048
+- Implementation merge: a96109221a27f82557c9f2fa576fef7e948d9bca
+- Implementation main CI: https://github.com/dvdhtzr/EISC/actions/runs/49105342172
+- Acceptance report SHA256: de2e57ab195b6c005e9f067ccb3a2fd2ce5a01ffaf4dbd59cc2c32d6ee4001be
+- Locked M4 tool contract SHA256: 5dad4d875dbc6ef310f0cbe2f52938113881817fe10ec1750e7cddae23dfc877
+
+Consolidated qualification:
+
+- 39 unit tests passed.
+- 244 ordinary integration tests passed.
+- Local strict mutation: 659/745 actual kills (88.4564%).
+- Independent CI mutation: 659/745 actual kills (88.4564%).
+- Stryker.NET 4.16.0 and the strict 80% threshold are unchanged.
+- T08: disabled drafting and auditable worker disposition,
+  with zero model calls.
+- E01: actual HTTPS event-to-task workflow.
+- T04: actual HTTPS billing orchestration; 16 minutes,
+  two SC units, 38.18 USD and zero speech visits.
+- All prior acceptance and financial preservation gates passed.
+- Live PostgreSQL and MinIO acceptance passed.
+- Historical preservation: 10000/10000.
+- Tenant isolation: 1000/1000.
+- Linux socket-traced air-gap qualification passed.
+- All six implementation PR and main CI jobs passed.
+
+No acceptance criteria were waived.
+
+M4 is formally accepted. M5 is authorized to begin only
+after this documentation closeout is merged and all six
+final main CI jobs pass.
+
+The approved M6 corpus installation and model-facing tool
+requirements, M7 audit export, M8 release qualification,
+shared trusted application principal, bounded worker
+recovery scope, verified evidence boundaries and retained
+production release limitations remain in force.
+
+AI remains disabled. No production claim transmission,
+payment initiation or external runtime connectivity is
+authorized.
 
 **Scope:**
 - `EI.Agents`: MAF agent classes per spec §5.1 (Intake, Evaluation, Staffing, Documentation, Billing, Revenue, Review, Transition, Audit).

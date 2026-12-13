@@ -116,13 +116,53 @@ approved roadmap. M4 exposes only the audited preflight.
 
 ## Acceptance disposition
 
-M4 remains open.
+**Formal acceptance (2026-12-13):**
 
-Fresh runtime acceptance, existing mutation thresholds,
-Linux socket tracing, all six required CI jobs and
-explicit milestone acceptance remain mandatory.
+The user explicitly authorized merging and formally closing M4
+after every consolidated acceptance gate passed.
 
-No acceptance criterion has been waived.
+- Implementation PR: https://github.com/dvdhtzr/EISC/pull/10
+- Accepted candidate: 81342940c7d43fb86383de5efc333e289dffb8b4
+- Implementation PR CI: https://github.com/dvdhtzr/EISC/actions/runs/49104106048
+- Implementation merge: a96109221a27f82557c9f2fa576fef7e948d9bca
+- Implementation main CI: https://github.com/dvdhtzr/EISC/actions/runs/49105342172
+- Acceptance report SHA256: de2e57ab195b6c005e9f067ccb3a2fd2ce5a01ffaf4dbd59cc2c32d6ee4001be
+- Locked M4 tool contract SHA256: 5dad4d875dbc6ef310f0cbe2f52938113881817fe10ec1750e7cddae23dfc877
+
+Consolidated qualification:
+
+- 39 unit tests passed.
+- 244 ordinary integration tests passed.
+- Local strict mutation: 659/745 actual kills (88.4564%).
+- Independent CI mutation: 659/745 actual kills (88.4564%).
+- Stryker.NET 4.16.0 and the strict 80% threshold are unchanged.
+- T08: disabled drafting and auditable worker disposition,
+  with zero model calls.
+- E01: actual HTTPS event-to-task workflow.
+- T04: actual HTTPS billing orchestration; 16 minutes,
+  two SC units, 38.18 USD and zero speech visits.
+- All prior acceptance and financial preservation gates passed.
+- Live PostgreSQL and MinIO acceptance passed.
+- Historical preservation: 10000/10000.
+- Tenant isolation: 1000/1000.
+- Linux socket-traced air-gap qualification passed.
+- All six implementation PR and main CI jobs passed.
+
+No acceptance criteria were waived.
+
+M4 is formally accepted. M5 is authorized to begin only
+after this documentation closeout is merged and all six
+final main CI jobs pass.
+
+The approved M6 corpus installation and model-facing tool
+requirements, M7 audit export, M8 release qualification,
+shared trusted application principal, bounded worker
+recovery scope, verified evidence boundaries and retained
+production release limitations remain in force.
+
+AI remains disabled. No production claim transmission,
+payment initiation or external runtime connectivity is
+authorized.
 ## Compliance remediation checkpoint
 
 Commit:
@@ -146,8 +186,12 @@ There are no pending roadmap decisions from this review.
 This does not certify every possible operational or security
 scenario, nor production deployment readiness.
 
-Fresh candidate qualification, mutation regression, Linux
-socket tracing, six-job CI verification and explicit merge
-authorization remain required.
+Fresh consolidated qualification and explicit acceptance
+have subsequently been completed. See the formal
+acceptance disposition above.
 
-M4 remains open.
+The original remediation checkpoint is retained as
+historical implementation evidence.
+
+M4 is formally accepted. No production readiness claim
+or acceptance waiver is implied.

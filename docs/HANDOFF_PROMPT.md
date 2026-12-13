@@ -85,247 +85,322 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
-Current M4 implementation checkpoint:
-01f5d09e6e90d611efd18e0c3d2eda02f96ebd51
+Last accepted milestone: M4 - Microsoft Agent Framework wiring.
 
-All operational implementation checkpoints, durable worker,
-administrative boundaries, 29 locked tool contracts and
-residual compliance remediation have passed.
+M0 through M4 are formally accepted.
 
-Current phase: final consolidated M4 qualification.
-Read docs/M4_FINAL_COMPLIANCE_REVIEW.md and
-docs/M4_IMPLEMENTATION_PLAN.md.
+Accepted M4 implementation head:
+81342940c7d43fb86383de5efc333e289dffb8b4
 
-The user approved both specification clarifications:
+Accepted implementation merge:
+a96109221a27f82557c9f2fa576fef7e948d9bca
 
-- Typed deterministic MAF Executor handlers, explicit tool
-  references and locked contracts satisfy the non-model
-  integration pattern.
-- Complete signed offline corpus installation belongs to
-  M6, before model-backed drafting qualification.
-- Model-facing function tools remain required in M6.
-- Full audit export remains M7.
-- Signed offline release verification remains M8.
+Implementation PR:
+https://github.com/dvdhtzr/EISC/pull/10
 
-The original acceptance and security requirements are
-retained. M4 is not yet formally accepted.
-
-Last accepted milestone: M3 formally accepted and closed (PR #8).
-Accepted implementation head: ca6bc53dc4e6670b9c0e2b8d0605b4f9064fee00
-Accepted implementation merge: 5d3469fc737cedfc2f64c32ccd7417d9e76f5167
 Implementation PR CI:
-https://github.com/dvdhtzr/EISC/actions/runs/49013226136
-Merged implementation main CI:
-https://github.com/dvdhtzr/EISC/actions/runs/49015531582
+https://github.com/dvdhtzr/EISC/actions/runs/49104106048
 
-Final documentation closeout CI is required before starting M4.
-The new-chat handoff will identify the actual final accepted main SHA.
+Implementation main CI:
+https://github.com/dvdhtzr/EISC/actions/runs/49105342172
 
-M0, M1, M2 and M3 are accepted.
-Previous accepted M2 final main:
-1a68529d2f51cda35f75835a2d53ca8c795a0388
-Previous M2 final CI: 49000022732.
+Formal acceptance report SHA256:
+de2e57ab195b6c005e9f067ccb3a2fd2ce5a01ffaf4dbd59cc2c32d6ee4001be
 
-M3 consolidated qualification:
-39 unit tests and 230 integration tests passed locally.
-Stryker.NET 4.16.0: 659/745 actual kills (88.4564%).
-The strict 80% mutation threshold and denominator are unchanged.
-Both M3 rule modules are mandatory mutation-report modules.
+M4 tool contract SHA256:
+5dad4d875dbc6ef310f0cbe2f52938113881817fe10ec1750e7cddae23dfc877
 
-T01, T03, T04, T05, T07 and T10 pass ordinary acceptance tests.
-T02, T06 and T09 pass mandatory live persistence acceptance.
-T08 remains intentionally scheduled for M4.
-T11 remains intentionally scheduled for M6.
+M4 consolidated acceptance:
+39 unit tests and 244 integration tests.
+Local and CI strict mutation: 659/745 (88.4564%).
+Historical preservation: 10000/10000.
+Tenant isolation: 1000/1000.
+Actual T08, E01 and T04 workflows passed.
+All prior acceptance scenarios and Linux socket tracing passed.
 
-T04 reproduces five events, 16 minutes, two SC units,
-38.18 USD and zero speech visits.
-T06 preserves the original 38.18 USD paid amount and flags
-19.09 USD for review without an unauthorized financial effect.
-T09 proves one event and one payment posting under retransmission.
+Both specification clarifications were explicitly approved.
+Typed deterministic MAF executors and locked contracts are
+accepted for non-model agents. Signed offline corpus
+installation is assigned to M6 before drafting.
 
-Live PostgreSQL and MinIO acceptance passed, including
-10000 randomized history pairs, 1000 tenant-isolation probes,
-authorization balance enforcement, shared sibling allocation,
-immutable revenue revisions, durable receipts and audit integrity.
+Full audit export remains M7. Signed release verification
+remains M8.
 
-All six implementation PR and merged-main CI jobs passed,
-including Linux socket tracing and the independent mutation gate.
+Final documentation closeout CI must pass before starting M5.
+The externally generated new-chat handoff identifies the
+actual final accepted main commit and final CI run.
 
-M3 provides the deterministic billing and revenue engines and
-their scoped transactional persistence adapters.
-Reuse these implementations during M4.
-Do not replace them with parallel business logic.
-
-No production claim transmission, payment initiation, automatic
-refunds, unauthorized reversals, model invocation or production
-signature-verification workflow has been enabled.
-
-Verified-evidence ingestion remains a separate privileged trust
-boundary. Synthetic rates and policy fixtures are not production
-policy approval. Ambiguous historical opening balances fail closed.
-
-Production MinIO security maintenance, suitability, licensing,
-binary provenance and signed offline distribution remain
-explicit release requirements.
-
-Next authorized feature branch: claude/m4-maf.
+Next authorized feature branch: claude/m5-ui.
 
 ===========================================================
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Milestone: M4 — Microsoft Agent Framework wiring (no LLM).
-Authorized branch: claude/m4-maf.
-Authoritative scope: docs/roadmap.md M4 and docs/spec.md,
-especially sections 5, 6 and 7.
-Tests to unblock: T08.
-T04 must additionally pass through the actual API.
+Milestone: M5 - React UI on real data.
+Authorized branch: claude/m5-ui.
 
-CURRENT AUTHORIZED TASK:
+AUTHORITATIVE REQUIREMENTS
 
-The M4 implementation and bounded remediation are complete.
-Do not restart the implementation sequence below. It is
-retained as the original scope and acceptance reference.
+- docs/spec.md, especially sections 5, 7, 8, 9 and 11.
+- docs/roadmap.md, M5 scope and acceptance criteria.
+- Original brief pp. 25-28, if available.
+- Accepted M4 implementation and compliance review.
+- Existing React route skeletons and actual API contracts.
 
-Finish consolidated local qualification and exact-candidate
-PR CI. Verify actual mutation counts and all six CI jobs,
-including the Linux socket-traced persistence acceptance.
+Inspect the original brief if available. Do not invent its
+screen details or claim visual fidelity without reviewing
+the source. Identify any missing brief material explicitly.
 
-The current contract lock SHA256 is:
-5dad4d875dbc6ef310f0cbe2f52938113881817fe10ec1750e7cddae23dfc877
+PRODUCT EXPERIENCE
 
-Do not regenerate that lock or change accepted thresholds.
-Do not merge into main or begin M5 before the user explicitly
-authorizes formal M4 acceptance.
+Build a cohesive, responsive and professional application
+for early intervention service coordinators, evaluators,
+supervisors and billers.
 
-Original implementation requirements and reference sequence:
+The interface should make the user's next action obvious.
+Surface important deadlines, evidence gaps, blocked work,
+service status, billing discrepancies and completed work.
 
-Before implementation:
+Avoid a collection of disconnected technical dashboards.
+Do not expose raw agent, repository or implementation
+complexity as the primary user experience.
 
-1. Verify the final accepted main commit and all six final
-   closeout CI jobs. Verify the local branch and clean working tree.
-2. Read the full specification, roadmap, persistent handoff,
-   README, repository-specific instructions, project files,
-   CI configuration, acceptance fixtures and existing adapters.
-3. Inspect the existing EI.Agents, EI.Api and EI.Worker stubs.
-   Verify the actual Microsoft Agent Framework package contracts
-   against authoritative documentation. Choose a compatible pinned
-   .NET 9 package version; do not guess current API signatures.
-4. Propose a coordinated M4 implementation sequence consistent
-   with the existing approved scope. Reuse accepted infrastructure.
+Prefer a small number of clear actions, contextual details,
+progressive disclosure, consistent navigation, accessible
+forms and useful loading, empty, error and conflict states.
 
-Required agent catalog:
+Use the actual backend. Do not substitute mocked business
+results, fabricated patient data or simulated success states
+for the DEMO-001 operational workflows.
 
-- IntakeAgent
-- EvaluationAgent
-- StaffingAgent
-- DocumentationAgent
-- BillingAgent
-- RevenueAgent
-- ReviewAgent
-- TransitionAgent
-- AuditAgent
-- DraftingAgent, disabled implementation only
+REQUIRED ROUTES
 
-The deterministic agents must execute through genuine Microsoft
-Agent Framework orchestration, not a parallel custom framework.
-They compose deterministic tool calls without model inference.
-Use versioned agent contracts and structured outputs as required
-by the specification.
+1. /queue
+   Agency-scoped actionable coordinator queue.
+   Prioritized work, deadlines, assignments and case navigation.
 
-DraftingAgent must return {"ai_disabled": true} without invoking
-Ollama. Preserve the locked drafting.v1 prompt and schema.
-M4 must not implement AI-generated drafting.
+2. /cases/:id/coordinator
+   Coordinator's next-call workflow.
+   Relevant case context, independent service status, event
+   documentation, task follow-up and history.
 
-Required tool contracts:
+3. /cases/:id/evaluation
+   Evaluator's packet review.
+   Verified evidence, consent scope, required checklist,
+   packet blockers and appropriate follow-up actions.
 
-- Authenticated CallContext: actor, roles, agency and purpose.
-- Enforce case assignment, record scope and least privilege.
-- JSON-schema-bound inputs and outputs.
-- Deterministic C# business operations.
-- Transactional commits, returning committed state.
-- Idempotency-Key and If-Match semantics.
-- Durable request replay and conflict detection.
-- Audit records for actor, purpose, operation and target.
-- No caller-controlled verification or authorization assertions.
+4. /billing/lines/:id
+   Biller's correction review.
+   Original and corrected financial records, calculation
+   evidence, hold reasons and authorized decisions.
 
-Do not treat supplied user IDs, roles or agency headers as proof
-of authentication. Establish a genuine trusted execution boundary.
-Full production session authentication and Argon2id/TOTP UI
-remain scheduled for M5; do not bypass authorization in M4
-to compensate for capabilities that are not yet implemented.
+5. /cases/:id/ai/drafts/:draftId
+   Draft-review route and AI-OFF boundary.
+   Implement the safe M5 route experience without model calls
+   or fabricated drafts. Actual model-backed drafting,
+   per-sentence review behavior and T11 qualification remain
+   governed by M6.
 
-Reuse ScopedEventRepository, ScopedRevenueRepository,
-BillingCalculationRules, RevenueCycleRules, the existing EF Core
-context, RLS, evidence registry, history and audit infrastructure.
-Avoid nested independent commits that break atomic tool behavior.
+GLOBAL APPLICATION CHROME
 
-Worker:
+Every page must display current agency, applicable case ID,
+SYNTHETIC status and authoritative AI ON/OFF indication.
 
-Implement the BackgroundService orchestration host using MAF.
-Use explicit durable workflow/job identities and safe cancellation,
-retry, replay and shutdown semantics appropriate to the specification.
-A disabled AI job must be dropped with an auditable reason.
-The worker must not contact a model during M4.
+AI remains OFF throughout M5.
 
-API:
+Use locally bundled assets only. No CDN dependencies,
+third-party fonts, analytics, tracking or remote assets.
 
-Implement the approved internal minimal API scope in spec section 7,
-excluding AI routes. Every write endpoint requires Idempotency-Key
-and If-Match. Exact replay returns the stored response. Conflicting
-identity reuse and stale versions must fail without additional effects.
-Use authoritative repository state, not caller-supplied snapshots.
+AUTHENTICATION AND SECURITY
 
-Reconcile the endpoint catalog with the scheduled M5-M8 functionality
-in the implementation plan. Explicitly document unavailable later-stage
-operations and fail closed. Do not claim unfinished export, authentication,
-corpus-ingestion, release or AI functionality is implemented.
+Implement the approved M5 local authentication scope:
 
-Mandatory M4 acceptance:
+- Argon2id password hashing.
+- TOTP multi-factor authentication.
+- Server-side session management.
+- Secure HttpOnly and SameSite=Strict session cookies.
+- CSRF protection for state-changing browser requests.
+- Appropriate session expiry, logout and invalidation.
+- Administrator seed/provisioning script.
+- Per-role authorization and explicit case assignment.
+- HTTPS at the agency LAN boundary.
+- Default-deny access and auditable privileged actions.
 
-- T08: AI disabled means zero model calls queued or executed.
-- Exercise the actual DraftingAgent and worker queue-drop path.
-- Retain the two required auditable disabled-AI events.
-- Prove that no model transport is contacted.
-- Exercise the actual HTTP/API authorization boundary.
-- Demonstrate mandatory Idempotency-Key and If-Match handling
-  and stable replay of every write endpoint.
-- Seed DEMO-001; POST /cases/DEMO-001/events for E01;
-  verify the appropriate persisted task appears.
-- T04 passes through the actual API and deterministic billing
-  orchestration: 16 minutes, two units, 38.18 USD, zero speech visits.
-- Preserve all accepted M1-M3 scenarios and invariants.
-- Pass the existing strict mutation gate without weakening it.
-- Pass live PostgreSQL/MinIO acceptance and Linux socket tracing.
-- Pass all six mandatory CI jobs.
+Review the existing M4 certificate-authenticated execution
+boundary before changing authentication composition.
 
-Do not use paid inference, cloud APIs, external runtime services,
-cloud identity, telemetry or storage.
-Keep AI off. Only local Ollama may be used in its scheduled milestone.
-No new outbound runtime network access is authorized.
+Browser-supplied user IDs, role names, agency identifiers
+or case assignments must never become trusted identity.
 
-Do not introduce production financial transmissions or prematurely
-implement M5 React UI, M6 drafting, M7 audit export/retention
-or M8 packaging and release capabilities.
+Bind local session identity to the accepted server-side
+CallContext and scoped repositories. Do not bypass existing
+authorization or weaken the M4 trusted internal path.
 
-Perform coordinated implementation batches, not disconnected
-one-off changes. Consolidate local validation at meaningful
-acceptance boundaries. Do not repeatedly rerun accepted tests
-without a concrete regression or dependency requiring it.
+Do not put secrets, passwords, TOTP seeds, session tokens,
+clinical records or sensitive identifiers in source control,
+diagnostic logs or client-side persistent storage.
 
-Use one inline, self-contained, copy-and-paste PowerShell script
-at a time. The user runs Windows-local commands. Do not provide
-downloadable patches or require manual source-file editing.
-Use Windows PowerShell 5.1-compatible commands, check native exit
-codes, verify exact source preconditions, and avoid embedded native
-CLI quoting and empty JSON-array pitfalls.
+Emergency access must not be an unaudited bypass. Reconcile
+the spec section 9 emergency-access requirement with the
+approved implementation sequence before implementing it.
+
+API INTEGRATION
+
+Inspect actual EI.Api routes and their request/response DTOs.
+
+Reuse accepted deterministic MAF workflows, domain rules,
+scoped repositories, worker infrastructure, audit receipts,
+verified evidence and immutable historical records.
+
+Where M5 requires additional read projections or session
+endpoints, implement those through existing trusted patterns.
+
+Do not create a parallel billing engine, client-side policy
+engine, unscoped repository or generic unrestricted tool
+dispatcher.
+
+Preserve Idempotency-Key and If-Match requirements.
+Use stable identities for intentional retries.
+Handle conflicting reuse and stale versions explicitly.
+Never optimistically report a financial or clinical write
+as completed before its authoritative commit succeeds.
+
+Preserve as-of historical views and the distinction between
+business-effective and system-known timestamps.
+
+PROPOSED COORDINATED IMPLEMENTATION SEQUENCE
+
+M5.1 - Inventory and product design:
+Review the actual API, security model, route skeletons,
+original brief and current deployment topology. Define
+one integrated UI and implementation plan before broad
+feature development.
+
+M5.2 - Secure application foundation:
+Implement local sessions, Argon2id, TOTP, provisioning,
+CSRF, trusted authorization composition, same-origin
+API integration and authenticated application shell.
+
+M5.3 - Operational user workflows:
+Implement the coordinator queue, next-call screen and
+evaluation packet screen against real persisted DEMO-001
+state and accepted MAF operations.
+
+M5.4 - Billing and disabled-AI workflows:
+Implement correction review with immutable historical
+financial evidence, safe authorized actions, and the
+required AI-OFF route behavior.
+
+M5.5 - Consolidated end-to-end qualification:
+Exercise actual browser journeys, authentication,
+authorization, tenant isolation, idempotency, stale
+versions, evidence blockers, offline behavior and all
+retained acceptance gates.
+
+These are proposed coordinated work packages within M5,
+not new milestones or modifications to approved scope.
+Reconcile them with inspected source before implementing.
+Avoid scattered one-off changes and unnecessary testing
+after every minor edit.
+
+MANDATORY M5 ACCEPTANCE
+
+Retain the original roadmap requirements:
+
+- Manual demonstration of the pp. 25-28 walkthrough
+  against DEMO-001, with the M6 drafting boundary explicit.
+- Lighthouse offline run proves no third-party requests.
+- Playwright smoke test records the four required screens
+  and fails on any outbound request.
+- All five required routes are implemented within their
+  approved operational scope.
+
+Additionally exercise the actual security requirements:
+local authentication, MFA, invalid/expired sessions,
+CSRF rejection, unauthorized role and cross-case access,
+synthetic account provisioning and auditability.
+
+Use real persisted backend results in browser acceptance.
+Capture useful screenshots and sanitized test evidence.
+Do not claim the manual walkthrough passed without the
+required actual demonstration.
+
+Preserve every accepted M0-M4 gate, including:
+
+- All applicable T01-T10 acceptance scenarios.
+- T04 actual HTTPS billing result.
+- T06 immutable paid record and correction review.
+- T09 durable event and payment retransmission.
+- T08 zero model calls.
+- All previous authorization and worker safeguards.
+- 10000 historical preservation pairs.
+- 1000 tenant-isolation probes.
+- Strict Stryker.NET 4.16.0 mutation gate, actual >=80%.
+- All eight required rule mutation modules.
+- Linux socket-traced persistence acceptance.
+- All six mandatory CI jobs.
+
+T11 remains M6.
+
+LATER MILESTONES
+
+M6: complete signed offline corpus installation before
+model-backed drafting; local Ollama inference, model-facing
+MAF tools, locked schemas, validator and T11.
+
+M7: full audit packet construction, hash manifest,
+authorized release, retention and parent inspection.
+
+M8: signed offline release bundle, installation,
+backup/restore, release security and corpus verification.
+
+Do not implement those milestones prematurely.
+
+RETAINED RELEASE LIMITATIONS
+
+- .NET 9 is the explicitly retained baseline, not a claim
+  of production support readiness.
+- Source-built pinned MinIO requires release security,
+  maintenance, provenance and licensing review.
+- Shared trusted application runtime database principal.
+- Controlled worker interruption-window recovery, not
+  unrestricted process-kill qualification.
+- Three allowlisted deterministic background operations.
+- Conservative verified evidence and disclosure scopes.
+- No external notification or real financial transmission.
+- No production AI enablement or external runtime access.
+
+OPERATIONAL WORKFLOW
+
+Use repository-controlled plans and coordinated work
+packages. Keep docs/roadmap.md and docs/HANDOFF_PROMPT.md
+current. Retain original acceptance criteria.
+
+The user executes Windows-local commands.
+
+Provide one self-contained PowerShell 5.1-compatible script
+at a time, enclosed in & { ... }.
+
+Do not depend on session history, previous shell variables,
+manually edited source files or downloaded patches.
+
+Verify repository identity, branch, exact commit and clean
+working tree before edits. Check native command exit codes.
+Save completed stage evidence after every meaningful gate.
+
+Use explicit scalar PR identifiers and avoid PowerShell
+empty JSON-array ambiguity.
+
+Perform routine authorized implementation without repeated
+permission requests. Consolidate expensive qualification.
+Stop on substantive failures. Preserve accepted evidence
+and resume from the last verified checkpoint.
+
+Do not merge or formally close M5 without explicit user
+authorization after all required acceptance gates pass.
 
 Record actual attribution:
 Assisted-by: ChatGPT (OpenAI)
-
-Continue routine authorized M4 implementation without repeatedly
-requesting permission. Do not merge or formally close M4 until
-all required gates pass and the user explicitly approves closure.
 
 ===========================================================
 How to validate locally
