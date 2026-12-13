@@ -19,6 +19,7 @@ export async function browserRequest<T>(
     method?: 'GET' | 'POST';
     body?: unknown;
     csrf?: string;
+    write?: { key: string; version: string };
     signal?: AbortSignal;
   } = {}
 ): Promise<T> {
@@ -33,6 +34,11 @@ export async function browserRequest<T>(
 
   if (options.method === 'POST') {
     headers['Content-Type'] = 'application/json';
+  }
+
+  if (options.write) {
+    headers['Idempotency-Key'] = options.write.key;
+    headers['If-Match'] = `"${options.write.version}"`;
   }
 
   if (options.csrf) {

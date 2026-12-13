@@ -424,6 +424,24 @@ public sealed partial class ScopedEventRepository
 
         var now = await InitializeAsync(db, ct);
 
+        var result = await ReadCaseHistoryCoreAsync(
+            db, identity, caseId, asOf, now, ct);
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        return result;
+    }
+
+    private async Task<CaseHistoryResult>
+        ReadCaseHistoryCoreAsync(
+            EiscDbContext db,
+            RepositoryIdentity identity,
+            string caseId,
+            DateTimeOffset asOf,
+            DateTimeOffset now,
+            CancellationToken ct)
+    {
         await AuthorizeAsync(
             db, identity, caseId, now, ct);
 
@@ -528,9 +546,6 @@ public sealed partial class ScopedEventRepository
             caseId,
             Hash(new { caseId, asOf }),
             now);
-
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
 
         return new CaseHistoryResult(
             caseId,

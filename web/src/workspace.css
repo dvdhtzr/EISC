@@ -642,3 +642,117 @@ button.queue-metric:hover {
   .queue-metric { padding: 12px; }
   .queue-metric > strong { font-size: 1.5rem; }
 }
+
+.case-breadcrumb {
+  color: var(--muted);
+  font-size: .8rem;
+  margin-bottom: 20px;
+}
+.case-breadcrumb a { text-decoration: none; }
+
+.next-action {
+  border-left: 4px solid var(--accent);
+  margin-bottom: 16px;
+}
+.next-action h2 { font-size: 1.3rem; }
+.next-action .action-row { margin-top: 14px; }
+
+.workspace-main > .notice,
+.workspace-main > .action-row,
+#completion-workspace { margin-bottom: 16px; }
+
+.service-grid, .form-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.service-card {
+  border: 1px solid var(--border);
+  padding: 18px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.service-card h3 { margin-bottom: 5px; }
+.service-card > p { margin: 12px 0 8px; }
+.service-card .notice { margin-top: 10px; }
+
+.commitment-row, .history-event {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.commitment-row p { margin: 8px 0; }
+.commitment-row .secondary-button,
+.commitment-row > small {
+  display: block;
+  margin-top: 10px;
+}
+.history-event:last-child,
+.commitment-row:last-child { border-bottom: 0; }
+.history-event h3 { margin-bottom: 5px; }
+
+.fact-attribution {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: .75rem;
+}
+.workspace-main details {
+  margin-top: 12px;
+  font-size: .85rem;
+}
+.workspace-main summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 8px 0;
+}
+.workspace-main details p { margin: 8px 0; }
+
+.operational-form {
+  max-width: 850px;
+  margin-top: 16px;
+}
+.operational-form fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+  margin: 0 0 18px;
+  min-width: 0;
+}
+.operational-form legend {
+  font-size: .9rem;
+  font-weight: 650;
+  padding: 0 8px;
+}
+.operational-form label {
+  display: block;
+  font-size: .85rem;
+  font-weight: 600;
+  margin: 10px 0 6px;
+}
+.operational-form input,
+.operational-form select,
+.operational-form textarea { width: 100%; }
+.operational-form textarea { resize: vertical; }
+.operational-form .muted {
+  font-size: .8rem;
+  margin: 12px 0;
+}
+.operational-form fieldset > .primary-button {
+  margin-top: 16px;
+}
+.fact-input {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.task-completion { margin-bottom: 16px; }
+
+@media (max-width: 760px) {
+  .service-grid, .form-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operational-form fieldset { padding: 12px; }
+  .service-card { padding: 14px; }
+}

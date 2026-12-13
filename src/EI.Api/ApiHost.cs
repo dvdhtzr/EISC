@@ -14,7 +14,7 @@ namespace EI.Api;
 
 public static class ApiHost
 {
-    private sealed class RequestRejected(
+    internal sealed class RequestRejected(
         int statusCode,
         string code) : Exception(code)
     {
@@ -921,7 +921,7 @@ public static class ApiHost
         return revision;
     }
 
-    private static WriteIdentity ReadWriteIdentity(
+    internal static WriteIdentity ReadWriteIdentity(
         HttpContext http)
     {
         var keys =

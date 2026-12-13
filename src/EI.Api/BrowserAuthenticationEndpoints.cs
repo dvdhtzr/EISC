@@ -118,6 +118,12 @@ internal static class BrowserAuthenticationEndpoints
 
         BrowserRequestBoundary.Install(app, origin);
 
+        CoordinatorBrowserEndpoints.Install(
+            app, browserContexts, coordinator);
+
+        CoordinatorBrowserEndpoints.InstallWrites(
+            app, browserContexts, coordinator);
+
         BrowserApplicationHost.Install(
             app, configuration, origin);
 

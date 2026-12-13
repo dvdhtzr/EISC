@@ -646,3 +646,37 @@ is the next work package. No new clinical permissions or
 changes to statutory deadline calculations.
 
 Next: M5.3B - Coordinator operational workspace.
+
+## M5.3B - Interactive coordinator workspace
+
+Status: QUALIFIED
+
+Acceptance marker: M5_COORDINATOR_WORKSPACE_PASS
+
+All seventeen required live acceptance markers passed.
+
+Qualified implementation tree:
+030b3cc766d78dd7ae405aa73eedf6f70539a122
+
+Evidence directory under LOCALAPPDATA:
+EISC-M5Acceptance/M5.3B-a34d4b3c0ddf-f52748a9919e4dd78b51912329b464e7
+
+Live acceptance SHA256:
+033D81F2B7249179248F9CA37EF7040906C1B0FCC9BD1AF4F7090B30284065E1
+
+Qualified capabilities:
+- Assignment-scoped case overview and history.
+- Explicit staffing authorization and independent first visits.
+- Structured contact documentation and follow-up derivation.
+- Persisted completion evidence and explicit task closure.
+- Completed-task propagation to the work queue.
+- CSRF, expected-version and idempotency enforcement.
+- Specialized task protection and audit chain integrity.
+
+Production React and Release .NET compilation passed.
+Live HTTPS acceptance used a fresh isolated synthetic database.
+AI remains OFF.
+
+Actual interactive browser qualification remains due at M5.5.
+Durable uncertain-write recovery remains outstanding.
+M5.3B qualification does not constitute final M5 acceptance.

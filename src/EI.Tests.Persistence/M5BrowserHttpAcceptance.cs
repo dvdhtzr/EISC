@@ -734,6 +734,357 @@ internal static partial class Program
                         "Queue read audit was not recorded.");
 
                     Console.WriteLine("M5_REAL_QUEUE_AUTHORIZATION_PASS");
+
+                    if (Environment.GetEnvironmentVariable(
+                        "EISC_M5_AUTH_ONLY") == "1")
+                    {
+                        const string qCase =
+                            "/api/workspace/cases/DEMO-001";
+
+                        async Task<JsonElement> QRead(
+                            HttpClient client,string path)
+                        {
+                            using var response = await Send(
+                                client,HttpMethod.Get,path);
+                            Check(response.StatusCode==HttpStatusCode.OK,
+                                $"Read failed: {path}: {response.StatusCode}");
+                            using var doc = JsonDocument.Parse(
+                                await response.Content.ReadAsStringAsync());
+                            return doc.RootElement.Clone();
+                        }
+
+                        var qCsrf = (await QRead(assignedClient,session))
+                            .GetProperty("csrfToken").GetString()!;
+
+                        async Task<HttpResponseMessage> QPost(
+                            HttpClient client,string path,object body,
+                            string requestKey,string? version,string? csrf)
+                        {
+                            using var request = new HttpRequestMessage(
+                                HttpMethod.Post,path);
+                            request.Headers.Add("Origin",origin);
+                            request.Headers.Add("X-EISC-Request","browser");
+                            request.Headers.Add("Idempotency-Key",requestKey);
+                            if (version is not null)
+                                request.Headers.Add("If-Match",$"\"{version}\"");
+                            if (csrf is not null)
+                                request.Headers.Add("X-EISC-CSRF",csrf);
+                            request.Content = new StringContent(
+                                JsonSerializer.Serialize(body),
+                                System.Text.Encoding.UTF8,"application/json");
+                            return await client.SendAsync(request);
+                        }
+
+                        async Task<JsonElement> QWrite(
+                            string path,object body,string requestKey,
+                            string version)
+                        {
+                            using var response = await QPost(
+                                assignedClient,path,body,
+                                requestKey,version,qCsrf);
+                            Check(response.StatusCode==HttpStatusCode.OK,
+                                $"Write failed: {path}: {response.StatusCode}");
+                            using var doc = JsonDocument.Parse(
+                                await response.Content.ReadAsStringAsync());
+                            return doc.RootElement.Clone();
+                        }
+
+                        await Expect(
+                            Send(anonymous,HttpMethod.Get,qCase+"/coordinator"),
+                            HttpStatusCode.Unauthorized,"Anonymous case access.");
+
+                        await Expect(
+                            Send(browser,HttpMethod.Get,qCase+"/coordinator"),
+                            HttpStatusCode.Forbidden,"Unassigned case access.");
+
+                        await Expect(
+                            Send(billerClient,HttpMethod.Get,qCase+"/coordinator"),
+                            HttpStatusCode.Forbidden,"Biller case access.");
+
+                        var qOverview = await QRead(
+                            assignedClient,qCase+"/coordinator");
+
+                        Check(qOverview.GetProperty("caseId").GetString()
+                            =="DEMO-001"
+                            && qOverview.GetProperty("childName").GetString()
+                            =="Maya Example","Incorrect case projection.");
+
+                        var qHistory = qOverview.GetProperty("history");
+
+                        Check(qHistory.GetProperty("events").GetArrayLength()>0,
+                            "Case history missing.");
+
+                        Check(qHistory.GetProperty("plans").GetArrayLength()==0
+                            && qHistory.GetProperty("consents").GetArrayLength()==0,
+                            "Restricted documents exposed.");
+
+                        await Expect(
+                            Send(assignedClient,HttpMethod.Get,qCase+"/staffing"),
+                            HttpStatusCode.Forbidden,"Staffing scope bypassed.");
+
+                        Console.WriteLine("M5_COORDINATOR_CASE_SCOPE_PASS");
+
+                        await Execute(admin,"""
+                            INSERT INTO assignment(
+                                agency_id,id,case_id,agency_user_id,
+                                role,scope,"start",approver_id,
+                                created_by,created_at)
+                            VALUES(
+                                'AGY-A','M5-TEST-STAFFING',
+                                'DEMO-001','OSC-001','coordinator',
+                                'staffing',clock_timestamp(),'OSC-001',
+                                'SYNTHETIC-TEST',clock_timestamp());
+                            """);
+
+                        var qStaffing = (await QRead(
+                            assignedClient,qCase+"/staffing"))
+                            .GetProperty("decision").GetProperty("services")
+                            .EnumerateArray().ToArray();
+
+                        Check(!qStaffing.Single(s =>
+                            s.GetProperty("serviceId").GetString()=="SVC-SPCH-001")
+                            .GetProperty("firstVisitConfirmed").GetBoolean()
+                            && qStaffing.Single(s =>
+                            s.GetProperty("serviceId").GetString()=="SVC-SI-001")
+                            .GetProperty("firstVisitConfirmed").GetBoolean(),
+                            "Independent first-visit decisions incorrect.");
+
+                        Console.WriteLine(
+                            "M5_COORDINATOR_INDEPENDENT_STAFFING_PASS");
+
+                        var qAt = DateTimeOffset.FromUnixTimeSeconds(
+                            DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                        var qDue = qAt.AddDays(1);
+                        var qContactPath = qCase + "/contacts";
+                        const string qContactKey = "M5-SYNTHETIC-CONTACT";
+                        var qContact = new {
+                            kind = "service_coordination",
+                            channel = "live_phone",
+                            start = qAt.AddMinutes(-10),
+                            end = qAt.AddMinutes(-5),
+                            businessEffectiveAt = qAt.AddMinutes(-10),
+                            facts = new[] {
+                                new {
+                                    id = "F-M5",
+                                    text = "Coordinator commits to a synthetic follow-up.",
+                                    attributedTo = "osc"
+                                }
+                            },
+                            followup = new { factId = "F-M5", dueAt = qDue }
+                        };
+                        var qEventsBefore = await Count(admin,
+                            "SELECT count(*) FROM event");
+                        var qTasksBefore = await Count(admin,
+                            "SELECT count(*) FROM task");
+
+                        await Expect(QPost(assignedClient,qContactPath,
+                            qContact,qContactKey,"new",null),
+                            HttpStatusCode.Forbidden,"Missing CSRF accepted.");
+                        await Expect(QPost(assignedClient,qContactPath,
+                            qContact,qContactKey,"new","forged-csrf"),
+                            HttpStatusCode.Forbidden,"Forged CSRF accepted.");
+                        await Expect(QPost(assignedClient,qContactPath,
+                            qContact,qContactKey,null,qCsrf),
+                            (HttpStatusCode)428,"Missing If-Match accepted.");
+
+                        var qOtherCsrf = (await QRead(browser,session))
+                            .GetProperty("csrfToken").GetString()!;
+                        await Expect(QPost(browser,qContactPath,
+                            qContact,"M5-UNASSIGNED","new",qOtherCsrf),
+                            HttpStatusCode.Forbidden,"Unassigned write accepted.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")
+                            == qEventsBefore &&
+                            await Count(admin,"SELECT count(*) FROM task")
+                            == qTasksBefore,"Rejected writes left effects.");
+
+                        var qCreated = await QWrite(qContactPath,
+                            qContact,qContactKey,"new");
+                        var qEventId = qCreated.GetProperty("event")
+                            .GetProperty("id").GetString()!;
+                        var qTaskId = qCreated.GetProperty("derivedTaskId")
+                            .GetString()!;
+
+                        Check(qTaskId=="followup-"+qEventId,
+                            "Incorrect derived follow-up identity.");
+
+                        Check(await Scalar(admin,"""
+                            SELECT count(*) = 1 FROM task
+                            WHERE id = @task AND case_id = 'DEMO-001'
+                              AND owner_id = 'OSC-001'
+                              AND kind = 'coordinator_followup'
+                              AND status = 'open' AND due_at = @due
+                              AND deadline_basis = @basis
+                            """,("task",qTaskId),("due",qDue),
+                            ("basis","event_commitment:"+qEventId+":F-M5"))
+                            is true,"Follow-up persistence incorrect.");
+
+                        var qContactReplay = await QWrite(qContactPath,
+                            qContact,qContactKey,"new");
+                        Check(qContactReplay.GetRawText()==qCreated.GetRawText(),
+                            "Contact replay response changed.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")
+                            == qEventsBefore+1 &&
+                            await Count(admin,"SELECT count(*) FROM task")
+                            == qTasksBefore+1,"Incorrect persisted effects.");
+
+                        Console.WriteLine("M5_COORDINATOR_CONTACT_FOLLOWUP_PASS");
+
+                        var qTaskPath = qCase+"/tasks/"+qTaskId;
+                        var qEvidencePath = qTaskPath+"/completion-evidence";
+                        var qClosePath = qTaskPath+"/close";
+
+                        await Expect(QPost(assignedClient,qClosePath,
+                            new { evidenceEventId = qEventId },
+                            "M5-INVALID-EVIDENCE","1",qCsrf),
+                            HttpStatusCode.Conflict,
+                            "Contact accepted as completion evidence.");
+
+                        await Expect(QPost(assignedClient,qEvidencePath,
+                            new { text = "", businessEffectiveAt = qAt },
+                            "M5-EMPTY-EVIDENCE","new",qCsrf),
+                            HttpStatusCode.BadRequest,
+                            "Empty completion evidence accepted.");
+
+                        var qEvidenceBody = new {
+                            text = "Synthetic follow-up was completed.",
+                            businessEffectiveAt = qAt
+                        };
+
+                        var qEvidence = await QWrite(qEvidencePath,
+                            qEvidenceBody,"M5-COMPLETION-EVIDENCE","new");
+
+                        var qEvidenceId = qEvidence.GetProperty("event")
+                            .GetProperty("id").GetString()!;
+
+                        var qEvidenceReplay = await QWrite(qEvidencePath,
+                            qEvidenceBody,"M5-COMPLETION-EVIDENCE","new");
+
+                        Check(qEvidenceReplay.GetRawText()==qEvidence.GetRawText(),
+                            "Completion evidence replay changed.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")
+                            == qEventsBefore+2,"Evidence not persisted once.");
+
+                        Check(await Scalar(admin,"""
+                            SELECT count(*) = 1 FROM task
+                            WHERE id = @task AND status = 'open'
+                              AND closing_evidence_event_id IS NULL
+                            """,("task",qTaskId)) is true,
+                            "Recording evidence implicitly closed the task.");
+
+                        var qCloseBody = new { evidenceEventId = qEvidenceId };
+
+                        await Expect(QPost(assignedClient,qClosePath,
+                            qCloseBody,"M5-STALE-VERSION","2",qCsrf),
+                            HttpStatusCode.Conflict,"Stale version accepted.");
+
+                        var qClosed = await QWrite(qClosePath,
+                            qCloseBody,"M5-TASK-CLOSURE","1");
+
+                        Check(qClosed.GetProperty("taskId").GetString()==qTaskId
+                            && qClosed.GetProperty("status").GetString()=="closed"
+                            && qClosed.GetProperty("version").GetInt32()==2,
+                            "Incorrect task closure result.");
+
+                        var qCloseReplay = await QWrite(qClosePath,
+                            qCloseBody,"M5-TASK-CLOSURE","1");
+
+                        Check(qCloseReplay.GetRawText()==qClosed.GetRawText(),
+                            "Task closure replay changed.");
+
+                        Check(await Scalar(admin,"""
+                            SELECT count(*) = 1 FROM task
+                            WHERE id = @task AND status = 'closed'
+                              AND closing_evidence_event_id = @evidence
+                            """,("task",qTaskId),("evidence",qEvidenceId))
+                            is true,"Task closure not persisted.");
+
+                        var qAfter = await QRead(assignedClient,
+                            qCase+"/coordinator");
+
+                        var qHistoryTask = qAfter.GetProperty("history")
+                            .GetProperty("tasks").EnumerateArray()
+                            .Single(t => t.GetProperty("id").GetString()==qTaskId);
+
+                        Check(qHistoryTask.GetProperty("status").GetString()
+                            =="closed","Case history did not reflect closure.");
+
+                        var qChangedContact = qContact with {
+                            followup = new { factId = "F-M5", dueAt = qDue.AddDays(1) }
+                        };
+
+                        await Expect(QPost(assignedClient,qContactPath,
+                            qChangedContact,qContactKey,"new",qCsrf),
+                            HttpStatusCode.Conflict,
+                            "Altered contact replay accepted.");
+
+                        await Expect(QPost(assignedClient,qEvidencePath,
+                            qEvidenceBody with { text = "Altered synthetic evidence." },
+                            "M5-COMPLETION-EVIDENCE","new",qCsrf),
+                            HttpStatusCode.Conflict,
+                            "Altered evidence replay accepted.");
+
+                        await Expect(QPost(assignedClient,qClosePath,
+                            new { evidenceEventId = qEventId },
+                            "M5-TASK-CLOSURE","1",qCsrf),
+                            HttpStatusCode.Conflict,
+                            "Altered closure replay accepted.");
+
+                        var qFinalQueue = await QRead(assignedClient,queuePath);
+                        var qFinalCases = qFinalQueue.GetProperty("cases")
+                            .EnumerateArray().ToArray();
+                        var qFinalTasks = qFinalQueue.GetProperty("tasks")
+                        .EnumerateArray().ToArray();
+
+                        var qQueueTask = qFinalTasks.Single(t =>
+                            t.GetProperty("taskId").GetString()==qTaskId);
+
+                        Check(qQueueTask.GetProperty("status").GetString()=="closed"
+                            && qQueueTask.GetProperty("priority").GetString()=="completed",
+                            "Completed task not propagated to work queue.");
+
+                        Console.WriteLine("M5_COORDINATOR_TASK_LIFECYCLE_PASS");
+
+                        foreach (var qSpecial in new[] {
+                            "TASK-SPCH-FIRST", "TASK-HEALTH"
+                        })
+                        {
+                            await Expect(QPost(assignedClient,
+                                qCase+"/tasks/"+qSpecial+"/close",
+                                qCloseBody,"M5-SPECIAL-"+qSpecial,"1",qCsrf),
+                                HttpStatusCode.Conflict,
+                                "Generic evidence closed a specialized task.");
+
+                            Check(await Scalar(admin,"""
+                                SELECT count(*) = 1 FROM task
+                                WHERE id = @task AND status = 'open'
+                                  AND closing_evidence_event_id IS NULL
+                                """,("task",qSpecial)) is true,
+                                "Rejected specialized closure changed task.");
+                        }
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")
+                            == qEventsBefore+2 &&
+                            await Count(admin,"SELECT count(*) FROM task")
+                            == qTasksBefore+1,
+                            "Rejected or replayed mutations duplicated effects.");
+
+                        Check(await Scalar(admin,"""
+                            SELECT count(*) = 1 FROM audit_event
+                            WHERE action = 'derive_followup_task'
+                              AND actor_id = 'OSC-001'
+                              AND target_id = @task
+                            """,("task",qTaskId)) is true,
+                            "Follow-up derivation audit missing.");
+
+                        Check(await True(admin,
+                            "SELECT eisc_verify_audit_chain()"),
+                            "Coordinator operations damaged audit chain.");
+
+                        Console.WriteLine("M5_COORDINATOR_MUTATION_SAFETY_PASS");
+                    }
                 }
                 finally
                 {
