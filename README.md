@@ -15,10 +15,10 @@ The running system makes **zero outbound HTTP calls**.
 | **M0** | Repository skeleton, CI, roadmap, prompt and schema registry | **Accepted and closed (#1, #2)** |
 | M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | **Accepted and closed (#6, #7)** |
-| M3 | Billing and revenue cycle, T04/T06/T09 | In progress |
-| M4 | Microsoft Agent Framework wiring (no LLM), T08 | Not started |
+| M3 | Billing and revenue cycle, T04/T06/T09 | **Accepted and closed (#8, #9)** |
+| M4 | Microsoft Agent Framework wiring (no LLM), T08 | Implementation checkpoints passed; final qualification pending |
 | M5 | React UI against real data | Not started |
-| M6 | Drafting agent against local Ollama, T11 | Not started |
+| M6 | Signed offline corpus installation and local Ollama drafting, T11 | Not started |
 | M7 | OMIG-style audit export, retention, parent inspection | Not started |
 | M8 | Packaging, backup and air-gap release bundle | Not started |
 
@@ -91,6 +91,11 @@ arrive through an offline bundle produced by an operator-side tool. See the
 spec §10 for the pipeline.
 
 ## AI on/off
+
+During M4, AI enablement is unavailable and the authenticated
+administrative API fails closed on attempts to enable it.
+The configuration toggle described below applies to the
+future qualified M6 implementation.
 
 The drafting feature is **off by default**. An admin can toggle
 `Features__AiEnabled` at the environment level. When off, no model call is ever

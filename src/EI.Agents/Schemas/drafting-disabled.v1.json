@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EISC disabled drafting result v1",
+  "type": "object",
+  "properties": {
+    "ai_disabled": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "required": ["ai_disabled"],
+  "additionalProperties": false
+}

@@ -1,0 +1,3840 @@
+{
+  "contractVersion": "m4-tools.v1",
+  "executionMode": "deterministic",
+  "modelInvocation": false,
+  "tools": [
+    {
+      "id": "administration.boundary",
+      "agent": "AdministrativeBoundary",
+      "implementation": "EI.Agents.AdministrativeBoundary",
+      "method": "ExecuteAsync",
+      "purpose": "administration",
+      "mode": "deferred_boundary",
+      "requiresCallContext": true,
+      "instructionFile": "administration.v1.md",
+      "instructionSha256": "daaf16c006987e324a0385a79f6041311734bf61f5426ddafdf9f2d550028be3",
+      "operations": [
+        "corpus_import",
+        "configure_ai"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.AdministrativeBoundaryCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bundleSha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requestedAiEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "caseId",
+              "bundleSha256",
+              "requestedAiEnabled",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.AdministrativeBoundaryResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "caseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auditChainValid": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "packetBuilt": {
+            "type": "boolean"
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "corpusInstalled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestId",
+          "operation",
+          "disposition",
+          "statusCode",
+          "caseId",
+          "auditChainValid",
+          "packetBuilt",
+          "released",
+          "corpusInstalled",
+          "aiEnabled",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "audit.preflight",
+      "agent": "AuditAgent",
+      "implementation": "EI.Agents.AuditAgent",
+      "method": "ExecuteAsync",
+      "purpose": "audit",
+      "mode": "deferred_boundary",
+      "requiresCallContext": true,
+      "instructionFile": "audit.v1.md",
+      "instructionSha256": "e84928da8480869c59796b564e397244f12e02a3636df54b69fc23d48c41007b",
+      "operations": [
+        "audit_packet"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.AdministrativeBoundaryCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bundleSha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requestedAiEnabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "operation",
+              "caseId",
+              "bundleSha256",
+              "requestedAiEnabled",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.AdministrativeBoundaryResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "caseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auditChainValid": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "packetBuilt": {
+            "type": "boolean"
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "corpusInstalled": {
+            "type": "boolean"
+          },
+          "aiEnabled": {
+            "type": "boolean"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestId",
+          "operation",
+          "disposition",
+          "statusCode",
+          "caseId",
+          "auditChainValid",
+          "packetBuilt",
+          "released",
+          "corpusInstalled",
+          "aiEnabled",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "billing.calculate",
+      "agent": "BillingAgent",
+      "implementation": "EI.Agents.BillingAgent",
+      "method": "ExecuteAsync",
+      "purpose": "billing",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "billing.v1.md",
+      "instructionSha256": "4fde54db2330423e29d765361b5c9f650036a935a8e76562531a967d73a39aa7",
+      "operations": [
+        "create",
+        "refresh"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.RevenueCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "lineId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "expectedRevision": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "serviceDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "default": null
+              },
+              "policyId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "policyVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": 0
+              },
+              "rateId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "rateVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": 0
+              },
+              "evidenceId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "approvalId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "newLineId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "caseId",
+              "serviceId",
+              "lineId",
+              "operation",
+              "expectedRevision",
+              "idempotencyKey"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.RevenueResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "object",
+            "properties": {
+              "lineId": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "revision": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "state": {
+                "type": "string"
+              },
+              "serviceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "computedMinutes": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "countedMinutes": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "units": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "amount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "traceCount": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "holdReasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "submissionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "submittedAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paidAmount": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paymentCount": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "remainingUnits": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "previousLineId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "correctedAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "correctionDifference": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "originalPaidAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paidDifference": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              }
+            },
+            "required": [
+              "lineId",
+              "caseId",
+              "serviceId",
+              "revision",
+              "state",
+              "serviceDate",
+              "computedMinutes",
+              "countedMinutes",
+              "units",
+              "amount",
+              "traceCount",
+              "holdReasons",
+              "submissionId",
+              "submittedAmount",
+              "paidAmount",
+              "paymentCount",
+              "remainingUnits",
+              "previousLineId",
+              "correctedAmount",
+              "correctionDifference",
+              "originalPaidAmount",
+              "paidDifference"
+            ]
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "replayed": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "line",
+          "outcome"
+        ]
+      }
+    },
+    {
+      "id": "documentation.append",
+      "agent": "DocumentationAgent",
+      "implementation": "EI.Agents.DocumentationAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "documentation.v1.md",
+      "instructionSha256": "04b10477adbd87ebf098d4f76fd9ae228e2e489d1b7766d17003cb0223da610d",
+      "operations": [
+        "append_event",
+        "derive_task",
+        "bind_source"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Agents.DocumentationCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "participantId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "facts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "attributedTo": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "text",
+                        "attributedTo"
+                      ]
+                    }
+                  },
+                  "sourceBlobId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "businessEffectiveAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "previousEventId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "kind",
+                  "participantId",
+                  "channel",
+                  "start",
+                  "end",
+                  "facts",
+                  "sourceBlobId",
+                  "businessEffectiveAt",
+                  "previousEventId"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedPreviousVersion": {
+                "type": "string"
+              },
+              "followup": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "factId": {
+                    "type": "string"
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "factId",
+                  "dueAt"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "event",
+              "idempotencyKey",
+              "expectedPreviousVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Agents.DocumentationResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "authorId": {
+                "type": "string"
+              },
+              "participantId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "channel": {
+                "type": "string"
+              },
+              "start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "end": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "confirmedFacts": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "attributedTo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "attributedTo"
+                  ]
+                }
+              },
+              "sourceBlobId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "businessEffectiveAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "systemKnownAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "previousEventId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stamp": {
+                "type": "object",
+                "properties": {
+                  "agencyId": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "createdBy": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "agencyId",
+                  "createdAt",
+                  "createdBy"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "caseId",
+              "kind",
+              "authorId",
+              "participantId",
+              "channel",
+              "start",
+              "end",
+              "sourceBlobId",
+              "businessEffectiveAt",
+              "systemKnownAt",
+              "previousEventId",
+              "stamp"
+            ]
+          },
+          "derivedTaskId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event",
+          "derivedTaskId",
+          "replayed"
+        ]
+      }
+    },
+    {
+      "id": "documentation.close_task",
+      "agent": "DocumentationAgent",
+      "implementation": "EI.Agents.CaseTaskAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "documentation.v1.md",
+      "instructionSha256": "04b10477adbd87ebf098d4f76fd9ae228e2e489d1b7766d17003cb0223da610d",
+      "operations": [
+        "close_task"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.TaskCloseCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "evidenceEventId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "taskId",
+              "evidenceEventId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.TaskCloseResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evidenceEventId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "taskId",
+          "status",
+          "evidenceEventId",
+          "version",
+          "closedAt"
+        ]
+      }
+    },
+    {
+      "id": "documentation.history",
+      "agent": "DocumentationAgent",
+      "implementation": "EI.Agents.CaseHistoryAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "documentation.v1.md",
+      "instructionSha256": "04b10477adbd87ebf098d4f76fd9ae228e2e489d1b7766d17003cb0223da610d",
+      "operations": [
+        "read_case_history"
+      ],
+      "inputs": [
+        {
+          "name": "caseId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "asOf",
+          "clrType": "System.DateTimeOffset",
+          "optional": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.CaseHistoryResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "caseId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "authorId": {
+                  "type": "string"
+                },
+                "participantId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "confirmedFacts": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "attributedTo": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "text",
+                      "attributedTo"
+                    ]
+                  }
+                },
+                "sourceBlobId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "businessEffectiveAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "systemKnownAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "previousEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stamp": {
+                  "type": "object",
+                  "properties": {
+                    "agencyId": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdBy": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "agencyId",
+                    "createdAt",
+                    "createdBy"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "caseId",
+                "kind",
+                "authorId",
+                "participantId",
+                "channel",
+                "start",
+                "end",
+                "sourceBlobId",
+                "businessEffectiveAt",
+                "systemKnownAt",
+                "previousEventId",
+                "stamp"
+              ]
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": "string"
+                },
+                "serviceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "deadlineBasis": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "closingEvidenceEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "pattern": "^-?(?:0|[1-9]\\d*)$"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "ownerId",
+                "serviceId",
+                "dueAt",
+                "deadlineBasis",
+                "status",
+                "closingEvidenceEventId",
+                "version"
+              ]
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "pattern": "^-?(?:0|[1-9]\\d*)$"
+                },
+                "signedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "effectiveFrom": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "effectiveTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "documentBlobId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "signedAt",
+                "effectiveFrom",
+                "effectiveTo",
+                "documentBlobId"
+              ]
+            }
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ],
+                  "pattern": "^-?(?:0|[1-9]\\d*)$"
+                },
+                "serviceId": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                },
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "signerId": {
+                  "type": "string"
+                },
+                "signedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "revokedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "evidenceBlobId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "serviceId",
+                "purpose",
+                "recipients",
+                "fields",
+                "channel",
+                "signerId",
+                "signedAt",
+                "revokedAt",
+                "evidenceBlobId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "caseId",
+          "asOf",
+          "events",
+          "tasks",
+          "plans",
+          "consents"
+        ]
+      }
+    },
+    {
+      "id": "drafting.disabled_policy",
+      "agent": "DraftingAgent",
+      "implementation": "EI.Agents.DraftingAgent",
+      "method": "EvaluateDisabledAsync",
+      "purpose": "internal_policy",
+      "mode": "disabled",
+      "requiresCallContext": false,
+      "instructionFile": "drafting-disabled.v1.md",
+      "instructionSha256": "f7dff1fff6a48d60e72c1aa9f384f2e3df534ee0c79a4c987a1375ca3b493957",
+      "operations": [
+        "return_ai_disabled"
+      ],
+      "inputs": [
+        {
+          "name": "jobId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "outputClrType": "EI.Agents.DisabledDraftingResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ai_disabled": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ai_disabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "drafting.reject_admission",
+      "agent": "DraftingAgent",
+      "implementation": "EI.Agents.DisabledDraftingService",
+      "method": "RejectAdmissionAsync",
+      "purpose": "coordination",
+      "mode": "disabled",
+      "requiresCallContext": true,
+      "instructionFile": "drafting-disabled.v1.md",
+      "instructionSha256": "f7dff1fff6a48d60e72c1aa9f384f2e3df534ee0c79a4c987a1375ca3b493957",
+      "operations": [
+        "reject_draft_admission"
+      ],
+      "inputs": [
+        {
+          "name": "caseId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "eventId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "idempotencyKey",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "outputClrType": "EI.Agents.DisabledDraftingResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ai_disabled": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ai_disabled"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "evaluation.checklist",
+      "agent": "EvaluationAgent",
+      "implementation": "EI.Agents.CaseStageAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "evaluation.v1.md",
+      "instructionSha256": "c0ff0f98e66a8a34111014379ca36e79399bc7044edf3c765b5c803c157443a4",
+      "operations": [
+        "evaluation",
+        "checklist_status",
+        "block_packet"
+      ],
+      "inputs": [
+        {
+          "name": "stage",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageReadCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageReadResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": true
+        },
+        "required": [
+          "caseId",
+          "stage",
+          "knownAt",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "evaluation.consent",
+      "agent": "EvaluationAgent",
+      "implementation": "EI.Agents.EvaluationAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "evaluation.v1.md",
+      "instructionSha256": "c0ff0f98e66a8a34111014379ca36e79399bc7044edf3c765b5c803c157443a4",
+      "operations": [
+        "bind_consent"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.DocumentWriteCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "evidenceId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.DocumentWriteResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "evidenceId": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "kind",
+          "recordId",
+          "version",
+          "evidenceId",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "evaluation.followup",
+      "agent": "EvaluationAgent",
+      "implementation": "EI.Agents.EvaluationAgent",
+      "method": "AssignFollowupAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "evaluation.v1.md",
+      "instructionSha256": "c0ff0f98e66a8a34111014379ca36e79399bc7044edf3c765b5c803c157443a4",
+      "operations": [
+        "assign_health_followup"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageTaskCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageTaskResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "referralDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "dueLocalDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "deadlineBasis": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "dueAt",
+                "dueLocalDate",
+                "deadlineBasis",
+                "status"
+              ]
+            }
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "version",
+          "referralDate",
+          "tasks",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "intake.admit",
+      "agent": "IntakeAgent",
+      "implementation": "EI.Agents.IntakeAgent",
+      "method": "AdmitReferralAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "intake.v1.md",
+      "instructionSha256": "da391f4616a391dc2e9eab2b50ba01f69c2a11b7cc996c3e2f1de31c8af5fbe6",
+      "operations": [
+        "create_case",
+        "assign_coordinator"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.ReferralAdmissionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "evidenceId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.ReferralAdmissionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "childId": {
+            "type": "string"
+          },
+          "coordinatorId": {
+            "type": "string"
+          },
+          "referralDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "assignmentScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "childId",
+          "coordinatorId",
+          "referralDate",
+          "version",
+          "assignmentScopes",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "intake.read",
+      "agent": "IntakeAgent",
+      "implementation": "EI.Agents.CaseStageAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "intake.v1.md",
+      "instructionSha256": "da391f4616a391dc2e9eab2b50ba01f69c2a11b7cc996c3e2f1de31c8af5fbe6",
+      "operations": [
+        "intake"
+      ],
+      "inputs": [
+        {
+          "name": "stage",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageReadCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageReadResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": true
+        },
+        "required": [
+          "caseId",
+          "stage",
+          "knownAt",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "intake.schedule",
+      "agent": "IntakeAgent",
+      "implementation": "EI.Agents.IntakeAgent",
+      "method": "StartReferralClockAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "intake.v1.md",
+      "instructionSha256": "da391f4616a391dc2e9eab2b50ba01f69c2a11b7cc996c3e2f1de31c8af5fbe6",
+      "operations": [
+        "schedule_first_contact",
+        "start_referral_clock"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageTaskCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageTaskResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "referralDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "dueLocalDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "deadlineBasis": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "dueAt",
+                "dueLocalDate",
+                "deadlineBasis",
+                "status"
+              ]
+            }
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "version",
+          "referralDate",
+          "tasks",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "orchestration.admit",
+      "agent": "DeterministicDispatchService",
+      "implementation": "EI.Agents.DeterministicDispatchService",
+      "method": "EnqueueAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "orchestration.v1.md",
+      "instructionSha256": "fcd183f5cf4688a0affb09c29996a4099a0742a6a2765832aa3162fc7ce17d4f",
+      "operations": [
+        "start_referral_clock",
+        "assign_health_followup",
+        "plan_transition"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.WorkflowAdmissionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "operation",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.WorkflowAdmission",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "jobId",
+          "caseId",
+          "operation",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "orchestration.status",
+      "agent": "DeterministicDispatchService",
+      "implementation": "EI.Agents.DeterministicDispatchService",
+      "method": "ReadStatusAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "orchestration.v1.md",
+      "instructionSha256": "fcd183f5cf4688a0affb09c29996a4099a0742a6a2765832aa3162fc7ce17d4f",
+      "operations": [
+        "read_workflow_status"
+      ],
+      "inputs": [
+        {
+          "name": "caseId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "jobId",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.WorkflowJobStatus",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "result": true
+        },
+        "required": [
+          "jobId",
+          "caseId",
+          "operation",
+          "state",
+          "attempts",
+          "result"
+        ]
+      }
+    },
+    {
+      "id": "revenue.transition",
+      "agent": "RevenueAgent",
+      "implementation": "EI.Agents.RevenueAgent",
+      "method": "ExecuteAsync",
+      "purpose": "billing",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "revenue.v1.md",
+      "instructionSha256": "8628503abb7eb5828af319aa835673bc78e7612597b03b6b138aa7ba3c50ec8c",
+      "operations": [
+        "validate",
+        "hold",
+        "release",
+        "submit",
+        "post_payment",
+        "reconcile",
+        "correct"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.RevenueCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "lineId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "expectedRevision": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "serviceDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "default": null
+              },
+              "policyId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "policyVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": 0
+              },
+              "rateId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "rateVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": 0
+              },
+              "evidenceId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "approvalId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "newLineId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "caseId",
+              "serviceId",
+              "lineId",
+              "operation",
+              "expectedRevision",
+              "idempotencyKey"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.RevenueResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "object",
+            "properties": {
+              "lineId": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "revision": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "state": {
+                "type": "string"
+              },
+              "serviceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "computedMinutes": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "countedMinutes": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "units": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "amount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "traceCount": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "holdReasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "submissionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "submittedAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paidAmount": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paymentCount": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "remainingUnits": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "previousLineId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "correctedAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "correctionDifference": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "originalPaidAmount": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              },
+              "paidDifference": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$"
+              }
+            },
+            "required": [
+              "lineId",
+              "caseId",
+              "serviceId",
+              "revision",
+              "state",
+              "serviceDate",
+              "computedMinutes",
+              "countedMinutes",
+              "units",
+              "amount",
+              "traceCount",
+              "holdReasons",
+              "submissionId",
+              "submittedAmount",
+              "paidAmount",
+              "paymentCount",
+              "remainingUnits",
+              "previousLineId",
+              "correctedAmount",
+              "correctionDifference",
+              "originalPaidAmount",
+              "paidDifference"
+            ]
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "replayed": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "line",
+          "outcome"
+        ]
+      }
+    },
+    {
+      "id": "review.approval",
+      "agent": "ReviewAgent",
+      "implementation": "EI.Agents.ReviewAgent",
+      "method": "RegisterApprovalAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "review.v1.md",
+      "instructionSha256": "bd00a02aff482f1850fc7fb2132e313a85e0783564993244d619eb2d30d0874a",
+      "operations": [
+        "register_authorization_approval"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.AuthorizationApprovalCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "approvalId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "approvalId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.AuthorizationApprovalResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "authorizationId": {
+            "type": "string"
+          },
+          "originalVersion": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "replacementVersion": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "replacementUnits": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "effectiveOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "approvalId": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "serviceId",
+          "authorizationId",
+          "originalVersion",
+          "replacementVersion",
+          "replacementUnits",
+          "effectiveOn",
+          "endDate",
+          "approvalId",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "review.authorization_history",
+      "agent": "ReviewAgent",
+      "implementation": "EI.Agents.ReviewAgent",
+      "method": "ReadAuthorizationAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "review.v1.md",
+      "instructionSha256": "bd00a02aff482f1850fc7fb2132e313a85e0783564993244d619eb2d30d0874a",
+      "operations": [
+        "read_authorization_history"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.AuthorizationHistoryCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "businessDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "caseId",
+              "serviceId",
+              "businessDate",
+              "asOf"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.AuthorizationHistoryResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "authorizationId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "units": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "replacementEffective": {
+            "type": "boolean"
+          },
+          "appliesOn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "caseId",
+          "serviceId",
+          "authorizationId",
+          "version",
+          "units",
+          "startDate",
+          "endDate",
+          "businessDate",
+          "asOf",
+          "replacementEffective",
+          "appliesOn"
+        ]
+      }
+    },
+    {
+      "id": "review.change",
+      "agent": "ReviewAgent",
+      "implementation": "EI.Agents.ReviewAgent",
+      "method": "ExecuteActionAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "review.v1.md",
+      "instructionSha256": "bd00a02aff482f1850fc7fb2132e313a85e0783564993244d619eb2d30d0874a",
+      "operations": [
+        "record_change_request",
+        "route_to_eiod"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.ReviewTransitionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "evidenceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "operation",
+              "serviceId",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.ReviewTransitionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "serviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "authorizationUnits": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "requestedFrequency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationChanged": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "cpseEligibility": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "federalWindow": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "newYorkGuidanceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "lateReferralCutoff": {
+                "type": "string",
+                "format": "date"
+              },
+              "lateReferral": {
+                "type": "boolean"
+              },
+              "policyId": {
+                "type": "string"
+              },
+              "policyVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "sourceDocumentId": {
+                "type": "string"
+              },
+              "sourceSection": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cpseEligibility",
+              "federalWindow",
+              "newYorkGuidanceDate",
+              "lateReferralCutoff",
+              "lateReferral",
+              "policyId",
+              "policyVersion",
+              "sourceDocumentId",
+              "sourceSection"
+            ]
+          },
+          "notification": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "notificationAllowed": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "continuingWork": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind"
+                  ]
+                }
+              },
+              "blockedWork": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/notification/properties/continuingWork/items"
+                }
+              }
+            },
+            "required": [
+              "notificationAllowed",
+              "reason",
+              "continuingWork",
+              "blockedWork"
+            ]
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "state",
+          "revision",
+          "serviceId",
+          "evidenceId",
+          "authorizationId",
+          "authorizationVersion",
+          "authorizationUnits",
+          "requestedFrequency",
+          "authorizationChanged",
+          "schedule",
+          "notification",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "review.plan",
+      "agent": "ReviewAgent",
+      "implementation": "EI.Agents.ReviewAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "review.v1.md",
+      "instructionSha256": "bd00a02aff482f1850fc7fb2132e313a85e0783564993244d619eb2d30d0874a",
+      "operations": [
+        "version_plan"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.DocumentWriteCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "evidenceId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.DocumentWriteResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "evidenceId": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "kind",
+          "recordId",
+          "version",
+          "evidenceId",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "review.prior_visit",
+      "agent": "ReviewAgent",
+      "implementation": "EI.Agents.ReviewAgent",
+      "method": "CompleteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "review.v1.md",
+      "instructionSha256": "bd00a02aff482f1850fc7fb2132e313a85e0783564993244d619eb2d30d0874a",
+      "operations": [
+        "link_prior_visit"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.CompletionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "evidenceId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "operation",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.CompletionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "evidenceId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "authorizationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "state",
+          "evidenceId",
+          "eventId",
+          "serviceId",
+          "planId",
+          "planVersion",
+          "authorizationId",
+          "authorizationVersion",
+          "businessDate",
+          "version",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "staffing.action",
+      "agent": "StaffingAgent",
+      "implementation": "EI.Agents.StaffingAgent",
+      "method": "ExecuteWriteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "staffing.v1.md",
+      "instructionSha256": "52f458fe73078e0cf2b6ee8454b274e28e6c9aba02d88252f64954676bc1739b",
+      "operations": [
+        "open_search",
+        "record_offer",
+        "record_family_choice",
+        "open_replacement_search"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.StaffingActionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "evidenceEventId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "serviceId",
+              "operation",
+              "evidenceEventId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StaffingActionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceEventId": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "serviceId",
+          "revision",
+          "operation",
+          "state",
+          "providerId",
+          "evidenceEventId",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "staffing.first_visit",
+      "agent": "StaffingAgent",
+      "implementation": "EI.Agents.CaseTaskAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "staffing.v1.md",
+      "instructionSha256": "52f458fe73078e0cf2b6ee8454b274e28e6c9aba02d88252f64954676bc1739b",
+      "operations": [
+        "confirm_first_visit"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.TaskCloseCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "evidenceEventId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "taskId",
+              "evidenceEventId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.TaskCloseResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evidenceEventId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "taskId",
+          "status",
+          "evidenceEventId",
+          "version",
+          "closedAt"
+        ]
+      }
+    },
+    {
+      "id": "staffing.read",
+      "agent": "StaffingAgent",
+      "implementation": "EI.Agents.CaseStageAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "staffing.v1.md",
+      "instructionSha256": "52f458fe73078e0cf2b6ee8454b274e28e6c9aba02d88252f64954676bc1739b",
+      "operations": [
+        "staffing"
+      ],
+      "inputs": [
+        {
+          "name": "stage",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageReadCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageReadResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": true
+        },
+        "required": [
+          "caseId",
+          "stage",
+          "knownAt",
+          "decision"
+        ]
+      }
+    },
+    {
+      "id": "transition.complete",
+      "agent": "TransitionAgent",
+      "implementation": "EI.Agents.TransitionAgent",
+      "method": "CompleteAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "transition.v1.md",
+      "instructionSha256": "b3dd1c2e6e4b1df72d06a5773119e96a3e50d0c4ed77710ff812001507277ede",
+      "operations": [
+        "record_cpse_notification",
+        "record_packet_transfer",
+        "close_ei"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.CompletionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "evidenceId": {
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "operation",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.CompletionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "evidenceId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "authorizationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "state",
+          "evidenceId",
+          "eventId",
+          "serviceId",
+          "planId",
+          "planVersion",
+          "authorizationId",
+          "authorizationVersion",
+          "businessDate",
+          "version",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "transition.history",
+      "agent": "TransitionAgent",
+      "implementation": "EI.Agents.TransitionAgent",
+      "method": "ReadClosureAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "transition.v1.md",
+      "instructionSha256": "b3dd1c2e6e4b1df72d06a5773119e96a3e50d0c4ed77710ff812001507277ede",
+      "operations": [
+        "read_closure_history"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.ClosureHistoryCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "caseId",
+              "asOf"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.ClosureHistoryResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closureRequiresReview": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "caseId",
+          "status",
+          "asOf",
+          "closedAt",
+          "closureRequiresReview"
+        ]
+      }
+    },
+    {
+      "id": "transition.plan",
+      "agent": "TransitionAgent",
+      "implementation": "EI.Agents.TransitionAgent",
+      "method": "ExecuteActionAsync",
+      "purpose": "coordination",
+      "mode": "write",
+      "requiresCallContext": true,
+      "instructionFile": "transition.v1.md",
+      "instructionSha256": "b3dd1c2e6e4b1df72d06a5773119e96a3e50d0c4ed77710ff812001507277ede",
+      "operations": [
+        "plan_transition"
+      ],
+      "inputs": [
+        {
+          "name": "command",
+          "clrType": "EI.Data.ReviewTransitionCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              },
+              "operation": {
+                "type": "string"
+              },
+              "serviceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "evidenceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string"
+              },
+              "expectedVersion": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId",
+              "operation",
+              "serviceId",
+              "evidenceId",
+              "idempotencyKey",
+              "expectedVersion"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.ReviewTransitionResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "serviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationVersion": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "authorizationUnits": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ],
+            "pattern": "^-?(?:0|[1-9]\\d*)$"
+          },
+          "requestedFrequency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizationChanged": {
+            "type": "boolean"
+          },
+          "schedule": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "cpseEligibility": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "federalWindow": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "newYorkGuidanceDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "lateReferralCutoff": {
+                "type": "string",
+                "format": "date"
+              },
+              "lateReferral": {
+                "type": "boolean"
+              },
+              "policyId": {
+                "type": "string"
+              },
+              "policyVersion": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "sourceDocumentId": {
+                "type": "string"
+              },
+              "sourceSection": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cpseEligibility",
+              "federalWindow",
+              "newYorkGuidanceDate",
+              "lateReferralCutoff",
+              "lateReferral",
+              "policyId",
+              "policyVersion",
+              "sourceDocumentId",
+              "sourceSection"
+            ]
+          },
+          "notification": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "notificationAllowed": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "continuingWork": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind"
+                  ]
+                }
+              },
+              "blockedWork": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/notification/properties/continuingWork/items"
+                }
+              }
+            },
+            "required": [
+              "notificationAllowed",
+              "reason",
+              "continuingWork",
+              "blockedWork"
+            ]
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "caseId",
+          "operation",
+          "state",
+          "revision",
+          "serviceId",
+          "evidenceId",
+          "authorizationId",
+          "authorizationVersion",
+          "authorizationUnits",
+          "requestedFrequency",
+          "authorizationChanged",
+          "schedule",
+          "notification",
+          "knownAt"
+        ]
+      }
+    },
+    {
+      "id": "transition.read",
+      "agent": "TransitionAgent",
+      "implementation": "EI.Agents.CaseStageAgent",
+      "method": "ExecuteAsync",
+      "purpose": "coordination",
+      "mode": "read",
+      "requiresCallContext": true,
+      "instructionFile": "transition.v1.md",
+      "instructionSha256": "b3dd1c2e6e4b1df72d06a5773119e96a3e50d0c4ed77710ff812001507277ede",
+      "operations": [
+        "transition"
+      ],
+      "inputs": [
+        {
+          "name": "stage",
+          "clrType": "System.String",
+          "optional": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "command",
+          "clrType": "EI.Data.StageReadCommand",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "caseId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "caseId"
+            ]
+          }
+        }
+      ],
+      "outputClrType": "EI.Data.StageReadResult",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "knownAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decision": true
+        },
+        "required": [
+          "caseId",
+          "stage",
+          "knownAt",
+          "decision"
+        ]
+      }
+    }
+  ]
+}

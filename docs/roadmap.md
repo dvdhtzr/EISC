@@ -10,7 +10,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M1 | Domain model, rule engine (deadlines, consent) | `claude/m1-rules` | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | **Accepted and closed (#8)** |
-| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Authorized after final M3 closeout CI |
+| M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | Implementation checkpoints passed; final qualification pending |
 | M5 | React UI on real data | `claude/m5-ui` | Not started |
 | M6 | AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
@@ -343,6 +343,41 @@ The formal acceptance record above documents the verified evidence.
 
 **Branch:** `claude/m4-maf`
 
+**Approved specification clarification (2026-12-12):**
+Typed deterministic MAF executors, explicit tool references,
+versioned instructions and locked JSON input/output contracts
+are the approved non-model agent implementation pattern.
+Model-facing MAF function tools remain an M6 requirement.
+
+The user approved allocating complete signed offline corpus
+installation to M6, before model-backed drafting qualification,
+with release verification in M8.
+
+The M4 audit endpoint performs authorized integrity preflight;
+full packet construction, manifests and release remain in M7.
+
+All original authentication, transaction, replay, audit,
+historical preservation, tenant-isolation and local-only
+execution requirements remain unchanged.
+
+**Implementation and residual compliance checkpoint:**
+`01f5d09e6e90d611efd18e0c3d2eda02f96ebd51`
+
+The complete solution build, prior runtime regressions,
+closed-case approval guards, authorized stage replay,
+worker recovery exhaustion and administrative JSON guards
+passed. The 29-entry contract lock remains unchanged.
+Historical preservation passed 10000/10000 and tenant
+isolation passed 1000/1000.
+
+See `M4_IMPLEMENTATION_PLAN.md` and
+`M4_FINAL_COMPLIANCE_REVIEW.md`.
+
+M4 is not yet accepted. Fresh consolidated qualification,
+strict mutation regression, Linux socket tracing, all six
+required PR CI jobs and explicit user merge authorization
+remain mandatory.
+
 **Scope:**
 - `EI.Agents`: MAF agent classes per spec §5.1 (Intake, Evaluation, Staffing, Documentation, Billing, Revenue, Review, Transition, Audit).
 - Tool contracts per spec §5.2 (`CallContext`, idempotency, audit emit).
@@ -374,6 +409,27 @@ The formal acceptance record above documents the verified evidence.
 
 **Branch:** `claude/m6-drafting`
 
+**Approved additional milestone allocation (2026-12-12):**
+Implement and qualify the signed offline government-document
+corpus installer required by specification section 10 before
+model-backed drafting qualification.
+
+The installer must verify signatures and content integrity,
+reject untrusted or malformed bundles, preserve dated policy
+versions, install only approved content, produce auditable
+and replay-safe results, and operate without external
+runtime connectivity.
+
+M6 acceptance additionally requires successful signed
+synthetic corpus installation, negative signature and
+integrity probes, retained prior policy history, authorized
+import enforcement, deterministic replay, and offline
+indexing qualification.
+
+Model-facing MAF function tools are required for the
+authorized drafting path. They must not acquire independent
+authority to write clinical or financial records.
+
 **Scope:**
 - Ollama pulls pinned digests of `llama3.1:8b-instruct` and `nomic-embed-text` at install time (not runtime).
 - `DraftingAgent` tool-call shape; locked schema from M0.
@@ -404,6 +460,11 @@ The formal acceptance record above documents the verified evidence.
 ## M8 — Packaging, backup and air-gap release
 
 **Branch:** `claude/m8-release`
+
+The approved M6 signed corpus installer and corpus bundle
+must receive final offline release verification in M8.
+Verify the signature, trusted key, content hashes, manifest,
+installation reproducibility and offline operation.
 
 **Scope:**
 - `deploy/release.sh` producing a signed `.tar.gz` with images, model weights, current signed corpus bundle, migration tool, SHA-256SUMS.

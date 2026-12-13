@@ -47,7 +47,12 @@ DECLARE
         'event_request','synthetic_fixture',
         'revenue_evidence','revenue_line',
         'revenue_revision','revenue_request',
-        'revenue_payment','revenue_unit_consumption'
+        'revenue_payment','revenue_unit_consumption',
+        'draft_job','draft_decision','task_close_receipt',
+        'case_document_evidence','case_document_receipt','case_stage_evidence','staffing_action','stage_task_request',
+        'referral_admission_evidence','referral_admission_receipt','review_transition_action',
+        'authorization_change_approval','authorization_change_receipt','case_completion_action',
+        'workflow_job','workflow_attempt','workflow_result','administrative_boundary_receipt'
     ];
 BEGIN
     FOR i IN 1..1000 LOOP

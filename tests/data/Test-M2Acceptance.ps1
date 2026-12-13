@@ -14,10 +14,103 @@ $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = 'true'
 $env:DOTNET_NOLOGO = '1'
 
 function Run([string]$Exe,[string[]]$Arguments) {
-    & $Exe @Arguments
+    $IsSqlScript = (
+        $Exe -eq 'docker' -and
+        $Arguments[0] -eq 'exec' -and
+        $Arguments -contains 'psql' -and
+        $Arguments -contains '-f'
+    )
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Exe failed with exit $LASTEXITCODE."
+    if ($IsSqlScript) {
+        $Index = [Array]::IndexOf(
+            $Arguments, '-f'
+        ) + 1
+
+        $SqlFile = $Arguments[$Index]
+
+        $Name = [IO.Path]::GetFileNameWithoutExtension(
+            $SqlFile
+        )
+
+        $Log = Join-Path $EvidenceDirectory (
+            'sql-diagnostic-' + $Name + '.txt'
+        )
+
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & $Exe @Arguments 2>&1 |
+                ForEach-Object {
+                    $Line = $_.ToString()
+
+                    Add-Content -LiteralPath $Log `
+                        -Value $Line -Encoding UTF8
+
+                    Write-Output $Line
+                }
+
+            $ExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+
+        if ($ExitCode -ne 0) {
+            Write-Host "`n=== POSTGRESQL SCRIPT FAILURE ===" `
+                -ForegroundColor Red
+
+            Write-Host "SQL script: $SqlFile"
+
+            Get-Content -LiteralPath $Log -Tail 80 |
+                Out-Host
+
+            throw "PostgreSQL script $SqlFile failed with exit $ExitCode."
+        }
+
+        return
+    }
+
+    $IsLiveRunner = (
+        $Arguments.Count -gt 0 -and
+        $Arguments[-1] -like '*EI.Tests.Persistence.dll'
+    )
+
+    if ($IsLiveRunner) {
+        $Log = Join-Path `
+            $EvidenceDirectory 'live-runner-diagnostic.txt'
+
+        $PreviousPreference = $ErrorActionPreference
+
+        try {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+
+            & $Exe @Arguments 2>&1 |
+                ForEach-Object {
+                    $Line = $_.ToString()
+
+                    Add-Content -LiteralPath $Log `
+                        -Value $Line -Encoding UTF8
+
+                    Write-Host $Line
+                    Write-Output $Line
+                }
+
+            $ExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $PreviousPreference
+        }
+    } else {
+        & $Exe @Arguments
+        $ExitCode = $LASTEXITCODE
+    }
+
+    if ($ExitCode -ne 0) {
+        throw "$Exe failed with exit $ExitCode."
     }
 }
 
@@ -29,7 +122,7 @@ $EvidenceDirectory = (
 
 $PgImage = 'pgvector/pgvector:pg16'
 $BlobImage = 'eisc/minio:RELEASE.2025-10-15T17-29-55Z'
-$RunnerImage = 'mcr.microsoft.com/dotnet/runtime:9.0'
+$RunnerImage = 'mcr.microsoft.com/dotnet/aspnet:9.0'
 
 # Build MinIO from its pinned upstream source before starting
 # isolated runtime containers. Never pull an unofficial image.
@@ -403,6 +496,61 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M3_AUTHORIZATION_BALANCE_PASS',
         'M3_REVENUE_REPOSITORY_PASS',
         'M3_SHARED_SIBLING_ALLOCATION_PASS',
+        'M4_MAF_DOCUMENTATION_PERSISTENCE_PASS',
+        'M4_DISABLED_WORKER_PERSISTENCE_PASS',
+        'T04_HTTP_MAF_PASS',
+        'M4_E01_HTTP_MAF_PASS',
+        'M4_HTTP_TLS_AUTHORIZATION_PASS',
+        'M4_REVENUE_HTTP_HOLD_PASS',
+        'M4_REVENUE_HTTP_RELEASE_PASS',
+        'M4_REVENUE_HTTP_SUBMIT_PASS',
+        'M4_REVENUE_HTTP_CORRECT_PASS',
+        'M4_REVENUE_HTTP_REFRESH_PASS',
+        'M4_HTTP_TASK_LIFECYCLE_PASS',
+        'M4_HTTP_PLAN_PASS',
+        'M4_HTTP_CONSENT_PASS',
+        'M4_DOCUMENT_HISTORY_PASS',
+        'M4_DOCUMENT_AUTHORIZATION_ISOLATION_PASS',
+        'M4_T01_MAF_HTTP_PASS',
+        'M4_T02_MAF_HTTP_PASS',
+        'M4_T03_MAF_HTTP_PASS',
+        'M4_T07_MAF_HTTP_PASS',
+        'M4_OPERATIONAL_STAGE_ISOLATION_PASS',
+        'M4_SPECIALIZED_TASK_CLOSURE_PASS',
+        'M4_FIRST_VISIT_CORRECTION_REVIEW_PASS',
+        'M4_STAFFING_ACTIONS_PASS',
+        'M4_STAFFING_CORRECTION_REVIEW_PASS',
+        'M4_REFERRAL_TASK_SCHEDULE_PASS',
+        'M4_EVALUATION_FOLLOWUP_PASS',
+        'M4_REFERRAL_ADMISSION_PASS',
+        'M4_INITIAL_ASSIGNMENT_GUARD_PASS',
+        'M4_ADMISSION_TO_REFERRAL_CLOCK_PASS',
+        'M4_CHANGE_REQUEST_ROUTING_PASS',
+        'M4_TRANSITION_PLANNING_PASS',
+        'M4_PENDING_AUTHORIZATION_PRESERVATION_PASS',
+        'M4_AUTHORIZATION_APPROVAL_PASS',
+        'M4_AUTHORIZATION_BITEMPORAL_PASS',
+        'M4_AUTHORIZATION_INSERT_GUARD_PASS',
+        'M4_T10_APPROVED_CHANGE_PASS',
+        'M4_PRIOR_VISIT_LINK_PASS',
+        'M4_CPSE_NOTIFICATION_PASS',
+        'M4_PACKET_CONSENT_BINDING_PASS',
+        'M4_EI_CLOSURE_PASS',
+        'M4_CLOSURE_HISTORY_PASS',
+        'M4_CLOSED_CASE_GUARD_PASS',
+        'M4_DURABLE_WORKFLOW_ADMISSION_PASS',
+        'M4_DETERMINISTIC_WORKER_DISPATCH_PASS',
+        'M4_WORKFLOW_INTERRUPTION_RECOVERY_PASS',
+        'M4_WORKFLOW_REAUTHORIZATION_PASS',
+        'M4_WORKFLOW_STALE_CLAIM_PASS',
+        'M4_AUDIT_AGENT_BOUNDARY_PASS',
+        'M4_ADMINISTRATIVE_BOUNDARIES_PASS',
+        'M4_DEFERRED_EFFECT_ISOLATION_PASS',
+        'M4_PRIVILEGED_REQUEST_REPLAY_PASS',
+        'M4_CLOSED_CASE_APPROVAL_GUARD_PASS',
+        'M4_CLOSED_CASE_STAGE_REPLAY_PASS',
+        'M4_WORKFLOW_RECOVERY_LIMIT_PASS',
+        'M4_ADMINISTRATIVE_JSON_GUARD_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -434,6 +582,61 @@ GRANT eisc_runtime TO eisc_m2_probe;
         T09 = $true
         AuthorizationBalance = $true
         SharedSiblingAllocation = $true
+        M4DocumentationPersistence = $true
+        M4DisabledWorkerPersistence = $true
+        T04HttpMaf = $true
+        M4E01HttpMaf = $true
+        M4HttpTlsAuthorization = $true
+        M4RevenueHttpHold = $true
+        M4RevenueHttpRelease = $true
+        M4RevenueHttpSubmit = $true
+        M4RevenueHttpCorrect = $true
+        M4RevenueHttpRefresh = $true
+        M4HttpTaskLifecycle = $true
+        M4HttpPlan = $true
+        M4HttpConsent = $true
+        M4DocumentHistory = $true
+        M4DocumentAuthorizationIsolation = $true
+        M4T01MafHttp = $true
+        M4T02MafHttp = $true
+        M4T03MafHttp = $true
+        M4T07MafHttp = $true
+        M4OperationalStageIsolation = $true
+        M4SpecializedTaskClosure = $true
+        M4FirstVisitCorrectionReview = $true
+        M4StaffingActions = $true
+        M4StaffingCorrectionReview = $true
+        M4ReferralTaskSchedule = $true
+        M4EvaluationFollowup = $true
+        M4ReferralAdmission = $true
+        M4InitialAssignmentGuard = $true
+        M4AdmissionToReferralClock = $true
+        M4ChangeRequestRouting = $true
+        M4TransitionPlanning = $true
+        M4PendingAuthorizationPreservation = $true
+        M4AuthorizationApproval = $true
+        M4AuthorizationBitemporal = $true
+        M4AuthorizationInsertGuard = $true
+        M4T10ApprovedChange = $true
+        M4PriorVisitLink = $true
+        M4CpseNotification = $true
+        M4PacketConsentBinding = $true
+        M4EiClosure = $true
+        M4ClosureHistory = $true
+        M4ClosedCaseGuard = $true
+        M4DurableWorkflowAdmission = $true
+        M4DeterministicWorkerDispatch = $true
+        M4WorkflowInterruptionRecovery = $true
+        M4WorkflowReauthorization = $true
+        M4WorkflowStaleClaim = $true
+        M4AuditAgentBoundary = $true
+        M4AdministrativeBoundaries = $true
+        M4DeferredEffectIsolation = $true
+        M4PrivilegedRequestReplay = $true
+        M4ClosedCaseApprovalGuard = $true
+        M4ClosedCaseStageReplay = $true
+        M4WorkflowRecoveryLimit = $true
+        M4AdministrativeJsonGuard = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

@@ -51,6 +51,75 @@ TO eisc_runtime;
 GRANT INSERT ON event, audit_event, event_request
 TO eisc_runtime;
 
+-- M4: coordinator follow-up creation in the same transaction
+-- as its source event. No general task modification privilege.
+GRANT SELECT, INSERT ON task
+TO eisc_runtime;
+
+-- The database trigger independently requires the immutable
+-- closure receipt and the exact open-to-closed transition.
+GRANT UPDATE (status, closing_evidence_event_id) ON task
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON task_close_receipt
+TO eisc_runtime;
+
+-- Runtime cannot register its own signed evidence.
+GRANT SELECT ON
+    case_document_evidence, case_stage_evidence
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON staffing_action, stage_task_request
+TO eisc_runtime;
+
+GRANT SELECT ON referral_admission_evidence
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON referral_admission_receipt, review_transition_action
+TO eisc_runtime;
+
+GRANT SELECT ON authorization_change_approval
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON authorization_change_receipt
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON case_completion_action
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON
+    workflow_job, workflow_attempt, workflow_result
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON administrative_boundary_receipt
+TO eisc_runtime;
+
+-- Only the guarded open-to-closed transition is allowed.
+GRANT UPDATE (status) ON "case"
+TO eisc_runtime;
+
+-- Authorization inserts are constrained by the
+-- independently verified approval trigger.
+GRANT INSERT ON "authorization"
+TO eisc_runtime;
+
+-- Inserts are independently bound to the exact approved
+-- referral and fixed initial assignment scopes.
+GRANT INSERT ON "case", assignment
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON
+    plan, consent, case_document_receipt
+TO eisc_runtime;
+
+-- AI is disabled throughout M4.
+-- Runtime code cannot enqueue or modify a model job.
+GRANT SELECT ON draft_job, draft_decision
+TO eisc_runtime;
+
+GRANT INSERT ON draft_decision
+TO eisc_runtime;
+
 GRANT EXECUTE ON FUNCTION
     effective_as_of(text, timestamptz)
 TO eisc_runtime;

@@ -378,8 +378,8 @@ internal static partial class Program
                     ServiceId = "SVC-SC-001"
                 }));
 
-        var calculated = await repository.ExecuteAsync(
-            identity, create);
+        var calculated = await CreateRevenueThroughApiAsync(
+            admin, password, create);
 
         var expected04 = root
             .GetProperty("expected_results")
@@ -430,10 +430,30 @@ internal static partial class Program
         Check(validated.Line.State == "Validated",
             "Persisted validation failed.");
 
-        var released = await repository.ExecuteAsync(
-            identity,
+        // Qualify manual hold and subsequent authorized release
+        // through real HTTPS and MAF, using the existing line.
+        var manualHold = await ExecuteRevenueThroughApiAsync(
+            admin,
+            password,
             RevenueNext(
                 validated.Line,
+                "hold",
+                "M4-MANUAL-HOLD") with
+            {
+                Reason = "synthetic_manual_review"
+            });
+
+        Check(
+            manualHold.Line.State == "Held" &&
+            manualHold.Line.HoldReasons.Contains(
+                "synthetic_manual_review"),
+            "HTTP hold did not retain the review reason.");
+
+        var released = await ExecuteRevenueThroughApiAsync(
+            admin,
+            password,
+            RevenueNext(
+                manualHold.Line,
                 "release",
                 "M3-RELEASE",
                 "M3-ELIGIBILITY"));
@@ -463,19 +483,25 @@ internal static partial class Program
             "M3-ELIGIBILITY",
             "M3-SUBMISSION-APPROVAL");
 
-        // Concurrent retries, separate connections,
-        // one actual committed authorization consumption.
+        // The HTTP helper exercises three concurrent requests
+        // and verifies byte-stable responses and a single
+        // committed authorization consumption.
+        var submitted = await ExecuteRevenueThroughApiAsync(
+            admin, password, submit);
+
+        // Retain the established internal repository replay
+        // behavior after the HTTP operation has committed.
         var submissions = await Task.WhenAll(
             repository.ExecuteAsync(identity, submit),
             repository.ExecuteAsync(identity, submit));
 
         Check(
-            submissions.Count(r => r.Outcome == "Applied") == 1 &&
-            submissions.Count(r => r.Replayed) == 1,
-            "Concurrent submission replay was not atomic.");
-
-        var submitted = submissions.Single(
-            r => r.Outcome == "Applied");
+            submissions.All(r =>
+                r.Replayed &&
+                r.Line.Revision == submitted.Line.Revision &&
+                r.Line.SubmissionId ==
+                    submitted.Line.SubmissionId),
+            "Concurrent repository submission replay was not atomic.");
 
         Check(
             submitted.Line.State == "Submitted" &&
@@ -705,8 +731,8 @@ internal static partial class Program
             correctionId,
             newLine: "M3-CORRECTION");
 
-        var correction = await repository.ExecuteAsync(
-            identity, correct);
+        var correction = await ExecuteRevenueThroughApiAsync(
+            admin, password, correct);
 
         Check(
             correction.Line.State == "CorrectionReview" &&
@@ -841,12 +867,20 @@ internal static partial class Program
             new { numerator = 1, denominator = 1 },
             "M3-BALANCE-E01");
 
-        var refreshed = await repository.ExecuteAsync(
-            identity,
+        var refreshed = await ExecuteRevenueThroughApiAsync(
+            admin,
+            password,
             RevenueNext(
                 held.Line,
                 "refresh",
-                "M3-BALANCE-REFRESH"));
+                "M3-BALANCE-REFRESH") with
+            {
+                ServiceDate = new DateOnly(2026, 10, 27),
+                PolicyId = "SYNTHETIC-SC-BILLING",
+                PolicyVersion = 1,
+                RateId = "SYNTHETIC-RATE-V1",
+                RateVersion = 1
+            });
 
         Check(
             refreshed.Line.State == "Calculated" &&

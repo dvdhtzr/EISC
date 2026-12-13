@@ -73,15 +73,17 @@ services:
       dockerfile: deploy/Dockerfile.worker
     restart: unless-stopped
     environment:
+      Worker__ActorId: ${EISC_WORKER_ACTOR_ID:?set EISC_WORKER_ACTOR_ID in .env}
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__Db: Host=db;Database=${POSTGRES_DB:-eisc};Username=${POSTGRES_USER:-eisc};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RuntimeDb: ${EISC_RUNTIME_DB_CONNECTION:?set EISC_RUNTIME_DB_CONNECTION in .env}
+      Agency__Id: ${EISC_AGENCY_ID:?set EISC_AGENCY_ID in .env}
       Blobs__Endpoint: http://blobs:9000
       Ollama__Endpoint: http://ollama:11434
       Features__AiEnabled: "false"
     depends_on:
       db: { condition: service_healthy }
       blobs: { condition: service_healthy }
-      ollama: { condition: service_started }
+
     networks: [internal]
 
   web:
@@ -91,14 +93,20 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__Db: Host=db;Database=${POSTGRES_DB:-eisc};Username=${POSTGRES_USER:-eisc};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RuntimeDb: ${EISC_RUNTIME_DB_CONNECTION:?set EISC_RUNTIME_DB_CONNECTION in .env}
+      Agency__Id: ${EISC_AGENCY_ID:?set EISC_AGENCY_ID in .env}
       Blobs__Endpoint: http://blobs:9000
       Ollama__Endpoint: http://ollama:11434
       Agency__IanaTimeZone: ${AGENCY_IANA_TZ:-America/New_York}
+      Api__ServerCertificatePath: /run/eisc-tls/server.pfx
+      Api__ServerCertificatePassword: ${EISC_TLS_PASSWORD:?set EISC_TLS_PASSWORD in .env}
+      Api__ClientBindingsPath: /run/eisc-tls/client-bindings.json
       Features__AiEnabled: "false"
     depends_on:
       db: { condition: service_healthy }
       blobs: { condition: service_healthy }
+    volumes:
+      - ${EISC_TLS_DIRECTORY:-./certs}:/run/eisc-tls:ro
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
     networks: [internal]
