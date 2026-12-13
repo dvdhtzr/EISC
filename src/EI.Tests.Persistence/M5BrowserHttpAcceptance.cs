@@ -1156,6 +1156,9 @@ internal static partial class Program
 
                         Console.WriteLine("M5_EVALUATION_AUTHORIZATION_PASS");
                         Console.WriteLine("M5_EVALUATION_BLOCKER_PASS");
+                        await VerifyM5BrowserJourneyAsync(
+                            "evaluation-restricted",origin,
+                            "m5-evaluator",ePassword,billerSecret);
 
                         Check(!eInitial.GetProperty("consentAccess").GetBoolean()
                             && eInitial.GetProperty("consents").GetArrayLength()==0,
@@ -1193,6 +1196,9 @@ internal static partial class Program
                             "Consent scope incorrectly satisfied health evidence.");
 
                         Console.WriteLine("M5_EVALUATION_CONSENT_SCOPE_PASS");
+                        await VerifyM5BrowserJourneyAsync(
+                            "evaluation-scoped",origin,
+                            "m5-evaluator",ePassword,billerSecret);
 
                         var eCsrf = (await QRead(eClient,session))
                             .GetProperty("csrfToken").GetString()!;
@@ -1442,6 +1448,13 @@ internal static partial class Program
                             "Billing workspace audit integrity failed.");
 
                         Console.WriteLine("M5_BILLING_T05_HOLD_PASS");
+                        await VerifyM5BrowserJourneyAsync(
+                            "billing",origin,
+                            "m5-queue-biller",billerPassword,billerSecret);
+
+                        await VerifyM5BrowserFinancialAsync(
+                            admin,password,origin,
+                            billerPassword,billerSecret);
 
                         var dPath = qCase+"/ai/status";
                         var dDeepLink = qCase+"/ai/drafts/NONEXISTENT";
@@ -1751,6 +1764,55 @@ internal static partial class Program
                             new object(),rRejectedKey,"new",qCsrf),
                             HttpStatusCode.NoContent,"Rejected recovery not cleared.");
 
+                        if (Environment.GetEnvironmentVariable(
+                            "EISC_M5_BROWSER_EXCHANGE") is not null)
+                        {
+                            var uiEvents = await Count(
+                                admin,"SELECT count(*) FROM event");
+                            var uiTasks = await Count(
+                                admin,"SELECT count(*) FROM task");
+                            var uiJobs = await Count(
+                                admin,"SELECT count(*) FROM workflow_job");
+                            var uiAttempts = await Count(
+                                admin,"SELECT count(*) FROM workflow_attempt");
+                            var uiResults = await Count(
+                                admin,"SELECT count(*) FROM workflow_result");
+
+                            await VerifyM5BrowserJourneyAsync(
+                                "coordinator",origin,
+                                "synthetic-osc",
+                                assignedPassword,assignedSecret);
+
+                            Check(
+                                await Count(admin,
+                                    "SELECT count(*) FROM event")
+                                    == uiEvents + 2 &&
+                                await Count(admin,
+                                    "SELECT count(*) FROM task")
+                                    == uiTasks + 1,
+                                "Browser operation persistence mismatch.");
+
+                            Check(
+                                await Count(admin,
+                                    "SELECT count(*) FROM workflow_job")
+                                    == uiJobs &&
+                                await Count(admin,
+                                    "SELECT count(*) FROM workflow_attempt")
+                                    == uiAttempts &&
+                                await Count(admin,
+                                    "SELECT count(*) FROM workflow_result")
+                                    == uiResults,
+                                "AI-OFF journey generated workflow work.");
+
+                            Check(
+                                await True(admin,
+                                    "SELECT eisc_verify_audit_chain()"),
+                                "Browser journey audit integrity failed.");
+
+                            Console.WriteLine(
+                                "M5_BROWSER_COORDINATOR_PERSISTED_PASS");
+                        }
+
                         // A rejection following an earlier uncertain
                         // attempt does not prove the earlier outcome.
                         const string rUncertainKey="M5-RECOVERY-UNCERTAIN";
@@ -1781,6 +1843,180 @@ internal static partial class Program
                             "Recovery audit integrity failed.");
 
                         Console.WriteLine("M5_RECOVERY_SETTLEMENT_SAFETY_PASS");
+
+                        if (Environment.GetEnvironmentVariable(
+                            "EISC_M5_BROWSER_EXCHANGE") is not null)
+                        {
+                            var uncertainEvents = await Count(
+                                admin,"SELECT count(*) FROM event");
+
+                            var uncertainTasks = await Count(
+                                admin,"SELECT count(*) FROM task");
+
+                            var uncertainBefore =
+                                await RState(assignedClient);
+
+                            Check(
+                                uncertainBefore.GetProperty("state")
+                                    .GetString()=="attempted" &&
+                                uncertainBefore.GetProperty("requestKey")
+                                    .GetString()==rUncertainKey,
+                                "Required unresolved recovery fixture missing.");
+
+                            await VerifyM5BrowserJourneyAsync(
+                                "recovery-uncertain",
+                                origin,
+                                "synthetic-osc",
+                                assignedPassword,
+                                assignedSecret);
+
+                            var uncertainAfter =
+                                await RState(assignedClient);
+
+                            Check(
+                                uncertainAfter.GetProperty("state")
+                                    .GetString()=="attempted" &&
+                                uncertainAfter.GetProperty("requestKey")
+                                    .GetString()==rUncertainKey,
+                                "Browser incorrectly settled unresolved work.");
+
+                            Check(
+                                await Count(admin,
+                                    "SELECT count(*) FROM event")
+                                    ==uncertainEvents &&
+                                await Count(admin,
+                                    "SELECT count(*) FROM task")
+                                    ==uncertainTasks,
+                                "Uncertain browser retry created business work.");
+
+                            Console.WriteLine(
+                                "M5_BROWSER_UNCERTAIN_RECOVERY_PERSISTED_PASS");
+
+                            var securityStage = 0;
+
+                            await VerifyM5BrowserJourneyAsync(
+                                "security",
+                                origin,
+                                "m5-evaluator",
+                                ePassword,
+                                billerSecret,
+                                async action =>
+                                {
+                                    if (action=="revoke-assignment")
+                                    {
+                                        Check(
+                                            securityStage==0,
+                                            "Unexpected assignment checkpoint.");
+
+                                        Check(await True(admin,
+                                            """
+                                            SELECT count(*)=1
+                                            FROM assignment
+                                            WHERE agency_id='AGY-A'
+                                              AND id='M5-EVAL-ASSIGN'
+                                              AND agency_user_id='M5-EVALUATOR'
+                                              AND "end" IS NULL
+                                            """),
+                                            "Evaluator assignment fixture missing.");
+
+                                        // Disposable synthetic test only.
+                                        // Do not modify runtime privileges.
+                                        await Execute(admin,
+                                            """
+                                            UPDATE assignment
+                                            SET "end"=clock_timestamp()
+                                            WHERE agency_id='AGY-A'
+                                              AND id='M5-EVAL-ASSIGN'
+                                              AND agency_user_id='M5-EVALUATOR'
+                                              AND "end" IS NULL
+                                            """);
+
+                                        Check(await True(admin,
+                                            """
+                                            SELECT count(*)=1
+                                            FROM assignment
+                                            WHERE agency_id='AGY-A'
+                                              AND id='M5-EVAL-ASSIGN'
+                                              AND "end"<=clock_timestamp()
+                                            """),
+                                            "Assignment revocation not persisted.");
+
+                                        securityStage=1;
+                                    }
+                                    else if (action=="expire-session")
+                                    {
+                                        Check(
+                                            securityStage==1,
+                                            "Unexpected session checkpoint.");
+
+                                        Check(await True(admin,
+                                            """
+                                            SELECT count(*)>=1
+                                            FROM browser_session
+                                            WHERE agency_id='AGY-A'
+                                              AND actor_id='M5-EVALUATOR'
+                                              AND revoked_at IS NULL
+                                              AND last_seen_at+
+                                                  interval '30 minutes'>
+                                                  clock_timestamp()
+                                            """),
+                                            "Active evaluator session missing.");
+
+                                        // Backdate only the disposable evaluator
+                                        // sessions to exercise real idle expiry.
+                                        // No clock mocking or forged API response.
+                                        await Execute(admin,
+                                            """
+                                            UPDATE browser_session
+                                            SET created_at=LEAST(
+                                                    created_at,
+                                                    clock_timestamp()-
+                                                        interval '32 minutes'),
+                                                last_seen_at=
+                                                    clock_timestamp()-
+                                                        interval '31 minutes'
+                                            WHERE agency_id='AGY-A'
+                                              AND actor_id='M5-EVALUATOR'
+                                              AND revoked_at IS NULL
+                                              AND absolute_expires_at>
+                                                  clock_timestamp()
+                                            """);
+
+                                        Check(await True(admin,
+                                            """
+                                            SELECT count(*)=0
+                                            FROM browser_session
+                                            WHERE agency_id='AGY-A'
+                                              AND actor_id='M5-EVALUATOR'
+                                              AND revoked_at IS NULL
+                                              AND absolute_expires_at>
+                                                  clock_timestamp()
+                                              AND last_seen_at+
+                                                  interval '30 minutes'>
+                                                  clock_timestamp()
+                                            """),
+                                            "Evaluator idle expiry not established.");
+
+                                        securityStage=2;
+                                    }
+                                    else
+                                    {
+                                        throw new InvalidOperationException(
+                                            "Unknown security checkpoint.");
+                                    }
+                                });
+
+                            Check(
+                                securityStage==2,
+                                "Browser security checkpoints incomplete.");
+
+                            Check(await True(admin,
+                                "SELECT eisc_verify_audit_chain()"),
+                                "Security qualification damaged audit chain.");
+
+                            Console.WriteLine(
+                                "M5_BROWSER_INTERACTIVE_SECURITY_PERSISTED_PASS");
+                        }
                     }
                 }
                 finally
