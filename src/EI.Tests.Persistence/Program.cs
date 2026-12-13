@@ -95,12 +95,19 @@ internal static partial class Program
             "SELECT set_config('eisc.agency_id','AGY-A',false)");
 
         await VerifySeedAsync(admin);
+
+        if (Environment.GetEnvironmentVariable("EISC_M5_AUTH_ONLY") == "1")
+        {
+            await VerifyM5BrowserAuthenticationAsync(admin,password);
+            return;
+        }
         await VerifyBlobsAsync(admin);
         await VerifyRepositoryAsync(admin, password);
         await VerifyT02Async(admin);
         await VerifyRevenueAsync(admin, password);
         await VerifySiblingAllocationAsync(admin, password);
         await VerifyM4DocumentationAsync(admin, password);
+        await VerifyM5BrowserAuthenticationAsync(admin,password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),

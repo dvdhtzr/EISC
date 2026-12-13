@@ -551,6 +551,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_CLOSED_CASE_STAGE_REPLAY_PASS',
         'M4_WORKFLOW_RECOVERY_LIMIT_PASS',
         'M4_ADMINISTRATIVE_JSON_GUARD_PASS',
+        'M5_BROWSER_AUTH_PERSISTENCE_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {

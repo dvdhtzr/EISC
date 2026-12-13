@@ -509,3 +509,34 @@ Remaining M5.2 work:
 
 M5.2A is a source and targeted-test checkpoint only.
 The M5.2 work package and M5 milestone remain open.
+
+## M5.2B1 - Persistent authentication boundary
+
+Qualified with a disposable isolated PostgreSQL instance:
+
+- Agency-scoped challenge, TOTP replay, throttle and session tables.
+- Least-privilege runtime grants.
+- Password and MFA attempt admission.
+- Three-minute single-use challenges.
+- Atomic OTP replay rejection.
+- Opaque token digests.
+- CSRF binding.
+- 30-minute idle session expiry.
+- Eight-hour absolute session expiry.
+- Explicit logout.
+- Current account and credential binding.
+- Active-session tenant isolation.
+- Authentication audit-chain integrity.
+
+The existing full persistence runner also invokes the new acceptance.
+
+No production account provisioned and no browser/API route enabled.
+
+Remaining M5.2B work includes operator provisioning, external key
+management, durable invalidation on account lifecycle changes,
+session/challenge retention, same-origin/CSRF HTTP composition,
+trusted CallContext integration and explicit authorization policies.
+
+Full prior regression gates remain scheduled for M5.5.
+
+This checkpoint is not milestone acceptance.

@@ -112,6 +112,23 @@ GRANT SELECT, INSERT ON
     plan, consent, case_document_receipt
 TO eisc_runtime;
 
+-- M5: no account, role or assignment modification privilege.
+-- Authentication tokens are immutable except for lifecycle transitions.
+GRANT SELECT, INSERT ON browser_auth_throttle, browser_totp_replay,
+    browser_auth_challenge, browser_session TO eisc_runtime;
+
+GRANT UPDATE (window_start,attempts)
+    ON browser_auth_throttle TO eisc_runtime;
+
+GRANT UPDATE (last_step)
+    ON browser_totp_replay TO eisc_runtime;
+
+GRANT UPDATE (consumed_at)
+    ON browser_auth_challenge TO eisc_runtime;
+
+GRANT UPDATE (last_seen_at,revoked_at)
+    ON browser_session TO eisc_runtime;
+
 -- AI is disabled throughout M4.
 -- Runtime code cannot enqueue or modify a model job.
 GRANT SELECT ON draft_job, draft_decision
