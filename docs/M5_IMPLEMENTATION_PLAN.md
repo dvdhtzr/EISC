@@ -1,0 +1,469 @@
+# M5 - Coordinated React product implementation
+
+## Baseline and authority
+
+Accepted main:
+a2b0a70c4c1f777486cd1c29cf7fd06048c58783
+
+Authorized branch: claude/m5-ui
+
+Final accepted M4 CI: 49106883369.
+
+M0-M4 are formally accepted and closed.
+
+The local M5 baseline checkpoint passed with 22 required
+source files and 200 tracked files inventoried.
+
+The specification, approved roadmap and retained M4
+compliance review remain authoritative.
+
+These work packages subdivide M5. They do not amend
+milestone scope or waive any acceptance criterion.
+
+The original 28-page brief was not available in the
+repository or retrieved file materials. Its pp. 25-28
+walkthrough remains an explicit acceptance dependency.
+Do not claim visual fidelity or complete manual acceptance
+without reviewing the original material.
+
+## Product objectives
+
+Create a cohesive, responsive operational application
+for coordinators, evaluators, supervisors and billers.
+
+The interface must answer:
+
+1. What is happening?
+2. What needs my attention?
+3. What can I do next?
+
+Keep implementation machinery out of the primary user
+experience. Prefer a unified workspace with consistent
+navigation, meaningful priorities and contextual actions.
+
+Design language:
+
+- Calm, professional, restrained visual hierarchy.
+- Responsive navigation and readable content.
+- Locally available system fonts and bundled assets.
+- Accessible controls, keyboard navigation and focus.
+- Consistent loading, empty, error and conflict states.
+- Explicit distinction between blocked, pending and done.
+- Progressive disclosure of evidence and technical detail.
+- No misleading optimistic clinical or financial success.
+- No fabricated patients, workflow outcomes or draft text.
+
+Every screen displays authoritative agency identity,
+applicable case identity, synthetic status and AI status.
+
+AI remains OFF throughout M5.
+
+## M5.1 - Inventory and product design
+
+Baseline source review establishes:
+
+- React 18, TypeScript, Vite and React Router 6.
+- Five existing placeholder application routes.
+- Existing Docker image copies web/dist into wwwroot.
+- ApiHost exposes certificate-authenticated M4 operations.
+- Browser sessions and static hosting require integration.
+- CallContextAuthenticator derives account identity from
+  a mapped transport certificate and current active roles.
+- CallContext currently recognizes coordination, billing,
+  audit and administration purposes.
+- ScopedEventRepository requires coordinator identity,
+  active events assignment and additional stage scopes.
+- Evaluation stage reads exist but use coordinator context.
+- ScopedRevenueRepository already supports authorized
+  financial reads, revisions and correction lineage.
+- Existing case history preserves known-at snapshots.
+- Runtime database privileges are explicitly provisioned.
+- Queue and browser-specific projections are required.
+
+Retain existing application and test infrastructure.
+
+The following architecture is the implementation target,
+subject to detailed contract verification within each
+coordinated work package.
+
+## M5.2 - Secure application foundation
+
+### Authentication
+
+Preserve the accepted M4 certificate path and its existing
+transport validation, account mapping and purpose checks.
+
+Add browser authentication using:
+
+- Argon2id with explicit, reviewed parameters and random salt.
+- TOTP MFA with bounded clock tolerance and replay rejection.
+- Expiring, single-use pre-authentication challenges.
+- Rate limits for password and MFA attempts.
+- Generic authentication failures without account enumeration.
+- High-entropy opaque session identifiers.
+- Server-side session records containing token hashes,
+  account binding, expiry and revocation state.
+- Secure, HttpOnly, SameSite=Strict session cookies.
+- Session rotation following successful MFA.
+- Idle and absolute expiry, logout and invalidation.
+- Current account status and role validation.
+- Server-validated CSRF tokens for browser state changes.
+- Same-origin validation, including login and logout.
+- No credentials or sensitive records in localStorage.
+
+Select and pin suitable local dependency versions after
+reviewing compatibility, security and licensing.
+
+Keep credential verification separate from existing
+role-resolution operations.
+
+Protect TOTP secrets with locally managed encryption keys
+stored outside the database and source repository.
+
+Do not store credentials, tokens or clinical data in logs.
+
+Provision administrator and synthetic test accounts through
+an explicit operator-controlled mechanism. Never install
+a shared default production password or TOTP seed.
+
+### Trusted identity and authorization
+
+Browser-supplied identity, role, agency and assignment
+values must never be authoritative.
+
+Only trusted hosting and authentication components may
+construct authenticated execution contexts.
+
+Both authentication paths must converge on current
+server-derived account identity and explicit purpose checks.
+
+Preserve the existing certificate-only path for accepted
+M4 clients. A failed authentication attempt must not fall
+back silently to another identity mechanism.
+
+Reject ambiguous credential combinations.
+
+A session must not acquire the certificate identity of
+another actor or a worker principal.
+
+All protected repository operations retain agency,
+account, role, assignment, purpose and record checks.
+
+Add evaluator-specific authorization and narrowly scoped
+evaluation reads/actions. Do not grant general coordinator
+event-writing privileges to evaluators.
+
+Define supervisor and biller permissions explicitly.
+Administrator status alone does not imply clinical access.
+
+Implement spec section 9 emergency access through an
+explicit, justified, time-limited and case-scoped grant.
+
+Audit grant creation, revocation, expiry disposition and
+every use. Do not silently bypass consent, verified evidence,
+financial safeguards or independent reviewer requirements.
+
+Resolve exact emergency-access permissions against the
+specification before enabling an operational path.
+
+### Persistence
+
+Use explicit migrations and least-privilege runtime grants.
+
+Do not change the existing shared-runtime-principal
+acceptance boundary or represent it as per-user database
+authentication.
+
+Extend schema-owner and privilege checks to new protected
+tables. Preserve RLS, transaction and audit invariants.
+
+Authentication tables must not become a generic mechanism
+for modifying roles, assignments or verified evidence.
+
+### HTTPS and browser routing
+
+Use the existing HTTPS application boundary.
+
+Serve locally built React assets and explicit SPA routes.
+Implement a dedicated same-origin browser API namespace,
+provisionally /api, without removing or breaking existing
+M4 certificate-authenticated API routes.
+
+Keep browser JSON endpoints, SPA fallbacks, health/status
+and existing transport-authenticated operations distinct.
+
+API errors must not fall through to index.html.
+
+Protect sensitive responses from browser caching.
+Set appropriate local-only security headers and CSP.
+Do not use CDN resources, tracking or telemetry.
+
+Keep loopback binding as the default. Agency LAN exposure
+must be deliberate and HTTPS-protected, preserving the
+internal-only Compose network and egress restrictions.
+
+### Application shell
+
+Build one shared authenticated application shell.
+
+- Agency and user context derived from the server.
+- Role-appropriate navigation.
+- Current case breadcrumb where applicable.
+- Persistent authoritative AI-OFF and synthetic indicators.
+- Login, MFA, session-expired and forbidden states.
+- Accessible sign-out.
+- Reusable form, status, evidence and error components.
+
+Do not expose inactive functionality through misleading
+navigation or mock operational screens.
+
+M5.2 checkpoint:
+Targeted authentication, authorization and API routing
+tests; preservation of existing certificate behavior;
+frontend build and application shell integration.
+
+## M5.3 - Operational workflows
+
+### Queue: /queue
+
+Provide authorized agency-scoped work projections.
+
+Scope all results to the current actor's permitted
+assignments and roles. Agency scope alone is insufficient.
+
+Display:
+
+- Open work and meaningful due dates.
+- Deadline basis and urgency.
+- Blocked work and actionable reasons.
+- Independent service status.
+- Assignment and case reference.
+- Clear navigation to the appropriate workflow.
+
+Prioritize server-derived deadlines and existing workflow
+results. Do not introduce a client-side clinical rule engine.
+
+### Coordinator: /cases/:caseId/coordinator
+
+Reuse existing case history, staffing, intake and
+documentation operations.
+
+Display relevant case context, next action, independent
+service status, contact history and follow-up commitments.
+
+Integrate the existing event-and-follow-up operation.
+
+Use committed event and task results as the source of
+success. Preserve append-only corrections, source binding
+and evidence requirements.
+
+Task closure must use existing verified closing evidence
+and authorized repository operations.
+
+### Evaluation: /cases/:caseId/evaluation
+
+Reuse deterministic evaluation rules and verified evidence
+boundaries with explicit evaluator authorization.
+
+Display:
+
+- Packet readiness and missing requirements.
+- Consent purpose and scope.
+- Verified evidence and appropriate provenance.
+- Existing follow-up commitments.
+- Permitted next actions.
+
+Distinguish reported facts from independently verified
+evidence.
+
+Missing evidence remains a blocker. Do not permit an
+evaluator or coordinator to self-assert independent
+verification or fabricate a signed clinical record.
+
+New evaluation projections and actions must be separately
+authorized at all relevant execution layers.
+
+M5.3 checkpoint:
+Real persisted DEMO-001 journeys, case-scoped authorization,
+event/task atomicity, evaluation blocker preservation and
+independent service-state behavior.
+
+## M5.4 - Billing and AI-OFF workflows
+
+### Billing: /billing/lines/:lineId
+
+Reuse ScopedRevenueRepository and accepted billing and
+revenue MAF workflows.
+
+Resolve the line's case and service through a scoped,
+server-authorized lookup. Do not trust client-supplied
+ownership relationships.
+
+Display actual authoritative values:
+
+- Computed and counted minutes.
+- Units, amount and applicable policy/rate identity.
+- Calculation evidence and hold reasons.
+- Submission and payment state.
+- Original paid record and correction lineage.
+- Corrected amount and difference.
+- Authorized correction/review actions.
+
+Preserve T04, T05, T06 and T09 semantics.
+
+Do not overwrite paid history, recalculate amounts in
+JavaScript or initiate actual financial transmission.
+
+A recorded correction is not an external claim or payment.
+
+### Draft review: /cases/:caseId/ai/drafts/:draftId
+
+Provide the required protected route and safe AI-OFF state.
+
+Validate case authorization before returning case details.
+
+Do not fabricate an existing draft, source citation,
+AI response or review outcome.
+
+Return the user to an appropriate structured workflow.
+
+No model calls, model job enqueueing or AI enablement.
+
+Retain M6 ownership of signed corpus installation,
+model-facing tools, actual draft creation, sentence review,
+validation and T11.
+
+M5.4 checkpoint:
+Actual correction lineage, immutable payment history,
+authorization and disabled-AI browser behavior.
+
+## Shared browser/API interaction contract
+
+All business writes preserve the existing Idempotency-Key
+and If-Match requirements.
+
+Use stable request identities for deliberate retries.
+Do not silently generate new keys after an ambiguous result.
+
+Read authoritative versions and refresh upon stale writes.
+
+Clearly communicate conflicts, unavailable evidence and
+failed submissions without losing unsaved form input.
+
+Never report success before authoritative commit.
+
+Return minimal authorized projections, not unrestricted
+database records.
+
+Preserve business-effective and system-known timestamps.
+Use the agency time zone for appropriate local presentation.
+
+Do not expose implementation internals, raw exceptions,
+SQL errors or credentials to the browser.
+
+## M5.5 - Consolidated qualification
+
+Run actual HTTPS browser journeys on persisted DEMO-001.
+
+Retain all original roadmap gates:
+
+1. Manual demonstration of the original pp. 25-28
+   walkthrough, with the approved M6 boundary explicit.
+2. Lighthouse offline verification of no third-party calls.
+3. Playwright smoke recording of the four required screens,
+   with any outbound request failing qualification.
+4. All five routes implemented in their approved scope.
+
+Missing original brief material remains an explicit
+acceptance dependency. Do not claim a completed walkthrough
+from substitute requirements or conceptual screenshots.
+
+Exercise positive and negative security cases:
+
+- Valid password and TOTP login.
+- Invalid password, invalid or replayed OTP.
+- Challenge and session expiration.
+- Logout, revocation and disabled accounts.
+- Missing or invalid CSRF tokens.
+- Cross-origin browser mutations.
+- Forged actor, agency and role information.
+- Invalid, expired or ambiguous certificate authentication.
+- Cross-case and unauthorized-role access.
+- Assignment revocation and emergency access audit.
+- Browser refresh and deep-link navigation.
+- Sensitive response caching and outbound request rejection.
+
+Exercise actual operational outcomes:
+
+- Coordinator queue and contact documentation.
+- Atomic event and follow-up creation.
+- Independent service state.
+- Evaluation packet blocker and consent scope.
+- T04 billing: 16 minutes, two SC units, 38.18 USD.
+- T06 original paid amount and correction lineage.
+- T09 stable replay and conflicting reuse.
+- AI OFF and zero model calls.
+
+Capture sanitized screenshots, browser test results,
+request-denial evidence and qualification reports.
+
+Pin browser/test dependencies and prepare them as
+development-time assets. Runtime must not require downloads.
+
+Preserve every M0-M4 regression gate, including:
+
+- Applicable T01-T10.
+- Strict Stryker.NET 4.16.0 actual kill rate >=80%.
+- All eight required rule mutation modules.
+- 10000 historical preservation pairs.
+- 1000 tenant-isolation probes.
+- Live PostgreSQL and MinIO persistence.
+- Linux socket-traced air-gap qualification.
+- Existing worker and authorization safeguards.
+- All six mandatory CI jobs.
+
+No weakening of fixtures, thresholds, mutation scope,
+security checks or acceptance methodology.
+
+Run targeted checks during implementation and consolidate
+expensive full qualification at the milestone boundary.
+
+## Later milestones and retained limitations
+
+M6: signed corpus installation, local Ollama drafting,
+model-facing tools, validators and T11.
+
+M7: complete audit packet, hash manifest, authorized
+release, retention and parent inspection.
+
+M8: signed offline release, backup/restore, installation,
+security, provenance, licensing and corpus verification.
+
+Retain the existing .NET 9 baseline without claiming
+production support readiness.
+
+Retain MinIO release-review requirements, shared trusted
+database principal, bounded worker recovery and the
+allowlisted deterministic background operation scope.
+
+No production claim transmission, payment initiation,
+external notifications or external runtime connectivity.
+
+## Operational checkpoints
+
+- M5_BASELINE_PASS: verified.
+- M5_PLAN_RECORDED: documentation checkpoint only.
+- M5.2: pending.
+- M5.3: pending.
+- M5.4: pending.
+- M5.5: pending.
+
+Do not represent checkpoint success as milestone acceptance.
+
+Use repository-controlled implementation and evidence.
+Retain completed checkpoints and stop on substantive failure.
+
+Do not merge or formally close M5 without the user's
+explicit authorization following consolidated qualification.
+
+Assisted-by: ChatGPT (OpenAI)

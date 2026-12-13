@@ -435,6 +435,17 @@ authorized.
 
 ## M5 — React UI on real data
 
+**Implementation status (2026-12-13):** Local baseline
+verification passed at the accepted M4 main commit.
+The coordinated [M5 implementation plan](M5_IMPLEMENTATION_PLAN.md)
+defines the product experience, secure browser foundation,
+operational workflows and consolidated qualification.
+M5 is not yet accepted. Original acceptance criteria,
+M4 regression gates and the M6 AI boundary remain unchanged.
+The original product brief is currently unavailable;
+its walkthrough remains an explicit acceptance dependency.
+
+
 **Branch:** `claude/m5-ui`
 
 **Scope:**

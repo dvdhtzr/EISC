@@ -1,5 +1,23 @@
 # EISC Handoff Prompt
 
+## Current M5 implementation checkpoint
+
+M5 baseline verification passed on `claude/m5-ui`.
+
+Read `docs/M5_IMPLEMENTATION_PLAN.md` before implementing
+any M5 application changes. It is the coordinated
+implementation plan subordinate to the specification
+and approved roadmap.
+
+Next work package: M5.2, secure application foundation.
+M5.1 planning is recorded; application implementation
+and qualification remain pending.
+
+The original product brief is currently unavailable.
+Do not waive its manual walkthrough requirement.
+AI remains OFF. All prior acceptance gates remain in force.
+
+
 > Paste the fenced block below into a fresh Claude Code (or any coding-agent) session attached to this repository. It is self-contained: the agent orients from the repo's own docs, picks up the next milestone from the roadmap, and keeps working within the constraints the user already set.
 >
 > **Keep this file current.** Each milestone PR must regenerate the "Current state" and "Next task" sections below so pasting the prompt is always accurate.
