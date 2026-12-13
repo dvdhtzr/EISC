@@ -1,4 +1,5 @@
 using EI.Agents;
+using EI.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -9,6 +10,7 @@ internal static partial class CoordinatorBrowserEndpoints
     private static async Task<IResult> WriteAsync(
         HttpContext http,
         BrowserCallContextAuthenticator authenticator,
+        ScopedEventRepository recovery,
         Func<CallContext,WriteIdentity,
             CancellationToken,Task<IResult>> operation)
     {
@@ -40,6 +42,9 @@ internal static partial class CoordinatorBrowserEndpoints
             }
 
             var write = ApiHost.ReadWriteIdentity(http);
+
+            await MutationRecoveryEndpoints.RequireNoPendingAsync(
+                recovery,context,http.RequestAborted);
 
             return await operation(
                 context,write,http.RequestAborted);

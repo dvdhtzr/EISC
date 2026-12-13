@@ -804,3 +804,93 @@ Existing authorization and committed receipt semantics
 must remain authoritative.
 
 AI remains OFF.
+
+## Shared durable mutation recovery - R1
+
+Status: IMPLEMENTATION IN PROGRESS
+
+The server-side journal retains at most one outstanding browser
+mutation per agency and authenticated actor.
+
+Preparation freezes the original operation, payload, request
+identity and expected revision before business execution.
+
+Current role and case assignment are independently revalidated.
+The existing business agents and committed idempotency receipts
+remain authoritative.
+
+Recovery states:
+- prepared
+- attempted
+- confirmed
+- rejected
+
+Uncertain attempts remain unresolved until authoritative settlement.
+A later rejection does not establish that an earlier uncertain
+attempt failed. Unresolved entries cannot be deleted.
+
+Terminal entries are removed only after explicit acknowledgement.
+Audit records retain request hashes, not unrestricted payloads.
+
+No clinical or financial request payload is persisted in browser
+local storage. No automatic execution following sign-in.
+
+R2: authenticated recovery API and existing workflow integration.
+R3: shared browser recovery interface.
+R4: consolidated recovery qualification.
+
+AI remains OFF.
+
+## Shared durable mutation recovery - R1 through R4
+
+Status: SCOPED QUALIFICATION PASSED
+
+Acceptance marker: M5_DURABLE_RECOVERY_PASS
+
+All 40 required live acceptance markers passed.
+
+Qualified implementation tree:
+224ee1db7ce7731b6f400f18dd2cde84b8427bc1
+
+Evidence directory under LOCALAPPDATA:
+EISC-M5Acceptance/M5-Recovery-7109ccd83313-e32b4bf1163f4f60ad654be62b70737d
+
+Live acceptance SHA256:
+0AD8ED01D8DD81CA964EE67D1A480FBCC842081DDE6422831357DB7946C8AECA
+
+Qualified capabilities:
+- Durable PostgreSQL mutation journal.
+- Restricted runtime privileges and tenant isolation.
+- Authenticated recovery preparation and execution.
+- Immutable request identity, payload and expected revision.
+- One outstanding recovery request per actor and agency.
+- Prevention of direct-write bypass.
+- Existing clinical and financial agents reused.
+- Committed contact, task and correction receipt replay.
+- Persistence across repository recreation.
+- Single-host concurrent execution serialization.
+- Definite rejection distinguished from uncertain execution.
+- Unresolved submission deletion prohibited.
+- Explicit acknowledgement of terminal outcomes.
+- Audit chain integrity.
+- All 35 preceding acceptance markers retained.
+
+Production React and Release .NET builds passed.
+The recovery migration was applied to isolated PostgreSQL.
+MinIO verification and container cleanup passed.
+
+The React recovery interface is implemented.
+Actual browser restart and reauthentication journeys
+remain subject to M5.5 interactive acceptance.
+
+Simulated interrupted settlement is not an actual browser
+or API process crash test.
+
+Multi-host concurrency is not qualified.
+No production deployment or full M5 acceptance is claimed.
+
+Next: M5.5 consolidated interactive browser and regression
+qualification, followed by independent evidence review.
+
+Preserve all original acceptance criteria.
+AI remains OFF.

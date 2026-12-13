@@ -1501,6 +1501,286 @@ internal static partial class Program
                             "Draft availability audit integrity failed.");
 
                         Console.WriteLine("M5_DRAFTING_DISABLED_NO_WORK_PASS");
+
+                        const string rPath = "/api/workspace/recovery";
+
+                        async Task<JsonElement> RState(HttpClient client) =>
+                            (await QRead(client,rPath)).GetProperty("pending");
+
+                        Check((await RState(assignedClient)).ValueKind==
+                            JsonValueKind.Null,"Unexpected pending recovery.");
+
+                        await Expect(Send(anonymous,HttpMethod.Get,rPath),
+                            HttpStatusCode.Unauthorized,"Anonymous recovery access.");
+
+                        await Expect(Send(eClient,HttpMethod.Get,rPath),
+                            HttpStatusCode.Forbidden,"Evaluator recovery access.");
+
+                        var rBody = new {
+                            path=qContactPath,
+                            payload=qContact
+                        };
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            rBody,qContactKey,"new",null),
+                            HttpStatusCode.Forbidden,"Recovery CSRF bypass.");
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            rBody,qContactKey,null,qCsrf),
+                            (HttpStatusCode)428,"Recovery version bypass.");
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            new {
+                                path="/api/workspace/cases/UNASSIGNED/contacts",
+                                payload=qContact
+                            },"M5-RECOVERY-UNASSIGNED","new",qCsrf),
+                            HttpStatusCode.Forbidden,"Cross-case recovery accepted.");
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            new { path="/api/auth/logout",payload=qContact },
+                            "M5-RECOVERY-FORBIDDEN","new",qCsrf),
+                            HttpStatusCode.BadRequest,"Unsupported recovery target.");
+
+                        var rEvents = await Count(admin,"SELECT count(*) FROM event");
+                        var rTasks = await Count(admin,"SELECT count(*) FROM task");
+
+                        var rPrepared = (await QWrite(
+                            rPath+"/prepare",rBody,qContactKey,"new"))
+                            .GetProperty("pending");
+
+                        Check(rPrepared.GetProperty("state").GetString()=="prepared" &&
+                            rPrepared.GetProperty("attempts").GetInt32()==0 &&
+                            rPrepared.GetProperty("requestKey").GetString()==qContactKey &&
+                            !rPrepared.TryGetProperty("payload",out _),
+                            "Invalid recovery preparation projection.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")==rEvents &&
+                            await Count(admin,"SELECT count(*) FROM task")==rTasks,
+                            "Preparation executed business work.");
+
+                        Check((await RState(billerClient)).ValueKind==
+                            JsonValueKind.Null,"Another actor's pending request disclosed.");
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            rBody,"M5-REPLACEMENT","new",qCsrf),
+                            HttpStatusCode.Conflict,"Replacement preparation accepted.");
+
+                        await Expect(QPost(assignedClient,rPath+"/prepare",
+                            new { path=qContactPath,payload=qChangedContact },
+                            qContactKey,"new",qCsrf),
+                            HttpStatusCode.Conflict,"Frozen recovery payload changed.");
+
+                        await Expect(QPost(assignedClient,qContactPath,
+                            qContact,"M5-DIRECT-BYPASS","new",qCsrf),
+                            HttpStatusCode.Conflict,"Direct write bypassed recovery.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),qContactKey,"new",qCsrf),
+                            HttpStatusCode.Conflict,"Unresolved recovery cleared.");
+
+                        Console.WriteLine("M5_RECOVERY_ISOLATION_PASS");
+                        Console.WriteLine("M5_RECOVERY_IMMUTABILITY_PASS");
+
+                        // Synthetic interruption at the durable attempt
+                        // boundary. The original contact receipt already
+                        // exists from the qualified coordinator scenario.
+                        var rRepo = new EI.Data.ScopedEventRepository(
+                            Connection("eisc_m2_probe",password),Agency);
+
+                        var rIdentity = new EI.Data.RepositoryIdentity(
+                            Agency,"OSC-001","mutation_recovery");
+
+                        await rRepo.BeginRecoveryAsync(rIdentity,qContactKey);
+
+                        var rReopened = new EI.Data.ScopedEventRepository(
+                            Connection("eisc_m2_probe",password),Agency);
+
+                        var rRetained = await rReopened.ReadRecoveryAsync(rIdentity);
+
+                        Check(rRetained is not null &&
+                            rRetained.State=="attempted" &&
+                            rRetained.Attempts==1 &&
+                            rRetained.RequestKey==qContactKey,
+                            "Recovery lost across repository recreation.");
+
+                        var rReplay = await QWrite(rPath+"/execute",
+                            new object(),qContactKey,"new");
+
+                        Check(rReplay.GetProperty("event").GetProperty("id")
+                            .GetString()==qEventId &&
+                            await Count(admin,"SELECT count(*) FROM event")==rEvents &&
+                            await Count(admin,"SELECT count(*) FROM task")==rTasks,
+                            "Interrupted contact replay duplicated business work.");
+
+                        var rConfirmed = await RState(assignedClient);
+
+                        Check(rConfirmed.GetProperty("state").GetString()=="confirmed" &&
+                            rConfirmed.GetProperty("attempts").GetInt32()==2,
+                            "Replayed request was not settled.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),qContactKey,"new",qCsrf),
+                            HttpStatusCode.NoContent,"Confirmed recovery not cleared.");
+
+                        Check((await RState(assignedClient)).ValueKind==
+                            JsonValueKind.Null,"Acknowledgement not persisted.");
+
+                        // Replay an already committed task closure.
+                        await QWrite(rPath+"/prepare",new {
+                            path=qClosePath,payload=qCloseBody
+                        },"M5-TASK-CLOSURE","1");
+
+                        var rClosure = await QWrite(rPath+"/execute",
+                            new object(),"M5-TASK-CLOSURE","1");
+
+                        Check(rClosure.GetProperty("taskId").GetString()==qTaskId &&
+                            rClosure.GetProperty("status").GetString()=="closed",
+                            "Task recovery did not reproduce committed closure.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),"M5-TASK-CLOSURE","1",qCsrf),
+                            HttpStatusCode.NoContent,"Closure acknowledgement failed.");
+
+                        // Replay the original paid-line correction using
+                        // the original authenticated biller's receipt.
+                        var rBillingVersion = (await QRead(billerClient,bOriginal))
+                            .GetProperty("line").GetProperty("revision")
+                            .GetInt32().ToString(
+                                System.Globalization.CultureInfo.InvariantCulture);
+
+                        var rRevenueCount = await Count(admin,
+                            "SELECT count(*) FROM revenue_line");
+
+                        await Expect(QPost(billerClient,rPath+"/prepare",
+                            new {
+                                path=bOriginal+"/correct",
+                                payload=new {
+                                    evidenceId="M3-SIGNED-CORRECTION",
+                                    newLineId="M3-CORRECTION"
+                                }
+                            },"M3-CORRECT-KEY",rBillingVersion,bCsrf),
+                            HttpStatusCode.OK,"Billing recovery preparation failed.");
+
+                        await Expect(QPost(billerClient,rPath+"/execute",
+                            new object(),"M3-CORRECT-KEY",rBillingVersion,bCsrf),
+                            HttpStatusCode.OK,"Billing correction recovery failed.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM revenue_line")
+                            ==rRevenueCount,"Recovery duplicated a financial correction.");
+
+                        Check((await RState(billerClient))
+                            .GetProperty("state").GetString()=="confirmed",
+                            "Billing recovery not settled.");
+
+                        await Expect(QPost(billerClient,rPath+"/acknowledge",
+                            new object(),"M3-CORRECT-KEY",rBillingVersion,bCsrf),
+                            HttpStatusCode.NoContent,"Billing acknowledgement failed.");
+
+                        Console.WriteLine("M5_RECOVERY_DURABLE_REPLAY_PASS");
+
+                        // Qualify a new operation with concurrent execution.
+                        const string rFreshKey = "M5-RECOVERY-FRESH";
+                        var rFresh = new {
+                            kind="written_update",
+                            channel="written_update",
+                            businessEffectiveAt=DateTimeOffset.UtcNow.AddMinutes(-1),
+                            facts=new[] {
+                                new {
+                                    id="F-RECOVERY",
+                                    text="Synthetic recovery qualification.",
+                                    attributedTo="osc"
+                                }
+                            }
+                        };
+
+                        await QWrite(rPath+"/prepare",new {
+                            path=qContactPath,payload=rFresh
+                        },rFreshKey,"new");
+
+                        var rBefore = await Count(admin,"SELECT count(*) FROM event");
+
+                        var rConcurrent = await Task.WhenAll(
+                            QPost(assignedClient,rPath+"/execute",
+                                new object(),rFreshKey,"new",qCsrf),
+                            QPost(assignedClient,rPath+"/execute",
+                                new object(),rFreshKey,"new",qCsrf));
+
+                        try
+                        {
+                            Check(rConcurrent.Count(x =>
+                                x.StatusCode==HttpStatusCode.OK)==1 &&
+                                rConcurrent.Count(x =>
+                                x.StatusCode==HttpStatusCode.Conflict)==1,
+                                "Concurrent recovery responses were inconsistent.");
+                        }
+                        finally
+                        {
+                            foreach (var response in rConcurrent)
+                                response.Dispose();
+                        }
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")
+                            ==rBefore+1,"Concurrent execution duplicated the event.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),rFreshKey,"new",qCsrf),
+                            HttpStatusCode.NoContent,"Concurrent recovery not cleared.");
+
+                        Console.WriteLine("M5_RECOVERY_CONCURRENT_EXECUTION_PASS");
+
+                        // A definite initial rejection can be acknowledged.
+                        const string rRejectedKey="M5-RECOVERY-REJECTED";
+
+                        await QWrite(rPath+"/prepare",new {
+                            path=qContactPath,
+                            payload=new {
+                                kind="invalid",
+                                businessEffectiveAt=DateTimeOffset.UtcNow.AddMinutes(-1)
+                            }
+                        },rRejectedKey,"new");
+
+                        await Expect(QPost(assignedClient,rPath+"/execute",
+                            new object(),rRejectedKey,"new",qCsrf),
+                            HttpStatusCode.BadRequest,"Invalid recovery accepted.");
+
+                        Check((await RState(assignedClient))
+                            .GetProperty("state").GetString()=="rejected",
+                            "Initial rejection not recorded.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),rRejectedKey,"new",qCsrf),
+                            HttpStatusCode.NoContent,"Rejected recovery not cleared.");
+
+                        // A rejection following an earlier uncertain
+                        // attempt does not prove the earlier outcome.
+                        const string rUncertainKey="M5-RECOVERY-UNCERTAIN";
+
+                        await QWrite(rPath+"/prepare",new {
+                            path=qContactPath,
+                            payload=new {
+                                kind="invalid",
+                                businessEffectiveAt=DateTimeOffset.UtcNow.AddMinutes(-1)
+                            }
+                        },rUncertainKey,"new");
+
+                        await rRepo.BeginRecoveryAsync(rIdentity,rUncertainKey);
+
+                        await Expect(QPost(assignedClient,rPath+"/execute",
+                            new object(),rUncertainKey,"new",qCsrf),
+                            HttpStatusCode.BadRequest,"Invalid retry accepted.");
+
+                        Check((await RState(assignedClient))
+                            .GetProperty("state").GetString()=="attempted",
+                            "Later rejection incorrectly settled uncertain attempt.");
+
+                        await Expect(QPost(assignedClient,rPath+"/acknowledge",
+                            new object(),rUncertainKey,"new",qCsrf),
+                            HttpStatusCode.Conflict,"Uncertain attempt was cleared.");
+
+                        Check(await True(admin,"SELECT eisc_verify_audit_chain()"),
+                            "Recovery audit integrity failed.");
+
+                        Console.WriteLine("M5_RECOVERY_SETTLEMENT_SAFETY_PASS");
                     }
                 }
                 finally

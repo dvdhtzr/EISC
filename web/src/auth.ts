@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function browserRequest<T>(
+async function sendBrowserRequest<T>(
   path: string,
   options: {
     method?: 'GET' | 'POST';
@@ -67,6 +67,76 @@ export async function browserRequest<T>(
   }
 
   return await response.json() as T;
+}
+
+export const recoveryPath = '/api/workspace/recovery';
+export const recoveryChanged = 'eisc-recovery-changed';
+export const recoveryAcknowledged = 'eisc-recovery-acknowledged';
+
+export interface RecoveryEntry {
+  requestKey: string;
+  path: string;
+  expectedVersion: string;
+  state: 'prepared' | 'attempted' | 'confirmed' | 'rejected';
+  attempts: number;
+  statusCode: number | null;
+  createdAt: string;
+}
+
+export interface RecoverySnapshot {
+  pending: RecoveryEntry | null;
+}
+
+type RequestOptions =
+  NonNullable<Parameters<typeof sendBrowserRequest>[1]>;
+
+export function isRecoverableMutation(path: string): boolean {
+  return /^\/api\/workspace\/cases\/[^/]+\/contacts$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/tasks\/[^/]+\/(completion-evidence|close)$/.test(path)
+    || /^\/api\/workspace\/billing\/lines\/[^/]+\/(refresh|validate|hold|release|correct)$/.test(path);
+}
+
+export async function browserRequest<T>(
+  path: string, options: RequestOptions = {}
+): Promise<T> {
+  if (options.method !== 'POST' || !isRecoverableMutation(path)) {
+    return sendBrowserRequest<T>(path, options);
+  }
+
+  if (!options.write || !options.csrf) {
+    throw new Error('Authenticated mutation identity required.');
+  }
+
+  const write = { ...options.write };
+
+  try {
+    const prepared = await sendBrowserRequest<RecoverySnapshot>(
+      `${recoveryPath}/prepare`, {
+        method: 'POST', csrf: options.csrf, write,
+        body: { path, payload: options.body ?? {} },
+        signal: options.signal
+      });
+
+    const pending = prepared?.pending;
+
+    if (!pending ||
+        pending.requestKey !== write.key ||
+        pending.expectedVersion !== write.version ||
+        pending.path !== path) {
+      throw new Error('Recovery preparation could not be confirmed.');
+    }
+
+    if (pending.state !== 'prepared' && pending.state !== 'attempted') {
+      throw new Error('A settled submission requires acknowledgement.');
+    }
+
+    return await sendBrowserRequest<T>(`${recoveryPath}/execute`, {
+      method: 'POST', csrf: options.csrf, write,
+      signal: options.signal
+    });
+  } finally {
+    window.dispatchEvent(new Event(recoveryChanged));
+  }
 }
 
 export async function readSession(

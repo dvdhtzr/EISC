@@ -157,6 +157,13 @@ BEGIN
 END;
 $$;
 
+-- M5: operational recovery journal, not clinical history.
+GRANT SELECT, INSERT, DELETE ON browser_mutation_pending
+TO eisc_runtime;
+
+GRANT UPDATE (state, attempt_count, status_code)
+ON browser_mutation_pending TO eisc_runtime;
+
 COMMIT;
 
 -- Operator provisions a separate, non-owner LOGIN principal and

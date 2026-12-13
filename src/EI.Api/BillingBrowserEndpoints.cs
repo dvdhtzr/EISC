@@ -1,5 +1,6 @@
 using System.Globalization;
 using EI.Agents;
+using EI.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -67,7 +68,8 @@ internal static class BillingBrowserEndpoints
         Results.Conflict(new { code="operation_conflict" });
 
     internal static void Install(WebApplication app,
-        BrowserCallContextAuthenticator auth,BillingWorkspace workspace)
+        BrowserCallContextAuthenticator auth,BillingWorkspace workspace,
+        ScopedEventRepository recovery)
     {
         app.MapGet("/api/workspace/billing/lines",
             (Func<HttpContext,Task<IResult>>)(http =>
@@ -85,6 +87,19 @@ internal static class BillingBrowserEndpoints
                 AuthorizeAsync(http,auth,true,async (context,ct) =>
                 {
                     var write = ApiHost.ReadWriteIdentity(http);
+                    await MutationRecoveryEndpoints.RequireNoPendingAsync(
+                        recovery,context,ct);
+                    return await ExecuteAsync(
+                        workspace,context,write,lineId,operation,body,ct);
+                }));
+    }
+
+    internal static async Task<IResult> ExecuteAsync(
+        BillingWorkspace workspace,CallContext context,
+        WriteIdentity write,string lineId,string operation,
+        BillingActionBody body,CancellationToken ct)
+    {
+
 
                     if (!int.TryParse(write.ExpectedVersion,NumberStyles.None,
                         CultureInfo.InvariantCulture,out var revision) || revision<1)
@@ -98,6 +113,5 @@ internal static class BillingBrowserEndpoints
                         return Results.Conflict(new { code="idempotency_conflict" });
 
                     return Results.Ok(new { result.Line,result.Outcome,result.Reason });
-                }));
     }
 }

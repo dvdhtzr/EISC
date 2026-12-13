@@ -22,16 +22,41 @@ internal static partial class CoordinatorBrowserEndpoints
     internal static void InstallWrites(
         WebApplication app,
         BrowserCallContextAuthenticator authenticator,
-        CoordinatorWorkspace workspace)
+        CoordinatorWorkspace workspace,ScopedEventRepository recovery)
     {
         app.MapPost(
             "/api/workspace/cases/{caseId}/contacts",
             (HttpContext http,
              string caseId,
              CoordinatorContactBody body) =>
-                WriteAsync(http,authenticator,
-                    async (context,write,ct) =>
-                    {
+                WriteAsync(http,authenticator,recovery,
+                    (context,write,ct) => ContactAsync(workspace,context,write,caseId,body,ct)));
+
+        app.MapPost(
+            "/api/workspace/cases/{caseId}/tasks/{taskId}/completion-evidence",
+            (HttpContext http,
+             string caseId,
+             string taskId,
+             CoordinatorCompletionBody body) =>
+                WriteAsync(http,authenticator,recovery,
+                    (context,write,ct) => CompletionAsync(workspace,context,write,caseId,taskId,body,ct)));
+
+        app.MapPost(
+            "/api/workspace/cases/{caseId}/tasks/{taskId}/close",
+            (HttpContext http,
+             string caseId,
+             string taskId,
+             TaskCloseBody body) =>
+                WriteAsync(http,authenticator,recovery,
+                    (context,write,ct) => CloseAsync(workspace,context,write,caseId,taskId,body,ct)));
+    }
+
+    internal static async Task<IResult> ContactAsync(
+        CoordinatorWorkspace workspace,CallContext context,
+        WriteIdentity write,string caseId,CoordinatorContactBody body,
+        CancellationToken ct)
+    {
+
                         if (write.ExpectedVersion != "new")
                             return Conflict();
 
@@ -90,17 +115,14 @@ internal static partial class CoordinatorBrowserEndpoints
 
                         return Results.Ok(new EventResponse(
                             result.Event,result.DerivedTaskId));
-                    }));
+    }
 
-        app.MapPost(
-            "/api/workspace/cases/{caseId}/tasks/{taskId}/completion-evidence",
-            (HttpContext http,
-             string caseId,
-             string taskId,
-             CoordinatorCompletionBody body) =>
-                WriteAsync(http,authenticator,
-                    async (context,write,ct) =>
-                    {
+    internal static async Task<IResult> CompletionAsync(
+        CoordinatorWorkspace workspace,CallContext context,
+        WriteIdentity write,string caseId,string taskId,
+        CoordinatorCompletionBody body,CancellationToken ct)
+    {
+
                         if (write.ExpectedVersion != "new")
                             return Conflict();
 
@@ -150,24 +172,14 @@ internal static partial class CoordinatorBrowserEndpoints
 
                         return Results.Ok(new EventResponse(
                             result.Event,result.DerivedTaskId));
-                    }));
-
-        app.MapPost(
-            "/api/workspace/cases/{caseId}/tasks/{taskId}/close",
-            (HttpContext http,
-             string caseId,
-             string taskId,
-             TaskCloseBody body) =>
-                WriteAsync(http,authenticator,
-                    async (context,write,ct) =>
-                        Results.Ok(
-                            await workspace.CloseTaskAsync(
-                                context,
-                                new TaskCloseCommand(
-                                    caseId,taskId,
-                                    body.EvidenceEventId,
-                                    write.IdempotencyKey,
-                                    write.ExpectedVersion),
-                                ct))));
     }
+
+    internal static async Task<IResult> CloseAsync(
+        CoordinatorWorkspace workspace,CallContext context,
+        WriteIdentity write,string caseId,string taskId,
+        TaskCloseBody body,CancellationToken ct) =>
+        Results.Ok(await workspace.CloseTaskAsync(
+            context,new TaskCloseCommand(
+                caseId,taskId,body.EvidenceEventId,
+                write.IdempotencyKey,write.ExpectedVersion),ct));
 }

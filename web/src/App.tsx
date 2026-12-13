@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import Login from './Login';
+import RecoveryBoundary from './RecoveryBoundary';
 import { browserRequest, readSession, roleLabel } from './auth';
 import type { Session } from './auth';
 import './workspace.css';
@@ -145,7 +146,9 @@ export default function App() {
 
       <main className="workspace-main" id="main-content" tabIndex={-1}>
         {error && <div className="error-message" role="alert">{error}</div>}
-        <Outlet context={{ session, onSessionExpired }} />
+        <RecoveryBoundary session={session} onSessionExpired={onSessionExpired}>
+          <Outlet context={{ session, onSessionExpired }} />
+        </RecoveryBoundary>
       </main>
     </div>
   );

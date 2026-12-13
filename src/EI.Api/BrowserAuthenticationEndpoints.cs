@@ -121,18 +121,25 @@ internal static class BrowserAuthenticationEndpoints
         CoordinatorBrowserEndpoints.Install(
             app, browserContexts, coordinator);
 
+        var recovery = new ScopedEventRepository(connectionString,agency);
+
         CoordinatorBrowserEndpoints.InstallWrites(
-            app, browserContexts, coordinator);
+            app, browserContexts, coordinator,recovery);
 
         EvaluationBrowserEndpoints.Install(
             app,browserContexts,
             new EvaluationWorkspace(
                 new ScopedEventRepository(connectionString,agency)));
 
+        var billingWorkspace = new BillingWorkspace(
+            new ScopedRevenueRepository(connectionString,agency));
+
         BillingBrowserEndpoints.Install(
-            app,browserContexts,
-            new BillingWorkspace(
-                new ScopedRevenueRepository(connectionString,agency)));
+            app,browserContexts,billingWorkspace,recovery);
+
+        MutationRecoveryEndpoints.Install(
+            app,authentication,browserContexts,
+            recovery,coordinator,billingWorkspace);
 
         DraftingBrowserEndpoints.Install(
             app,browserContexts,

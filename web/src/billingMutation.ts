@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ApiError, browserRequest } from './auth';
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { billingPath } from './billing';
 import type { BillingOperation, BillingResult } from './billing';
 
@@ -22,6 +22,20 @@ export function useBillingMutation(
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<BillingResult | null>(null);
   const locked = useRef(false);
+
+  useEffect(() => {
+    if (!pending) return;
+
+    const acknowledged = (event: Event) => {
+      const detail = (event as CustomEvent<{ key: string }>).detail;
+      if (detail?.key !== pending.key) return;
+      setPending(null);
+      setCanEdit(false);
+    };
+
+    window.addEventListener(recoveryAcknowledged, acknowledged);
+    return () => window.removeEventListener(recoveryAcknowledged, acknowledged);
+  }, [pending]);
 
   async function send(request: Pending) {
     if (locked.current) return;

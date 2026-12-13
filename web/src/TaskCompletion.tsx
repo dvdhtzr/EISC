@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiError, browserRequest } from './auth';
+import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { workspacePath } from './coordinator';
 import type { CaseTask, CaseEvent } from './coordinator';
 import { formatDeadline, humanize, taskLabel } from './queue';
@@ -81,6 +81,20 @@ export default function TaskCompletion({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [pending]);
+
+  useEffect(() => {
+    if (!pending) return;
+
+    const acknowledged = (event: Event) => {
+      const detail = (event as CustomEvent<{ key: string }>).detail;
+      if (detail?.key !== pending.key) return;
+      setPending(null);
+      onPendingChange(false);
+    };
+
+    window.addEventListener(recoveryAcknowledged, acknowledged);
+    return () => window.removeEventListener(recoveryAcknowledged, acknowledged);
+  }, [pending, onPendingChange]);
 
   async function send(request: PendingWrite, retry: boolean) {
     if (sending.current) return;
