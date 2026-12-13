@@ -1194,3 +1194,87 @@ Remaining work:
 - PR review, all six CI jobs and authorized formal closeout.
 
 M4 remains open.
+
+## Versioned agent and tool contract governance
+
+Accepted administrative boundary checkpoint:
+7bc37a654a34c080cb8fc002e9d9dbec13ea3d24
+
+The explicit M4ToolContracts catalog associates each
+supported tool entry point with its agent, implementation,
+operation descriptions, purpose, execution mode and
+versioned deterministic instruction document.
+
+Input and output JSON serialization schemas are derived
+from compiled .NET types using the .NET 9 schema exporter.
+Infrastructure arguments, including trusted CallContext,
+repositories and cancellation tokens, are excluded from
+business input schemas.
+
+Each embedded schema is a standalone schema document.
+The catalog itself is not a single combined JSON Schema.
+
+The catalog is descriptive metadata, not an executable
+reflection-based tool dispatcher or authorization token.
+
+The operation descriptions document capabilities.
+They are not additional callable operations.
+
+The initial m4-tools.v1.json snapshot is explicitly
+generated and committed once. Ordinary integration
+tests regenerate the metadata in memory and reject drift
+against the committed lock. Instruction content hashes
+also participate in this comparison.
+
+The disabled drafting result retains the strict constant
+ai_disabled=true contract.
+
+No model adapter, business transaction, API response DTO,
+database permission or operational rule is changed.
+
+These serialization schemas do not replace domain rules,
+conditional operation constraints or runtime validation.
+In particular, nested JsonElement result projections
+require additional semantic coverage.
+
+The versioned instructions describe compiled deterministic
+behavior. They are not sent to an LLM.
+
+This checkpoint establishes the initial tool contract
+inventory and drift gate. It is not by itself a claim of
+complete specification section 5.2 compliance.
+
+Remaining closeout work:
+- Review the actual tool catalog against every named
+  specification capability, identifying combined tools,
+  qualified implementations and deferred effects.
+- Review API replay and worker trust boundaries.
+- Qualify any mandatory residual gaps.
+- Run consolidated M4 acceptance including prior
+  mutation, persistence, tenant and air-gap gates.
+- Obtain all six PR CI job passes and explicit acceptance.
+
+M4 remains open.
+
+## JSON schema exporter remediation
+
+The initial contract-lock generation failed because the
+JsonSerializerOptions instance had no explicit
+TypeInfoResolver when JsonSchemaExporter marked the
+options read-only.
+
+DefaultJsonTypeInfoResolver was explicitly configured.
+
+The existing web serialization conventions, declared
+tool catalog, instruction hashes and drift comparison
+requirements remain unchanged.
+
+The initial schema lock is created only when absent.
+Existing locks are never regenerated during recovery or
+ordinary integration testing.
+
+No application business behavior or authorization
+boundary was changed by this correction.
+
+Fresh consolidated live runtime qualification remains
+required before M4 acceptance.
