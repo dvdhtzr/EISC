@@ -783,6 +783,92 @@ public static class ApiHost
                         }));
         }
 
+        app.MapPost(
+            "/exports/audit-packet",
+            (HttpContext http, AuditPacketBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Audit,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result = await AuditAgent.ExecuteAsync(
+                            events,
+                            context,
+                            new AdministrativeBoundaryCommand(
+                                "audit_packet",
+                                body.CaseId,
+                                null,
+                                null,
+                                write.IdempotencyKey,
+                                write.ExpectedVersion),
+                            http.RequestAborted);
+
+                        return Results.Json(
+                            result,
+                            statusCode: result.StatusCode);
+                    }));
+
+        app.MapPost(
+            "/admin/corpus/import",
+            (HttpContext http, CorpusImportBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Administration,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await AdministrativeBoundary.ExecuteAsync(
+                                events,
+                                context,
+                                new AdministrativeBoundaryCommand(
+                                    "corpus_import",
+                                    null,
+                                    body.BundleSha256,
+                                    null,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Json(
+                            result,
+                            statusCode: result.StatusCode);
+                    }));
+
+        app.MapPost(
+            "/admin/features/ai",
+            (HttpContext http, ConfigureAiBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Administration,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result =
+                            await AdministrativeBoundary.ExecuteAsync(
+                                events,
+                                context,
+                                new AdministrativeBoundaryCommand(
+                                    "configure_ai",
+                                    null,
+                                    null,
+                                    body.Enabled,
+                                    write.IdempotencyKey,
+                                    write.ExpectedVersion),
+                                http.RequestAborted);
+
+                        return Results.Json(
+                            result,
+                            statusCode: result.StatusCode);
+                    }));
+
         return app;
     }
 

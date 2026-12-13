@@ -106,7 +106,9 @@ internal static partial class Program
     private static async Task<T> WithM4ApiAsync<T>(
         string password,
         Func<HttpClient, HttpClient, HttpClient, Task<T>>
-            exercise)
+            exercise,
+        Func<HttpClient,HttpClient,HttpClient,HttpClient,HttpClient,Task>?
+            privilegedExercise = null)
     {
         using var server = CreateApiCertificate(
             "CN=127.0.0.1", true);
@@ -116,6 +118,12 @@ internal static partial class Program
 
         using var biller = CreateApiCertificate(
             "CN=EISC synthetic biller", false);
+
+        using var supervisor = CreateApiCertificate(
+            "CN=EISC synthetic supervisor", false);
+
+        using var administrator = CreateApiCertificate(
+            "CN=EISC synthetic administrator", false);
 
         var directory = Path.Combine(
             Path.GetTempPath(),
@@ -149,7 +157,13 @@ internal static partial class Program
                             Pin(coordinator), "OSC-001"),
 
                         new ClientCertificateBinding(
-                            Pin(biller), RevenueActor)
+                            Pin(biller), RevenueActor),
+
+                        new ClientCertificateBinding(
+                            Pin(supervisor), "M3-REVIEWER"),
+
+                        new ClientCertificateBinding(
+                            Pin(administrator), "M4-BOUNDARY-ADMIN")
                     },
                     ApiJson));
 
@@ -193,10 +207,30 @@ internal static partial class Program
                     CreateApiClient(
                         address, server, null);
 
-                return await exercise(
+                var result = await exercise(
                     coordClient,
                     billerClient,
                     anonymousClient);
+
+                if (privilegedExercise is not null)
+                {
+                    using var supervisorClient =
+                        CreateApiClient(
+                            address, server, supervisor);
+
+                    using var adminClient =
+                        CreateApiClient(
+                            address, server, administrator);
+
+                    await privilegedExercise(
+                        supervisorClient,
+                        adminClient,
+                        coordClient,
+                        billerClient,
+                        anonymousClient);
+                }
+
+                return result;
             }
             finally
             {

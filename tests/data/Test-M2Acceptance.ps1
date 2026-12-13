@@ -543,6 +543,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_WORKFLOW_INTERRUPTION_RECOVERY_PASS',
         'M4_WORKFLOW_REAUTHORIZATION_PASS',
         'M4_WORKFLOW_STALE_CLAIM_PASS',
+        'M4_AUDIT_AGENT_BOUNDARY_PASS',
+        'M4_ADMINISTRATIVE_BOUNDARIES_PASS',
+        'M4_DEFERRED_EFFECT_ISOLATION_PASS',
+        'M4_PRIVILEGED_REQUEST_REPLAY_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -621,6 +625,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4WorkflowInterruptionRecovery = $true
         M4WorkflowReauthorization = $true
         M4WorkflowStaleClaim = $true
+        M4AuditAgentBoundary = $true
+        M4AdministrativeBoundaries = $true
+        M4DeferredEffectIsolation = $true
+        M4PrivilegedRequestReplay = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

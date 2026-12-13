@@ -1137,3 +1137,60 @@ security review, and consolidated M4 acceptance including
 Linux socket tracing and all required CI jobs.
 
 M4 remains open.
+
+## AuditAgent and administrative boundaries
+
+Accepted durable deterministic worker checkpoint:
+4bfed3f5ac41973916feda9fd0661b8ec71554d9
+
+Authenticated admission, MAF worker dispatch, controlled
+interruption recovery, execution reauthorization and stale
+claim rejection passed all local regression gates.
+
+This batch wires the remaining non-AI endpoints from
+specification section 7.
+
+POST /exports/audit-packet:
+A supervisor requires an explicit current case-level
+audit_export assignment. AuditAgent executes through MAF
+and checks audit-chain integrity. No packet, manifest,
+document contents or release is produced. The response
+explicitly reports the M7 implementation boundary.
+
+POST /admin/corpus/import:
+An active administrator may submit a canonical bundle
+SHA256 identity. No path, URL, document content, signature
+verification, corpus installation or policy mutation
+is performed by this boundary.
+
+POST /admin/features/ai:
+An active administrator may request an explicit boolean
+state. True is rejected during M4. False confirms the
+existing disabled state without changing configuration.
+
+Every authorized boundary decision records an immutable
+request receipt and chained audit in one transaction.
+Exact replay returns the same disposition, status code
+and original known time. Conflicting reuse is rejected.
+
+Current role and assignment authorization are checked
+again before replay. Database guards independently bind
+receipt inserts to the appropriate role and case scope.
+
+The tests exercise real HTTPS certificate authentication
+using separate coordinator, biller, supervisor and admin
+accounts. No production credentials are created.
+
+BuildPacket, HashManifest and LogRelease remain safely
+unavailable beyond the qualified audit preflight.
+Complete packet generation, release and retention are
+M7 responsibilities. AI enablement and drafting remain
+unavailable in M4. Corpus installation is not qualified.
+
+Remaining work:
+- Locked agent and tool contracts.
+- Residual catalog and security coverage review.
+- Consolidated qualification and Linux socket tracing.
+- PR review, all six CI jobs and authorized formal closeout.
+
+M4 remains open.

@@ -71,3 +71,9 @@ public sealed record CompletionBody(
 
 public sealed record WorkflowAdmissionBody(
     string Operation);
+
+public sealed record AuditPacketBody(string CaseId);
+
+public sealed record CorpusImportBody(string BundleSha256);
+
+public sealed record ConfigureAiBody(bool? Enabled);

@@ -322,6 +322,15 @@ internal static partial class Program
                     "M4_HTTP_TLS_AUTHORIZATION_PASS");
 
                 return true;
-            });
+            },
+            (supervisor, administrator,
+             coordinator, biller, anonymous) =>
+                VerifyAdministrativeBoundariesAsync(
+                    admin,
+                    supervisor,
+                    administrator,
+                    coordinator,
+                    biller,
+                    anonymous));
     }
 }

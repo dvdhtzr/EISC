@@ -5,7 +5,9 @@ namespace EI.Agents;
 public enum ToolPurpose
 {
     Coordination = 1,
-    Billing = 2
+    Billing = 2,
+    Audit = 3,
+    Administration = 4
 }
 
 /// <summary>
@@ -53,6 +55,12 @@ public sealed class CallContext
 
             ToolPurpose.Billing =>
                 ("biller", "billing"),
+
+            ToolPurpose.Audit =>
+                ("supervisor", "audit"),
+
+            ToolPurpose.Administration =>
+                ("admin", "administration"),
 
             _ => throw new UnauthorizedAccessException(
                 "Unsupported tool purpose.")
