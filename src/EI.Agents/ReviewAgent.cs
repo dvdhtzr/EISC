@@ -104,4 +104,27 @@ public sealed class ReviewAgent
                         identity, input, token),
                 ct);
     }
+
+    public static Task<CompletionResult> CompleteAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        CompletionCommand command,
+        CancellationToken ct = default)
+    {
+        if (command.Operation != "link_prior_visit")
+            throw new ArgumentException(
+                "Operation does not belong to this agent.");
+
+        var identity = context.Require(
+            ToolPurpose.Coordination);
+
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            CompletionCommand, CompletionResult>(
+                "ReviewAgentCompletion",
+                command,
+                (input, token) =>
+                    repository.CompleteCaseActionAsync(
+                        identity, input, token),
+                ct);
+    }
 }

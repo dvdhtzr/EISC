@@ -29,4 +29,46 @@ public sealed class TransitionAgent : CaseStageAgent
             repository, context, "TransitionAgent",
             command, cancellationToken);
     }
+
+    public static Task<CompletionResult> CompleteAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        CompletionCommand command,
+        CancellationToken ct = default)
+    {
+        if (command.Operation is not ("record_cpse_notification" or "record_packet_transfer" or "close_ei"))
+            throw new ArgumentException(
+                "Operation does not belong to this agent.");
+
+        var identity = context.Require(
+            ToolPurpose.Coordination);
+
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            CompletionCommand, CompletionResult>(
+                "TransitionAgentCompletion",
+                command,
+                (input, token) =>
+                    repository.CompleteCaseActionAsync(
+                        identity, input, token),
+                ct);
+    }
+    public static Task<ClosureHistoryResult>
+        ReadClosureAsync(
+            ScopedEventRepository repository,
+            CallContext context,
+            ClosureHistoryCommand command,
+            CancellationToken ct = default)
+    {
+        var identity = context.Require(
+            ToolPurpose.Coordination);
+
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            ClosureHistoryCommand, ClosureHistoryResult>(
+                "ReadClosureHistory",
+                command,
+                (input, token) =>
+                    repository.ReadClosureHistoryAsync(
+                        identity, input, token),
+                ct);
+    }
 }

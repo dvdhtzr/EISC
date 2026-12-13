@@ -368,5 +368,8 @@ internal static partial class Program
         Console.WriteLine("M4_AUTHORIZATION_BITEMPORAL_PASS");
         Console.WriteLine("M4_AUTHORIZATION_INSERT_GUARD_PASS");
         Console.WriteLine("M4_T10_APPROVED_CHANGE_PASS");
+
+        await VerifyCompletionActionsAsync(
+            admin, coordinator, biller, anonymous);
     }
 }

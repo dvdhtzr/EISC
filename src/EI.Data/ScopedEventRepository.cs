@@ -113,7 +113,7 @@ public sealed partial class ScopedEventRepository
                     WHERE n.nspname = 'public'
                       AND c.relname IN (
                           'agency','person','case','event',
-                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','service','policy_rule','staffing_action','stage_task_request','assignment','referral_admission_evidence','referral_admission_receipt','review_transition_action','authorization','authorization_change_approval','authorization_change_receipt')
+                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','service','policy_rule','staffing_action','stage_task_request','assignment','referral_admission_evidence','referral_admission_receipt','review_transition_action','authorization','authorization_change_approval','authorization_change_receipt','case_completion_action')
                       AND pg_has_role(
                           current_user, c.relowner, 'MEMBER')
                 )
@@ -442,6 +442,14 @@ public sealed partial class ScopedEventRepository
                 throw new UnauthorizedAccessException(
                     "Source is not authorized for this case.");
         }
+
+        if (request.PreviousEventId is null &&
+            await db.Cases.AnyAsync(
+                c => c.Id == request.CaseId &&
+                     c.Status == "closed",
+                ct))
+            throw new InvalidOperationException(
+                "Closed case does not accept new operational events.");
 
         var domain = new CaseEvent(
             Guid.NewGuid().ToString("N"),

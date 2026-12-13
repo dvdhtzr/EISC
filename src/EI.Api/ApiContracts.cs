@@ -64,3 +64,7 @@ public sealed record ReviewTransitionBody(
 
 public sealed record AuthorizationApprovalBody(
     string ApprovalId);
+
+public sealed record CompletionBody(
+    string Operation,
+    string EvidenceId);

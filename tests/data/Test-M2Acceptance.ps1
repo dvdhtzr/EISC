@@ -532,6 +532,12 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_AUTHORIZATION_BITEMPORAL_PASS',
         'M4_AUTHORIZATION_INSERT_GUARD_PASS',
         'M4_T10_APPROVED_CHANGE_PASS',
+        'M4_PRIOR_VISIT_LINK_PASS',
+        'M4_CPSE_NOTIFICATION_PASS',
+        'M4_PACKET_CONSENT_BINDING_PASS',
+        'M4_EI_CLOSURE_PASS',
+        'M4_CLOSURE_HISTORY_PASS',
+        'M4_CLOSED_CASE_GUARD_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -599,6 +605,12 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4AuthorizationBitemporal = $true
         M4AuthorizationInsertGuard = $true
         M4T10ApprovedChange = $true
+        M4PriorVisitLink = $true
+        M4CpseNotification = $true
+        M4PacketConsentBinding = $true
+        M4EiClosure = $true
+        M4ClosureHistory = $true
+        M4ClosedCaseGuard = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

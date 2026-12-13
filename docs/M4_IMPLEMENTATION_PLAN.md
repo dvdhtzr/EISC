@@ -1011,3 +1011,59 @@ non-incremental complete solution build.
 No nullable warning suppression, database grant,
 authorization rule or acceptance criterion was changed.
 Consolidated runtime qualification remains mandatory.
+
+## Historical visit linkage and transition completion
+
+Accepted authorization approval checkpoint:
+c3c57efea8be28ed98ee04e726f55f25a13c42ee
+
+Verified replacement authorization, effective-date and
+known-time selection, database insert guards and T10
+passed all consolidated regression gates.
+
+This batch implements ReviewAgent LinkPriorVisits and
+TransitionAgent notification recording, consent-bound
+packet transfer recording and independently approved CloseEI.
+
+Prior visits retain exact original plan and authorization
+versions. Visits that require a replacement authorization
+version are rejected for explicit review. No historical
+visit association automatically creates a bill or confirms
+a first visit.
+
+Notification and packet transfer record independently
+verified evidence of completed external actions. They
+perform no external communication or document transmission.
+
+The initial transfer scope is limited to the explicitly
+consented transition_summary field, named CPSE recipient
+and written channel. Current opt-out and consent checks
+fail closed. The retained transition plan does not itself
+authorize disclosure.
+
+Closure requires independently registered approval,
+resolved notification disposition and no open operational
+tasks other than notification work blocked by verified
+written opt-out.
+
+The case status changes from open to closed only through
+the guarded closure receipt transaction. Closure status
+history is reconstructed from the immutable receipt.
+Historical event corrections remain possible, but new
+operational writes are blocked by database guards.
+
+No existing financial records or authorization versions
+are altered. Billing and historical reconciliation remain
+available for their original scoped purposes.
+
+The acceptance fixture is synthetic. Production evidence
+ingestion, external notification transport, reopening,
+correction resolution, multi-version visit linkage and
+general packet assembly remain unqualified.
+
+Remaining major work includes durable deterministic
+worker orchestration, AuditAgent, administrative boundaries,
+locked tool contracts, residual catalog coverage review
+and consolidated M4 acceptance.
+
+M4 remains open.

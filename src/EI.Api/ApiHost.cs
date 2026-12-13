@@ -438,6 +438,60 @@ public static class ApiHost
                     }));
 
         app.MapPost(
+            "/cases/{id}/workflow/completion",
+            (HttpContext http,
+             string id,
+             CompletionBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var command = new CompletionCommand(
+                            id,
+                            body.Operation,
+                            body.EvidenceId,
+                            write.IdempotencyKey,
+                            write.ExpectedVersion);
+
+                        var result =
+                            body.Operation == "link_prior_visit"
+                                ? await ReviewAgent.CompleteAsync(
+                                    events, context, command,
+                                    http.RequestAborted)
+                                : await TransitionAgent.CompleteAsync(
+                                    events, context, command,
+                                    http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapGet(
+            "/cases/{id}/transition/status",
+            (HttpContext http,
+             string id,
+             DateTimeOffset asOf) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var result =
+                            await TransitionAgent.ReadClosureAsync(
+                                events,
+                                context,
+                                new ClosureHistoryCommand(
+                                    id, asOf),
+                                http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapPost(
             "/cases/{id}/authorizations/approve",
             (HttpContext http,
              string id,

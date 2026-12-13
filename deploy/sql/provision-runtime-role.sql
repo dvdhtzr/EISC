@@ -84,6 +84,13 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON authorization_change_receipt
 TO eisc_runtime;
 
+GRANT SELECT, INSERT ON case_completion_action
+TO eisc_runtime;
+
+-- Only the guarded open-to-closed transition is allowed.
+GRANT UPDATE (status) ON "case"
+TO eisc_runtime;
+
 -- Authorization inserts are constrained by the
 -- independently verified approval trigger.
 GRANT INSERT ON "authorization"
