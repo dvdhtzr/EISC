@@ -16,8 +16,8 @@ The running system makes **zero outbound HTTP calls**.
 | M1 | Domain model, rule engine (deadlines, consent), T01/T03/T05/T07/T10 | **Accepted and closed (#4)** |
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | **Accepted and closed (#6, #7)** |
 | M3 | Billing and revenue cycle, T04/T06/T09 | **Accepted and closed (#8, #9)** |
-| M4 | Microsoft Agent Framework wiring (no LLM), T08 | Implementation checkpoints passed; final qualification pending |
-| M5 | React UI against real data | Not started |
+| M4 | Microsoft Agent Framework wiring (no LLM), T08 | **Accepted and closed (#10)** |
+| M5 | React UI against real data | Authorized after final M4 closeout CI |
 | M6 | Signed offline corpus installation and local Ollama drafting, T11 | Not started |
 | M7 | OMIG-style audit export, retention, parent inspection | Not started |
 | M8 | Packaging, backup and air-gap release bundle | Not started |
@@ -26,7 +26,14 @@ M0 acceptance evidence: [PR #2](https://github.com/dvdhtzr/EISC/pull/2) and [all
 
 M1 acceptance evidence: [PR #4](https://github.com/dvdhtzr/EISC/pull/4), [passing CI](https://github.com/dvdhtzr/EISC/actions/runs/48987646109), and a strict mutation kill rate of 81.6265%.
 
-Full milestone acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
+M4 acceptance evidence: [PR #10](https://github.com/dvdhtzr/EISC/pull/10),
+[implementation PR CI](https://github.com/dvdhtzr/EISC/actions/runs/49104106048),
+and [implementation main CI](https://github.com/dvdhtzr/EISC/actions/runs/49105342172).
+39 unit tests, 244 integration tests, 88.4564% strict mutation
+kill rate, live persistence, historical preservation, tenant
+isolation and Linux socket tracing passed.
+
+Full milestone acceptance criteria: [docs/roadmap.md](docs/roadmap.md).
 
 ## Repository layout
 
