@@ -83,6 +83,9 @@ internal static partial class Program
 
             var origin = "https://127.0.0.1:" + port;
 
+            var webRoot = Environment.GetEnvironmentVariable(
+                "EISC_M5_WEB_ROOT");
+
             await using var app = ApiHost.Build(
             [
                 "--environment=Production",
@@ -97,7 +100,11 @@ internal static partial class Program
                 "--Api:Port="+port,
                 "--BrowserAuth:Enabled=true",
                 "--BrowserAuth:Origin="+origin,
-                "--BrowserAuth:KeyPath="+keyPath
+                "--BrowserAuth:KeyPath="+keyPath,
+                "--BrowserAuth:DataMode=synthetic",
+                ..(webRoot is null
+                    ? Array.Empty<string>()
+                    : new[] { "--BrowserAuth:WebRoot="+webRoot })
             ]);
 
             using var timeout = new CancellationTokenSource(
@@ -166,6 +173,100 @@ internal static partial class Program
 
                     Check(response.StatusCode==expected,
                         message+" Status="+(int)response.StatusCode);
+                }
+
+                if (webRoot is not null)
+                {
+                    string[] routes =
+                    [
+                        "/",
+                        "/queue",
+                        "/cases/DEMO-001/coordinator",
+                        "/cases/DEMO-001/evaluation",
+                        "/billing/lines/TEST-LINE",
+                        "/cases/DEMO-001/ai/drafts/TEST-DRAFT"
+                    ];
+
+                    string? index = null;
+
+                    foreach (var route in routes)
+                    {
+                        using var shell =
+                            await anonymous.GetAsync(route);
+
+                        Check(shell.StatusCode==HttpStatusCode.OK,
+                            "Application shell route failed: "+route);
+
+                        Check(
+                            shell.Content.Headers.ContentType?.MediaType
+                                =="text/html",
+                            "Application shell content type incorrect.");
+
+                        Check(
+                            shell.Headers.CacheControl?.NoStore==true,
+                            "Application shell is cacheable.");
+
+                        var policy = string.Join(" ",
+                            shell.Headers.GetValues(
+                                "Content-Security-Policy"));
+
+                        Check(
+                            policy.Contains("connect-src 'self'")
+                            && policy.Contains("frame-ancestors 'none'")
+                            && policy.Contains("script-src 'self'"),
+                            "Application security policy incomplete.");
+
+                        var html =
+                            await shell.Content.ReadAsStringAsync();
+
+                        index ??= html;
+
+                        Check(html==index,
+                            "Deep link did not serve the same shell.");
+                    }
+
+                    var assets =
+                        System.Text.RegularExpressions.Regex.Matches(
+                            index!,
+                            "(?:src|href)=\"(/assets/[^\"]+)\"");
+
+                    Check(assets.Count>=2,
+                        "Compiled JavaScript and CSS assets missing.");
+
+                    foreach (
+                        System.Text.RegularExpressions.Match asset
+                        in assets)
+                    {
+                        using var response =
+                            await anonymous.GetAsync(
+                                asset.Groups[1].Value);
+
+                        Check(response.StatusCode==HttpStatusCode.OK,
+                            "Compiled application asset unavailable.");
+
+                        Check(
+                            (await response.Content
+                                .ReadAsByteArrayAsync()).Length>0,
+                            "Empty application asset.");
+                    }
+
+                    await Expect(
+                        Send(anonymous,HttpMethod.Get,
+                            "/api/unknown-operation"),
+                        HttpStatusCode.NotFound,
+                        "Unknown API returned application HTML.");
+
+                    await Expect(
+                        anonymous.GetAsync("/assets/missing.js"),
+                        HttpStatusCode.NotFound,
+                        "Missing asset returned application HTML.");
+
+                    await Expect(
+                        anonymous.GetAsync("/unknown-route"),
+                        HttpStatusCode.NotFound,
+                        "Unknown route returned application HTML.");
+
+                    Console.WriteLine("M5_COMPILED_APPLICATION_HOST_PASS");
                 }
 
                 const string login = "/api/auth/password";
@@ -317,6 +418,11 @@ internal static partial class Program
                         .SequenceEqual(new[]{"coordinator"})
                     && !identity.GetProperty("aiEnabled").GetBoolean(),
                     "Incorrect browser identity or AI state.");
+
+                Check(
+                    identity.GetProperty("dataMode").GetString()
+                        =="synthetic",
+                    "Server-derived data mode incorrect.");
 
                 var csrfToken = identity.GetProperty("csrfToken")
                     .GetString()!;

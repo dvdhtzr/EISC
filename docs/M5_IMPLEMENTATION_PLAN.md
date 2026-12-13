@@ -593,3 +593,31 @@ and remaining deployment obligations.
 
 Full prior milestone regression remains pending M5.5.
 Next: M5.2C - Authenticated React application foundation.
+
+## M5.2C - Authenticated React application foundation
+
+Production React and backend builds passed.
+
+The actual compiled application was served through the
+isolated HTTPS acceptance host. All five operational
+deep links, local assets, security headers, unknown-route
+rejection and server-derived data mode were qualified.
+
+All nine preceding authentication gates passed again.
+
+The React application implements password and MFA login,
+session restoration, sign-out, authenticated agency and
+account context, responsive navigation and reusable
+workspace components.
+
+No fabricated operational records or external UI resources.
+Production source maps are disabled.
+
+Actual browser interaction, accessibility, Playwright,
+Lighthouse, full deployment and prior milestone regression
+remain required for consolidated acceptance.
+
+The compiled application host test requires EISC_M5_WEB_ROOT.
+M5.5 must supply the production build and require its marker.
+
+Next: M5.3 - Real operational workflows and scoped data.

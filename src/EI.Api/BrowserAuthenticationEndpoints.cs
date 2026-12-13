@@ -110,6 +110,20 @@ internal static class BrowserAuthenticationEndpoints
 
         BrowserRequestBoundary.Install(app, origin);
 
+        BrowserApplicationHost.Install(
+            app, configuration, origin);
+
+        var dataMode =
+            configuration["BrowserAuth:DataMode"]
+            ?? "unclassified";
+
+        if (dataMode is not (
+            "synthetic" or "live" or "unclassified"))
+        {
+            throw new InvalidOperationException(
+                "Unsupported installation data mode.");
+        }
+
         app.MapPost(
             "/api/auth/password",
             async (HttpContext http,
@@ -212,7 +226,8 @@ internal static class BrowserAuthenticationEndpoints
                     account.AgencyId,
                     account.Roles,
                     csrfToken = csrf,
-                    aiEnabled = false
+                    aiEnabled = false,
+                    dataMode
                 });
             });
 

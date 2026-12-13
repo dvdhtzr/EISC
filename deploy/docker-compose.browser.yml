@@ -5,6 +5,7 @@ services:
   web:
     environment:
       BrowserAuth__Enabled: "true"
+      BrowserAuth__DataMode: ${EISC_BROWSER_DATA_MODE:-unclassified}
       BrowserAuth__Origin: ${EISC_BROWSER_ORIGIN:?set EISC_BROWSER_ORIGIN}
       BrowserAuth__KeyPath: /run/eisc-auth/totp.key
     volumes:
