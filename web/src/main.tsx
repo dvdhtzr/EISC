@@ -18,6 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/evaluation" element={<Evaluation />} />
           <Route path="billing/lines/:lineId" element={<BillingLine />} />
+          <Route path="cases/:caseId/ai" element={<DraftingReview />} />
           <Route path="cases/:caseId/ai/drafts/:draftId" element={<DraftingReview />} />
         </Route>
       </Routes>

@@ -759,3 +759,48 @@ remain outstanding.
 
 Next: M5.4B - Protected AI-OFF draft review.
 AI remains OFF.
+
+## M5.4B - Protected AI-OFF draft review
+
+Status: QUALIFIED
+
+Acceptance marker: M5_DRAFTING_WORKSPACE_PASS
+
+All 35 required live acceptance markers passed.
+
+Qualified implementation tree:
+0148f394828682db244ecad7176cec8bda5bd07f
+
+Evidence directory under LOCALAPPDATA:
+EISC-M5Acceptance/M5.4B-313957cd2eff-f913b85eb80c407fa1ac8f0b5aa4909f
+
+Live acceptance SHA256:
+868D738501ABE8C5DB524836472A745F4ABABF80081205419A0EDD75A526722B
+
+Qualified capabilities:
+- Protected case-scoped drafting availability.
+- Explicit coordinator role and assignment enforcement.
+- AI-OFF status and structured documentation fallback.
+- No generated draft content or fabricated review decisions.
+- No new workflow jobs, attempts or results.
+- No new clinical events or tasks.
+- Audit integrity preserved.
+- All 33 preceding acceptance markers retained.
+
+Production React and Release .NET builds passed.
+Isolated PostgreSQL and MinIO qualification passed.
+Disposable qualification containers removed.
+
+All five primary workspace routes are implemented.
+Interactive browser acceptance remains outstanding.
+M6 retains actual drafting, corpus, model and T11 requirements.
+
+Next: shared durable uncertain-write recovery.
+Pending writes must retain their original request identity,
+payload and expected revision across navigation, sign-out,
+session expiration and browser restart.
+
+Existing authorization and committed receipt semantics
+must remain authoritative.
+
+AI remains OFF.

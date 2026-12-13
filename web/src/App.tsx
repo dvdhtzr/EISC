@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import Login from './Login';
 import { browserRequest, readSession, roleLabel } from './auth';
 import type { Session } from './auth';
 import './workspace.css';
 
 export default function App() {
+  const coordinatorRoute = useMatch('/cases/:caseId/coordinator');
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -122,6 +123,10 @@ export default function App() {
           <p className="eyebrow">WORKSPACE</p>
           <nav aria-label="Workspace">
             <NavLink to="/queue">Work queue</NavLink>
+            {session.roles.includes('coordinator') && coordinatorRoute?.params.caseId &&
+              <NavLink to={`/cases/${encodeURIComponent(coordinatorRoute.params.caseId)}/ai`}>
+                Drafting availability
+              </NavLink>}
           </nav>
         </div>
 

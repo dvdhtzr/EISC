@@ -1442,6 +1442,65 @@ internal static partial class Program
                             "Billing workspace audit integrity failed.");
 
                         Console.WriteLine("M5_BILLING_T05_HOLD_PASS");
+
+                        var dPath = qCase+"/ai/status";
+                        var dDeepLink = qCase+"/ai/drafts/NONEXISTENT";
+
+                        await Expect(Send(anonymous,HttpMethod.Get,dPath),
+                            HttpStatusCode.Unauthorized,"Anonymous drafting access.");
+
+                        await Expect(Send(browser,HttpMethod.Get,dPath),
+                            HttpStatusCode.Forbidden,"Unassigned drafting access.");
+
+                        await Expect(Send(billerClient,HttpMethod.Get,dPath),
+                            HttpStatusCode.Forbidden,"Biller drafting access.");
+
+                        await Expect(Send(eClient,HttpMethod.Get,dPath),
+                            HttpStatusCode.Forbidden,"Evaluator drafting access.");
+
+                        await Expect(Send(assignedClient,HttpMethod.Get,
+                            "/api/workspace/cases/UNASSIGNED/ai/drafts/NONEXISTENT"),
+                            HttpStatusCode.Forbidden,"Cross-case drafting access.");
+
+                        Console.WriteLine("M5_DRAFTING_AUTHORIZATION_PASS");
+
+                        var dJobs = await Count(admin,"SELECT count(*) FROM workflow_job");
+                        var dAttempts = await Count(admin,"SELECT count(*) FROM workflow_attempt");
+                        var dResults = await Count(admin,"SELECT count(*) FROM workflow_result");
+                        var dEvents = await Count(admin,"SELECT count(*) FROM event");
+                        var dTasks = await Count(admin,"SELECT count(*) FROM task");
+
+                        foreach (var dRoute in new[] { dPath,dDeepLink })
+                        {
+                            var d = await QRead(assignedClient,dRoute);
+
+                            Check(d.GetProperty("caseId").GetString()=="DEMO-001" &&
+                                !d.GetProperty("aiEnabled").GetBoolean() &&
+                                !d.GetProperty("draftAvailable").GetBoolean() &&
+                                d.GetProperty("reason").GetString()=="ai_disabled" &&
+                                d.EnumerateObject().Count()==5,
+                                "AI-OFF projection exposed or invented drafting content.");
+                        }
+
+                        using var dWrite = await QPost(
+                            assignedClient,dDeepLink+"/decision",
+                            new { decision="accept" },
+                            "M5-DRAFT-DENIED","1",qCsrf);
+
+                        Check(!dWrite.IsSuccessStatusCode,
+                            "Draft decision accepted while AI disabled.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM workflow_job")==dJobs &&
+                            await Count(admin,"SELECT count(*) FROM workflow_attempt")==dAttempts &&
+                            await Count(admin,"SELECT count(*) FROM workflow_result")==dResults &&
+                            await Count(admin,"SELECT count(*) FROM event")==dEvents &&
+                            await Count(admin,"SELECT count(*) FROM task")==dTasks,
+                            "Disabled draft review created workflow or clinical work.");
+
+                        Check(await True(admin,"SELECT eisc_verify_audit_chain()"),
+                            "Draft availability audit integrity failed.");
+
+                        Console.WriteLine("M5_DRAFTING_DISABLED_NO_WORK_PASS");
                     }
                 }
                 finally
