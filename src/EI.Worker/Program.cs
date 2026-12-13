@@ -32,5 +32,18 @@ builder.Services.AddHostedService<DraftJobWorker>(
         services.GetRequiredService<DisabledDraftingService>(),
         workerActorId));
 
+builder.Services.AddSingleton(
+    new ScopedEventRepository(connectionString, agencyId));
+
+builder.Services.AddSingleton(
+    new ScopedAccountRepository(connectionString, agencyId));
+
+builder.Services.AddSingleton<DeterministicDispatchService>();
+
+builder.Services.AddHostedService<DeterministicJobWorker>(
+    services => new DeterministicJobWorker(
+        services.GetRequiredService<DeterministicDispatchService>(),
+        workerActorId));
+
 var host = builder.Build();
 await host.RunAsync();

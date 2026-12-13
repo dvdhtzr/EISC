@@ -1067,3 +1067,73 @@ locked tool contracts, residual catalog coverage review
 and consolidated M4 acceptance.
 
 M4 remains open.
+
+## Durable deterministic worker orchestration
+
+Accepted operational completion checkpoint:
+3d3b96cda73c1f380a3731e6238e0401c5713767
+
+Source readback was performed against the uploaded
+M4-Worker-Source.zip archive. Its acceptance JSON SHA256
+matched the reported completion checkpoint.
+
+This batch introduces immutable workflow jobs, claim
+attempts and terminal outcomes.
+
+The initial allowlisted worker catalog supports intake
+referral scheduling, evaluation health follow-up and
+transition planning through existing qualified MAF agents.
+
+Admission requires current authenticated coordination,
+case assignment, explicit operation scope, expected version
+and an idempotency key. Admission replay returns the same
+job identity and original known time.
+
+The original business tool key is derived once from the
+persisted job identity and reused on every execution attempt.
+
+EI.Worker hosts both the existing disabled drafting worker
+and the deterministic workflow worker.
+
+The worker has a distinct noninteractive system identity.
+It rechecks the original requester's current active account
+and invokes the existing authorization-enforcing repositories.
+
+Agency history locking serializes claim transactions.
+Each attempt has an immutable token and bounded lease.
+Only the current unexpired attempt can record completion.
+Expired attempts can be recovered; after three attempts
+the recovery limit produces a needs-review disposition.
+
+Unexpected infrastructure failures do not reset the
+business request or fabricate successful completion.
+Ambiguous application conflicts require review.
+
+The acceptance test explicitly simulates interruption
+after business commit and before terminal completion by
+leaving a claim unfinished. A new actual BackgroundService
+instance recovers through the original business receipt.
+
+This is a controlled interruption-window qualification,
+not an operating-system process-kill test.
+
+Requester admission, worker claim and worker outcome
+retain distinct audit attribution. Business writes retain
+the original authenticated requester identity.
+
+The existing application/database runtime trust boundary
+is preserved. Separate database credentials for API
+admission versus worker claims are not introduced here.
+Compromise of a trusted runtime database principal is
+outside this queue's tested authorization boundary.
+
+The first catalog does not automatically queue every
+existing synchronous agent operation. Unsupported operations
+fail closed. No model job can be enqueued by this mechanism.
+
+The remaining work is AuditAgent and administrative
+boundaries, locked tool contracts, residual catalog and
+security review, and consolidated M4 acceptance including
+Linux socket tracing and all required CI jobs.
+
+M4 remains open.

@@ -389,6 +389,49 @@ public static class ApiHost
                         return Results.Ok(result);
                     }));
 
+        var dispatcher = new DeterministicDispatchService(
+            events, accounts);
+
+        app.MapPost(
+            "/cases/{id}/workflow/jobs",
+            (HttpContext http,
+             string id,
+             WorkflowAdmissionBody body) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                    {
+                        var write = ReadWriteIdentity(http);
+
+                        var result = await dispatcher.EnqueueAsync(
+                            context,
+                            new WorkflowAdmissionCommand(
+                                id,
+                                body.Operation,
+                                write.IdempotencyKey,
+                                write.ExpectedVersion),
+                            http.RequestAborted);
+
+                        return Results.Ok(result);
+                    }));
+
+        app.MapGet(
+            "/cases/{id}/workflow/jobs/{jobId}",
+            (HttpContext http,
+             string id,
+             string jobId) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context =>
+                        Results.Ok(
+                            await dispatcher.ReadStatusAsync(
+                                context, id, jobId,
+                                http.RequestAborted))));
+
         app.MapPost(
             "/cases/{id}/workflow/intake/tasks",
             (HttpContext http, string id) =>

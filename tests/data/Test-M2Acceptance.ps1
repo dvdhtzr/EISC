@@ -538,6 +538,11 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_EI_CLOSURE_PASS',
         'M4_CLOSURE_HISTORY_PASS',
         'M4_CLOSED_CASE_GUARD_PASS',
+        'M4_DURABLE_WORKFLOW_ADMISSION_PASS',
+        'M4_DETERMINISTIC_WORKER_DISPATCH_PASS',
+        'M4_WORKFLOW_INTERRUPTION_RECOVERY_PASS',
+        'M4_WORKFLOW_REAUTHORIZATION_PASS',
+        'M4_WORKFLOW_STALE_CLAIM_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
@@ -611,6 +616,11 @@ GRANT eisc_runtime TO eisc_m2_probe;
         M4EiClosure = $true
         M4ClosureHistory = $true
         M4ClosedCaseGuard = $true
+        M4DurableWorkflowAdmission = $true
+        M4DeterministicWorkerDispatch = $true
+        M4WorkflowInterruptionRecovery = $true
+        M4WorkflowReauthorization = $true
+        M4WorkflowStaleClaim = $true
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'

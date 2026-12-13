@@ -68,3 +68,6 @@ public sealed record AuthorizationApprovalBody(
 public sealed record CompletionBody(
     string Operation,
     string EvidenceId);
+
+public sealed record WorkflowAdmissionBody(
+    string Operation);

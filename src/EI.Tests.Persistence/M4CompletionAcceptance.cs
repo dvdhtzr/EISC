@@ -712,5 +712,8 @@ internal static partial class Program
         Console.WriteLine("M4_EI_CLOSURE_PASS");
         Console.WriteLine("M4_CLOSURE_HISTORY_PASS");
         Console.WriteLine("M4_CLOSED_CASE_GUARD_PASS");
+
+        await VerifyDeterministicWorkerAsync(
+            admin, coordinator, biller, anonymous);
     }
 }

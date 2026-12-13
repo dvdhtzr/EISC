@@ -87,6 +87,10 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON case_completion_action
 TO eisc_runtime;
 
+GRANT SELECT, INSERT ON
+    workflow_job, workflow_attempt, workflow_result
+TO eisc_runtime;
+
 -- Only the guarded open-to-closed transition is allowed.
 GRANT UPDATE (status) ON "case"
 TO eisc_runtime;
