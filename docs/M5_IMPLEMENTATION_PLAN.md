@@ -576,3 +576,20 @@ No actual production accounts provisioned.
 No browser routes enabled.
 Certificate authentication remains unchanged.
 AI remains OFF.
+
+## M5.2B2B - HTTPS browser authentication
+
+All nine required targeted live acceptance markers passed.
+
+Actual TLS authentication, secure cookies, same-origin
+admission, CSRF protection, trusted context creation,
+purpose rejection, mixed-credential rejection and
+persistent logout are qualified against isolated PostgreSQL.
+
+Browser authentication is explicitly opt-in.
+No clinical or financial browser routes are enabled.
+See BROWSER_AUTHENTICATION.md for the client contract
+and remaining deployment obligations.
+
+Full prior milestone regression remains pending M5.5.
+Next: M5.2C - Authenticated React application foundation.

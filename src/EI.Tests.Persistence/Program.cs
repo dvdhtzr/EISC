@@ -99,6 +99,7 @@ internal static partial class Program
         if (Environment.GetEnvironmentVariable("EISC_M5_AUTH_ONLY") == "1")
         {
             await VerifyM5BrowserAuthenticationAsync(admin,password);
+            await VerifyM5BrowserHttpAsync(admin,password);
             return;
         }
         await VerifyBlobsAsync(admin);
@@ -108,6 +109,7 @@ internal static partial class Program
         await VerifySiblingAllocationAsync(admin, password);
         await VerifyM4DocumentationAsync(admin, password);
         await VerifyM5BrowserAuthenticationAsync(admin,password);
+        await VerifyM5BrowserHttpAsync(admin,password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),

@@ -193,6 +193,9 @@ public static class ApiHost
             await next(http);
         });
 
+        BrowserAuthenticationEndpoints.EnableIfConfigured(
+            app, configuration, connectionString, agency);
+
         app.MapGet("/health", () => Results.Ok(new
         {
             status = "ok",
@@ -987,6 +990,9 @@ public static class ApiHost
 
             if (certificate is null)
                 return Results.Unauthorized();
+
+            if (BrowserRequestBoundary.HasCredentials(http))
+                return Results.StatusCode(403);
 
             var context =
                 await authenticator.AuthenticateAsync(

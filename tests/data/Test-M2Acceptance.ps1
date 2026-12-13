@@ -555,6 +555,9 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M5_ACCOUNT_LIFECYCLE_INVALIDATION_PASS',
         'M5_CREDENTIAL_REENROLLMENT_PASS',
         'M5_BROWSER_AUTH_PERSISTENCE_PASS',
+        'M5_HTTPS_BROWSER_IDENTITY_PASS',
+        'M5_HTTPS_BROWSER_CSRF_LOGOUT_PASS',
+        'M5_BROWSER_HTTP_ACCEPTANCE_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
