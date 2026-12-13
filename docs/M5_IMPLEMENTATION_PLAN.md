@@ -467,3 +467,45 @@ Do not merge or formally close M5 without the user's
 explicit authorization following consolidated qualification.
 
 Assisted-by: ChatGPT (OpenAI)
+
+## M5.2A - Authentication cryptographic core
+
+Implemented:
+
+- Exact Argon2id dependency pin: 1.3.1.
+- Argon2id: 65536 KiB, three iterations, parallelism one.
+- Random 128-bit salts and 256-bit password hashes.
+- Strict bounded credential encoding.
+- Fixed-time password hash comparison.
+- RFC 6238 SHA-1 TOTP, six digits, 30-second period.
+- Maximum adjacent-interval tolerance of one step.
+- AES-256-GCM TOTP secret protection with random nonces.
+- Encryption authenticated against agency and account identity.
+- Random 256-bit opaque tokens.
+- Purpose-separated SHA-256 token digests.
+
+Reference material:
+
+- https://www.nuget.org/packages/Konscious.Security.Cryptography.Argon2/1.3.1
+- https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- https://www.rfc-editor.org/rfc/rfc6238
+
+All eight targeted authentication core tests passed.
+
+The new primitives are not yet connected to the API host.
+No browser login or new clinical/financial access exists.
+
+Remaining M5.2 work:
+
+- Durable challenge consumption and MFA replay rejection.
+- Persistent rate limiting and bounded authentication concurrency.
+- Server-side session storage, expiry and revocation.
+- External encryption key provisioning and rotation strategy.
+- Credential enrollment and administrator provisioning.
+- Trusted browser execution context and CSRF.
+- HTTPS browser hosting and authenticated application shell.
+- Dependency vulnerability and release provenance review.
+- Complete authentication and authorization qualification.
+
+M5.2A is a source and targeted-test checkpoint only.
+The M5.2 work package and M5 milestone remain open.
