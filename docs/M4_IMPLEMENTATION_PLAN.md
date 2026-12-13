@@ -1301,3 +1301,30 @@ The existing tool contract lock is unchanged.
 Fresh consolidated qualification remains mandatory.
 
 M4 remains open.
+
+## Approved clarifications and final acceptance
+
+The user approved both proposed specification clarifications
+on 2026-12-12 following the successful residual compliance
+remediation checkpoint.
+
+Typed deterministic MAF executors and locked contracts are
+approved for non-model agents. Model-facing function tools
+remain required for M6 drafting.
+
+Complete signed offline corpus installation is assigned
+to M6 before drafting qualification. Release verification
+is assigned to M8. The M4 import boundary remains fail closed.
+
+The final compliance review, specification, roadmap,
+README and handoff reflect these approved decisions.
+
+Earlier pending-approval statements in this implementation
+history are superseded by this explicit authorization.
+
+Implementation expansion stops at this boundary. Proceed
+with consolidated local qualification and exact-candidate
+PR CI, retaining the existing strict mutation methodology,
+historical safeguards, tenant isolation and air-gap tests.
+
+No merge or formal M4 closeout is authorized yet.

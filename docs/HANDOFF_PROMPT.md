@@ -85,6 +85,31 @@ Non-negotiables for every PR
 Current state  <-- update this block at the end of every PR -->
 ===========================================================
 
+Current M4 implementation checkpoint:
+01f5d09e6e90d611efd18e0c3d2eda02f96ebd51
+
+All operational implementation checkpoints, durable worker,
+administrative boundaries, 29 locked tool contracts and
+residual compliance remediation have passed.
+
+Current phase: final consolidated M4 qualification.
+Read docs/M4_FINAL_COMPLIANCE_REVIEW.md and
+docs/M4_IMPLEMENTATION_PLAN.md.
+
+The user approved both specification clarifications:
+
+- Typed deterministic MAF Executor handlers, explicit tool
+  references and locked contracts satisfy the non-model
+  integration pattern.
+- Complete signed offline corpus installation belongs to
+  M6, before model-backed drafting qualification.
+- Model-facing function tools remain required in M6.
+- Full audit export remains M7.
+- Signed offline release verification remains M8.
+
+The original acceptance and security requirements are
+retained. M4 is not yet formally accepted.
+
 Last accepted milestone: M3 formally accepted and closed (PR #8).
 Accepted implementation head: ca6bc53dc4e6670b9c0e2b8d0605b4f9064fee00
 Accepted implementation merge: 5d3469fc737cedfc2f64c32ccd7417d9e76f5167
@@ -155,6 +180,25 @@ Authoritative scope: docs/roadmap.md M4 and docs/spec.md,
 especially sections 5, 6 and 7.
 Tests to unblock: T08.
 T04 must additionally pass through the actual API.
+
+CURRENT AUTHORIZED TASK:
+
+The M4 implementation and bounded remediation are complete.
+Do not restart the implementation sequence below. It is
+retained as the original scope and acceptance reference.
+
+Finish consolidated local qualification and exact-candidate
+PR CI. Verify actual mutation counts and all six CI jobs,
+including the Linux socket-traced persistence acceptance.
+
+The current contract lock SHA256 is:
+5dad4d875dbc6ef310f0cbe2f52938113881817fe10ec1750e7cddae23dfc877
+
+Do not regenerate that lock or change accepted thresholds.
+Do not merge into main or begin M5 before the user explicitly
+authorizes formal M4 acceptance.
+
+Original implementation requirements and reference sequence:
 
 Before implementation:
 

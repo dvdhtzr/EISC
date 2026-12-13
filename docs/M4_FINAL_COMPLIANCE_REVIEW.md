@@ -61,7 +61,7 @@ The mapping does not imply unrestricted production
 capabilities. Supported scopes remain those defined in
 the compiled workflows and their acceptance scenarios.
 
-## Pending specification and roadmap decisions
+## Approved specification and roadmap decisions
 
 ### MAF decoration
 
@@ -73,13 +73,15 @@ explicit tool references, server-side identity binding
 and compiled schema locks. It does not provide a generic
 MAF function-tool invocation surface.
 
-Proposed clarification: accept typed deterministic
-MAF executors with explicit, locked tool contracts for
-non-model agents, while retaining model-facing function
-tools for the M6 drafting implementation.
+Approved clarification: typed deterministic MAF executors
+with explicit, locked tool contracts are the accepted
+non-model agent implementation pattern. Model-facing
+MAF function tools remain required for M6 drafting.
 
-This clarification requires explicit approval. It is not
-an assertion of literal decoration compliance.
+The user explicitly approved this clarification on
+2026-12-12. The specification is amended accordingly.
+No authentication, authorization, transaction, audit,
+schema or replay requirement is waived.
 
 ### Signed corpus installation
 
@@ -87,12 +89,13 @@ Specification section 10 requires signed offline corpus
 installation. The original milestone roadmap does not
 assign its complete implementation explicitly.
 
-Proposed allocation: implement and qualify the offline
-signed corpus installer in M6 before model-backed
-drafting qualification, with release verification in M8.
+Approved allocation: implement and qualify the offline
+signed corpus installer in M6 before model-backed drafting
+qualification, with release verification in M8.
 
-The current endpoint remains fail closed. This proposed
-allocation requires explicit approval.
+The user explicitly approved this allocation on
+2026-12-12. The current endpoint remains fail closed
+until the signed installer is qualified.
 
 ### Audit exports
 
@@ -120,3 +123,31 @@ Linux socket tracing, all six required CI jobs and
 explicit milestone acceptance remain mandatory.
 
 No acceptance criterion has been waived.
+## Compliance remediation checkpoint
+
+Commit:
+01f5d09e6e90d611efd18e0c3d2eda02f96ebd51
+
+Passed:
+
+- Closed-case authorization approval rejection.
+- Independent authorization database guards.
+- Exact authorized stage-task replay after closure.
+- Bounded worker recovery exhaustion.
+- Administrative JSON invariant enforcement.
+- Locked tool contract regression.
+- All prior live persistence acceptance gates.
+- Historical preservation: 10000/10000.
+- Tenant isolation: 1000/1000.
+
+Both specification clarifications are approved.
+There are no pending roadmap decisions from this review.
+
+This does not certify every possible operational or security
+scenario, nor production deployment readiness.
+
+Fresh candidate qualification, mutation regression, Linux
+socket tracing, six-job CI verification and explicit merge
+authorization remain required.
+
+M4 remains open.

@@ -128,7 +128,29 @@ Every agent is a C# class deriving from a MAF agent abstraction. Each agent has 
 
 ### 5.2 Tool contracts
 
-Tools are plain C# methods decorated for MAF with JSON-schema'd inputs and outputs. All tools:
+Tools are deterministic C# operations with versioned, locked
+JSON input and output contracts.
+
+**Approved M4 clarification (2026-12-12):** Non-model agents
+use typed Microsoft Agent Framework Executor handlers,
+explicit tool references, and locked JSON contracts.
+A separate generic function-tool invocation surface is not
+required for deterministic agents. Model-facing MAF function
+tools remain required for M6 drafting.
+
+Combined transactional operations may implement multiple
+named capabilities in section 5.1, provided the capability
+mapping and supported boundaries are documented.
+
+The deterministic instruction files describe compiled
+behavior and are not submitted to a language model.
+
+All existing authentication, authorization, transaction,
+idempotency, audit and historical preservation requirements
+remain mandatory. Schema contracts do not replace domain
+validation or trusted evidence verification.
+
+All tools:
 - Require an authenticated `CallContext` (user, roles, tenant, purpose).
 - Run under a single DB transaction; the agent receives the committed state.
 - Emit an `audit_event` with actor/purpose/target. Every tool call is traceable.
@@ -211,6 +233,21 @@ Every page shows current agency, case id, "SYNTHETIC" badge when synthetic data 
 ## 10. Government-document corpus (offline)
 
 An operator-side tool fetches allowlisted gov sources (eCFR Part 303, 10 NYCRR 69-4 series, NY Public Health Law §§2545/2559, NY DOH program overview, NYC Health EI pages, NYC policy manual, NY rate schedules and 4% modifier FAQ, NY billing/texting/electronic-consent guidance, OMIG EI audit protocol, HHS HIPAA/BAA guidance, NIST Generative AI Profile), captures URL/time/headers/body hash, signs the bundle (Ed25519) and ships `.eibundle`. `POST /admin/corpus/import` verifies the signature and installs the bundle into MinIO + `policy_rule` + `doc_chunk`.
+
+**Approved milestone allocation (2026-12-12):** Complete
+offline signed corpus installation is implemented and
+qualified during M6, before model-backed drafting
+qualification. Signed-bundle verification, trusted key
+management, content integrity, scoped import, policy and
+document indexing, transactional installation, audit,
+replay and fail-closed rejection remain required.
+
+The M4 administrative import endpoint does not install
+a corpus. It retains an authenticated, audited fail-closed
+boundary until the M6 installer is qualified.
+
+M8 must verify the signed corpus as part of the offline
+release bundle. No external runtime connectivity is allowed.
 
 ## 11. Testing
 
