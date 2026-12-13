@@ -621,3 +621,28 @@ The compiled application host test requires EISC_M5_WEB_ROOT.
 M5.5 must supply the production build and require its marker.
 
 Next: M5.3 - Real operational workflows and scoped data.
+
+## M5.3A - Real coordinator work queue
+
+Production React and .NET builds passed.
+
+The actual HTTPS queue endpoint was qualified against
+persisted DEMO-001 records in isolated PostgreSQL.
+
+Verified exact current assignment and task ownership
+projections, persisted task status and deadlines,
+agency timezone, priority categorization, exclusion of
+another account's task, empty unassigned-account results,
+anonymous rejection, biller rejection and queue read audit.
+
+All ten preceding application/authentication gates passed.
+
+React provides real counts, task filters, assigned cases,
+refresh, session-expiry handling and contextual navigation.
+
+Browser interaction remains pending consolidated
+Playwright qualification. Coordinator destination content
+is the next work package. No new clinical permissions or
+changes to statutory deadline calculations.
+
+Next: M5.3B - Coordinator operational workspace.

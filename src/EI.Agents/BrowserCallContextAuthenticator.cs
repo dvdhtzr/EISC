@@ -12,6 +12,20 @@ public sealed class BrowserCallContextAuthenticator(
         ToolPurpose purpose,
         CancellationToken cancellationToken = default)
     {
+        return await TryAuthenticateAsync(
+            sessionToken, csrfToken, mutation,
+            purpose, cancellationToken)
+            ?? throw new UnauthorizedAccessException(
+                "Browser authentication required.");
+    }
+
+    public async Task<CallContext?> TryAuthenticateAsync(
+        string? sessionToken,
+        string? csrfToken,
+        bool mutation,
+        ToolPurpose purpose,
+        CancellationToken cancellationToken = default)
+    {
         if (!Enum.IsDefined(purpose))
             throw new UnauthorizedAccessException(
                 "Unsupported execution purpose.");
@@ -21,8 +35,7 @@ public sealed class BrowserCallContextAuthenticator(
             cancellationToken);
 
         if (account is null)
-            throw new UnauthorizedAccessException(
-                "Browser authentication required.");
+            return null;
 
         var context = new CallContext(
             account.AgencyId,

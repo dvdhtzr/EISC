@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import Login from './Login';
 import { browserRequest, readSession, roleLabel } from './auth';
@@ -33,6 +33,11 @@ export default function App() {
 
     return () => controller.abort();
   }, [retry]);
+
+  const onSessionExpired = useCallback(() => {
+    setSession(null);
+    setError('');
+  }, []);
 
   async function signOut() {
     if (!session || signingOut) return;
@@ -135,7 +140,7 @@ export default function App() {
 
       <main className="workspace-main" id="main-content" tabIndex={-1}>
         {error && <div className="error-message" role="alert">{error}</div>}
-        <Outlet context={{ session }} />
+        <Outlet context={{ session, onSessionExpired }} />
       </main>
     </div>
   );

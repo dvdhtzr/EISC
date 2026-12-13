@@ -475,6 +475,272 @@ internal static partial class Program
 
                 Console.WriteLine("M5_HTTPS_BROWSER_IDENTITY_PASS");
 
+                const string queuePath = "/api/workspace/queue";
+
+                await Expect(
+                    Send(anonymous,HttpMethod.Get,queuePath),
+                    HttpStatusCode.Unauthorized,
+                    "Anonymous queue access admitted.");
+
+                using (var unassigned = await Send(
+                    browser,HttpMethod.Get,queuePath))
+                {
+                    Check(unassigned.StatusCode==HttpStatusCode.OK,
+                        "Unassigned coordinator queue failed.");
+
+                    using var empty = JsonDocument.Parse(
+                        await unassigned.Content.ReadAsStringAsync());
+
+                    Check(
+                        empty.RootElement.GetProperty("cases")
+                            .GetArrayLength()==0
+                        && empty.RootElement.GetProperty("tasks")
+                            .GetArrayLength()==0,
+                        "Unassigned coordinator received case data.");
+                }
+
+                await Execute(admin,"""
+                    INSERT INTO task(
+                        agency_id,id,case_id,service_id,kind,
+                        owner_id,due_at,deadline_basis,status,
+                        created_by,created_at)
+                    VALUES (
+                        'AGY-A','M5-OTHER-OWNER-TASK','DEMO-001',
+                        NULL,'obtain_signed_health_evidence',
+                        'M5-HTTP-SYNTHETIC',
+                        clock_timestamp()-interval '1 day',
+                        'synthetic_followup','open',
+                        'SYNTHETIC-SEED',clock_timestamp());
+                    """);
+
+                async Task SignInQueueAccount(
+                    HttpClient client,
+                    string accountUsername,
+                    string accountPassword,
+                    byte[] accountSecret)
+                {
+                    using var start = await Send(
+                        client,HttpMethod.Post,login,
+                        new
+                        {
+                            username=accountUsername,
+                            password=accountPassword
+                        },
+                        origin);
+
+                    Check(start.StatusCode==HttpStatusCode.OK,
+                        "Queue account password authentication failed.");
+
+                    using var challengeBody = JsonDocument.Parse(
+                        await start.Content.ReadAsStringAsync());
+
+                    var challengeToken = challengeBody.RootElement
+                        .GetProperty("challengeToken").GetString()!;
+
+                    using var finish = await Send(
+                        client,HttpMethod.Post,mfa,
+                        new
+                        {
+                            challengeToken,
+                            code=M5Otp(
+                                accountSecret,
+                                DateTimeOffset.UtcNow
+                                    .ToUnixTimeSeconds()/30)
+                        },
+                        origin);
+
+                    Check(finish.StatusCode==HttpStatusCode.OK,
+                        "Queue account MFA failed.");
+                }
+
+                var assignedSecret =
+                    LocalCredentialCrypto.NewTotpSecret();
+
+                var billerSecret =
+                    LocalCredentialCrypto.NewTotpSecret();
+
+                try
+                {
+                    var assignedPassword =
+                        LocalCredentialCrypto.NewToken();
+
+                    await LocalAccountProvisioner.ProvisionAsync(
+                        Connection("postgres",password),
+                        Agency,"OSC-001","synthetic-osc",null,
+                        assignedPassword,assignedSecret,key);
+
+                    using var assignedClient = CreateApiClient(
+                        address,server,null);
+
+                    await SignInQueueAccount(
+                        assignedClient,"synthetic-osc",
+                        assignedPassword,assignedSecret);
+
+                    using var queueResponse = await Send(
+                        assignedClient,HttpMethod.Get,queuePath);
+
+                    Check(queueResponse.StatusCode==HttpStatusCode.OK,
+                        "Assigned coordinator queue failed.");
+
+                    using var queueJson = JsonDocument.Parse(
+                        await queueResponse.Content.ReadAsStringAsync());
+
+                    var queue = queueJson.RootElement;
+                    var knownAt = queue.GetProperty("knownAt")
+                        .GetDateTimeOffset();
+
+                    var cases = queue.GetProperty("cases")
+                        .EnumerateArray().ToArray();
+
+                    var tasks = queue.GetProperty("tasks")
+                        .EnumerateArray().ToArray();
+
+                    var expectedCases = (string[])(await Scalar(
+                        admin,"""
+                        SELECT ARRAY(
+                            SELECT c.id FROM "case" c
+                            WHERE c.agency_id='AGY-A'
+                            AND EXISTS (
+                                SELECT 1 FROM assignment a
+                                WHERE a.agency_id=c.agency_id
+                                AND a.case_id=c.id
+                                AND a.agency_user_id='OSC-001'
+                                AND a.role='coordinator'
+                                AND a.scope='events'
+                                AND a."start"<=@now
+                                AND (a."end" IS NULL OR a."end">@now)))
+                        """,("now",knownAt)))!;
+
+                    var actualCases = cases.Select(c =>
+                        c.GetProperty("caseId").GetString()!)
+                        .ToArray();
+
+                    Check(
+                        actualCases.Order(StringComparer.Ordinal)
+                        .SequenceEqual(
+                            expectedCases.Order(StringComparer.Ordinal)),
+                        "Queue case assignment projection differs from database.");
+
+                    var expectedTasks = (string[])(await Scalar(
+                        admin,"""
+                        SELECT ARRAY(
+                            SELECT t.id FROM task t
+                            WHERE t.agency_id='AGY-A'
+                              AND t.owner_id='OSC-001'
+                              AND t.created_at<=@now
+                              AND t.case_id=ANY(@cases))
+                        """,
+                        ("now",knownAt),
+                        ("cases",expectedCases)))!;
+
+                    var actualTasks = tasks.Select(t =>
+                        t.GetProperty("taskId").GetString()!)
+                        .ToArray();
+
+                    Check(
+                        actualTasks.Order(StringComparer.Ordinal)
+                        .SequenceEqual(
+                            expectedTasks.Order(StringComparer.Ordinal)),
+                        "Queue task ownership projection differs from database.");
+
+                    Check(
+                        !actualTasks.Contains("M5-OTHER-OWNER-TASK"),
+                        "Another account's task was disclosed.");
+
+                    var demo = cases.Single(c =>
+                        c.GetProperty("caseId").GetString()=="DEMO-001");
+
+                    Check(
+                        demo.GetProperty("childName").GetString()
+                            =="Maya Example",
+                        "DEMO-001 persisted identity was not projected.");
+
+                    Check(
+                        queue.GetProperty("timeZone").GetString()
+                            =="America/New_York",
+                        "Agency timezone incorrect.");
+
+                    foreach (var task in tasks)
+                    {
+                        var id = task.GetProperty("taskId").GetString()!;
+                        var status = task.GetProperty("status").GetString()!;
+                        var due = task.GetProperty("dueAt")
+                            .GetDateTimeOffset();
+
+                        Check(
+                            await Scalar(admin,"""
+                                SELECT status=@status AND due_at=@due
+                                FROM task
+                                WHERE agency_id='AGY-A' AND id=@id
+                                """,
+                                ("status",status),
+                                ("due",due),
+                                ("id",id)) is true,
+                            "Queue task status or deadline differs from database.");
+
+                        var expectedPriority = status=="closed"
+                            ? "completed"
+                            : status!="open"
+                                ? "review"
+                                : due<=knownAt
+                                    ? "overdue"
+                                    : due<=knownAt.AddHours(48)
+                                        ? "due_soon"
+                                        : "upcoming";
+
+                        Check(
+                            task.GetProperty("priority").GetString()
+                                ==expectedPriority,
+                            "Queue priority incorrect.");
+                    }
+
+                    Check(
+                        actualTasks.Contains("TASK-SPCH-FIRST")
+                        && actualTasks.Contains("TASK-SI-FIRST")
+                        && actualTasks.Contains("TASK-HEALTH"),
+                        "Required DEMO-001 task records missing.");
+
+                    Console.WriteLine("M5_REAL_QUEUE_PROJECTION_PASS");
+
+                    var billerPassword =
+                        LocalCredentialCrypto.NewToken();
+
+                    await LocalAccountProvisioner.ProvisionAsync(
+                        Connection("postgres",password),
+                        Agency,"M5-QUEUE-BILLER","m5-queue-biller",
+                        "biller",billerPassword,billerSecret,key);
+
+                    using var billerClient = CreateApiClient(
+                        address,server,null);
+
+                    await SignInQueueAccount(
+                        billerClient,"m5-queue-biller",
+                        billerPassword,billerSecret);
+
+                    await Expect(
+                        Send(billerClient,HttpMethod.Get,queuePath),
+                        HttpStatusCode.Forbidden,
+                        "Biller gained coordinator queue access.");
+
+                    Check(
+                        await True(admin,"""
+                            SELECT EXISTS (
+                                SELECT 1 FROM audit_event
+                                WHERE agency_id='AGY-A'
+                                AND actor_id='OSC-001'
+                                AND action='work_queue_read'
+                                AND purpose='coordination')
+                            """),
+                        "Queue read audit was not recorded.");
+
+                    Console.WriteLine("M5_REAL_QUEUE_AUTHORIZATION_PASS");
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(assignedSecret);
+                    CryptographicOperations.ZeroMemory(billerSecret);
+                }
+
                 await Expect(
                     Send(browser,HttpMethod.Post,logout,
                         new object(),origin),

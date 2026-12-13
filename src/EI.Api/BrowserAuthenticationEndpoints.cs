@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using EI.Agents;
+using EI.Data;
 using EI.Data.Authentication;
 
 namespace EI.Api;
@@ -99,6 +101,12 @@ internal static class BrowserAuthenticationEndpoints
         {
             CryptographicOperations.ZeroMemory(key);
         }
+
+        var coordinator = new CoordinatorWorkspace(
+            new ScopedEventRepository(connectionString, agency));
+
+        var browserContexts =
+            new BrowserCallContextAuthenticator(authentication);
 
         var admission = new SemaphoreSlim(2, 2);
 
@@ -229,6 +237,35 @@ internal static class BrowserAuthenticationEndpoints
                     aiEnabled = false,
                     dataMode
                 });
+            });
+
+        app.MapGet(
+            "/api/workspace/queue",
+            async (HttpContext http) =>
+            {
+                try
+                {
+                    var context =
+                        await browserContexts.TryAuthenticateAsync(
+                            Session(http),
+                            null,
+                            false,
+                            ToolPurpose.Coordination,
+                            http.RequestAborted);
+
+                    if (context is null)
+                        return Results.Unauthorized();
+
+                    var queue = await coordinator.ReadQueueAsync(
+                        context,
+                        http.RequestAborted);
+
+                    return Results.Ok(queue);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.StatusCode(403);
+                }
             });
 
         app.MapPost(

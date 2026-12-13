@@ -558,6 +558,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M5_HTTPS_BROWSER_IDENTITY_PASS',
         'M5_HTTPS_BROWSER_CSRF_LOGOUT_PASS',
         'M5_BROWSER_HTTP_ACCEPTANCE_PASS',
+        'M5_REAL_QUEUE_PROJECTION_PASS',
+        'M5_REAL_QUEUE_AUTHORIZATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
     )) {
         if (-not ($Output -join "`n").Contains($Marker)) {
