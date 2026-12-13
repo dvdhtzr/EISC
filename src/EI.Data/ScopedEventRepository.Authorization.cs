@@ -158,6 +158,17 @@ public sealed partial class ScopedEventRepository
             return retained;
         }
 
+        // Exact authorized replay is handled above.
+        // Closure prevents a new approval, not retrieval
+        // of an already committed approval receipt.
+        if (!await db.Cases.AsNoTracking().AnyAsync(
+                c => c.Id == command.CaseId &&
+                     c.Status == "open" &&
+                     c.AssignedCoordinatorId == identity.ActorId,
+                ct))
+            throw new InvalidOperationException(
+                "Open assigned case required for new approval.");
+
         var approvalJson = await db.Database.SqlQuery<string>(
             $"""
             SELECT jsonb_build_object(

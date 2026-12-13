@@ -100,6 +100,112 @@ internal static partial class Program
                 'M3-REVIEWER',clock_timestamp());
             """);
 
+        // Disposable synthetic fixture only. Temporarily
+        // exercise the closed state before the valid approval
+        // is committed. Restore the fixture for later tests.
+        await Execute(admin, """
+            UPDATE "case"
+            SET status = 'closed'
+            WHERE id = 'DEMO-001'
+            """);
+
+        try
+        {
+            var closedCase = await ApiPostAsync(
+                coordinator, path, body,
+                "M4-CLOSED-AUTHORIZATION-PROBE", "1");
+
+            Check(
+                closedCase.Status == HttpStatusCode.Conflict,
+                "Closed case permitted a new approval.");
+
+            await using var closedRuntime =
+                new NpgsqlConnection(
+                    Connection(
+                        "eisc_m2_probe",
+                        RequiredEnvironment(
+                            "EISC_M2_DB_PASSWORD")));
+
+            await closedRuntime.OpenAsync();
+
+            await Execute(closedRuntime, """
+                SELECT set_config(
+                    'eisc.agency_id','AGY-A',false)
+                """);
+
+            async Task RejectClosedInsert(
+                string sql,
+                string message)
+            {
+                try
+                {
+                    await Execute(closedRuntime, sql);
+
+                    throw new InvalidOperationException(
+                        "Closed-case database guard bypassed.");
+                }
+                catch (PostgresException ex)
+                    when (ex.SqlState == "23514" &&
+                          ex.MessageText == message)
+                {
+                    // Require the specific independent guard.
+                }
+            }
+
+            await RejectClosedInsert(
+                """
+                INSERT INTO authorization_change_receipt (
+                    agency_id,id,approval_id,actor_id,
+                    request_hash,result_json,
+                    created_by,created_at)
+                VALUES (
+                    'AGY-A',repeat('a',64),
+                    'M4-APPROVED-AUTHORIZATION',
+                    'OSC-001',repeat('b',64),
+                    '{}'::jsonb,'OSC-001',
+                    clock_timestamp())
+                """,
+                "Closed case approval receipt rejected");
+
+            await RejectClosedInsert(
+                """
+                INSERT INTO "authorization" (
+                    agency_id,id,service_id,version,
+                    start_date,end_date,balance_units,
+                    created_by,created_at)
+                VALUES (
+                    'AGY-A','AUTH-SPCH-001',
+                    'SVC-SPCH-001',2,
+                    '2026-11-01','2027-01-31',20,
+                    'OSC-001',clock_timestamp())
+                """,
+                "Closed case authorization insert rejected");
+
+            Check(await True(admin, """
+                SELECT count(*) = 0
+                FROM authorization_change_receipt
+                """),
+                "Closed case created an approval receipt.");
+
+            Check(await True(admin, """
+                SELECT count(*) = 1
+                FROM "authorization"
+                WHERE id = 'AUTH-SPCH-001'
+                """),
+                "Closed case changed authorization history.");
+        }
+        finally
+        {
+            await Execute(admin, """
+                UPDATE "case"
+                SET status = 'open'
+                WHERE id = 'DEMO-001'
+                """);
+        }
+
+        Console.WriteLine(
+            "M4_CLOSED_CASE_APPROVAL_GUARD_PASS");
+
         var probes = new[]
         {
             (

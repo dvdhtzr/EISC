@@ -1278,3 +1278,26 @@ boundary was changed by this correction.
 
 Fresh consolidated live runtime qualification remains
 required before M4 acceptance.
+
+## Final compliance remediation
+
+The published contract checkpoint
+9239300fb3f7b86f005bba616f66cbf8593791a6
+was reviewed against the actual source and specification.
+
+The bounded corrective batch closes new authorization
+admission after case closure, preserves authorized
+stage-task replay, enforces explicit administrative JSON
+invariants and qualifies the worker recovery limit.
+
+See M4_FINAL_COMPLIANCE_REVIEW.md for the capability
+mapping, retained limitations and proposed specification
+and roadmap clarifications.
+
+Neither the MAF decoration clarification nor the proposed
+signed corpus milestone allocation has been approved.
+
+The existing tool contract lock is unchanged.
+Fresh consolidated qualification remains mandatory.
+
+M4 remains open.

@@ -75,8 +75,7 @@ public sealed partial class ScopedEventRepository
                 c => c.Id == command.CaseId,
                 ct);
 
-        if (row.AssignedCoordinatorId != identity.ActorId ||
-            row.Status != "open")
+        if (row.AssignedCoordinatorId != identity.ActorId)
             throw new UnauthorizedAccessException(
                 "Current assigned coordinator required.");
 
@@ -138,6 +137,12 @@ public sealed partial class ScopedEventRepository
 
             return retained;
         }
+
+        // Replay must be resolved before checking whether
+        // the current case permits new operational writes.
+        if (row.Status != "open")
+            throw new InvalidOperationException(
+                "Closed case does not accept new task schedules.");
 
         if (command.ExpectedVersion != "0")
             throw new InvalidOperationException(

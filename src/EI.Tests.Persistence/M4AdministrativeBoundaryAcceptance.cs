@@ -394,6 +394,91 @@ internal static partial class Program
             "SELECT eisc_verify_audit_chain()"),
             "Administrative boundaries damaged audit chain.");
 
+        // PostgreSQL CHECK expressions must reject NULL
+        // as well as false for these mandatory invariants.
+        await using var malformedRuntime =
+            new NpgsqlConnection(
+                Connection(
+                    "eisc_m2_probe",
+                    RequiredEnvironment(
+                        "EISC_M2_DB_PASSWORD")));
+
+        await malformedRuntime.OpenAsync();
+
+        await Execute(malformedRuntime, """
+            SELECT set_config(
+                'eisc.agency_id','AGY-A',false)
+            """);
+
+        var malformedResults = new[]
+        {
+            "{}",
+            """{"PacketBuilt":false,"Released":false}""",
+            """
+            {
+                "PacketBuilt":false,
+                "Released":false,
+                "CorpusInstalled":false,
+                "AiEnabled":null
+            }
+            """,
+            """
+            {
+                "PacketBuilt":false,
+                "Released":false,
+                "CorpusInstalled":false,
+                "AiEnabled":"false"
+            }
+            """,
+            """
+            {
+                "PacketBuilt":false,
+                "Released":true,
+                "CorpusInstalled":false,
+                "AiEnabled":false
+            }
+            """
+        };
+
+        foreach (var malformed in malformedResults)
+        {
+            try
+            {
+                await RevenueSql(
+                    malformedRuntime,
+                    """
+                    INSERT INTO administrative_boundary_receipt (
+                        agency_id,id,actor_id,
+                        case_id,operation,request_hash,
+                        result_json,created_by,created_at)
+                    VALUES (
+                        'AGY-A',repeat('c',64),
+                        'M4-BOUNDARY-ADMIN',NULL,
+                        'configure_ai',repeat('d',64),
+                        CAST(@json AS jsonb),
+                        'M4-BOUNDARY-ADMIN',
+                        clock_timestamp())
+                    """,
+                    ("json", malformed));
+
+                throw new InvalidOperationException(
+                    "Malformed disabled-effect receipt accepted.");
+            }
+            catch (PostgresException ex)
+                when (ex.SqlState == "23514")
+            {
+                // Database must reject every malformed case.
+            }
+        }
+
+        Check(await Count(admin,
+            "SELECT count(*) FROM administrative_boundary_receipt")
+            == 4,
+            "Malformed receipt probe changed history.");
+
+        Console.WriteLine(
+            "M4_ADMINISTRATIVE_JSON_GUARD_PASS");
+
         Console.WriteLine("M4_AUDIT_AGENT_BOUNDARY_PASS");
         Console.WriteLine("M4_ADMINISTRATIVE_BOUNDARIES_PASS");
         Console.WriteLine("M4_DEFERRED_EFFECT_ISOLATION_PASS");

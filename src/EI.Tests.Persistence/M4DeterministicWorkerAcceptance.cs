@@ -529,6 +529,128 @@ internal static partial class Program
             "SELECT eisc_verify_audit_chain()"),
             "Worker orchestration damaged audit history.");
 
+        // Test the bounded recovery path without invoking
+        // another business action. All three claims expire.
+        var exhaustedId = await Admit(
+            queueCase,
+            "start_referral_clock",
+            "M4-QUEUE-EXHAUSTION");
+
+        var taskCountBeforeExhaustion = await Count(
+            admin, "SELECT count(*) FROM task");
+
+        WorkflowClaim? lastExpired = null;
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            lastExpired =
+                await repository.ClaimWorkflowAsync(
+                    workerId, leaseSeconds: 1)
+                ?? throw new InvalidOperationException(
+                    "Recovery attempt was not admitted.");
+
+            Check(
+                lastExpired.Job.Id == exhaustedId &&
+                lastExpired.Attempt == attempt,
+                "Incorrect bounded recovery attempt.");
+
+            await Task.Delay(
+                TimeSpan.FromMilliseconds(1250));
+        }
+
+        Check(
+            await repository.ClaimWorkflowAsync(workerId)
+                is null,
+            "Exhausted job received a fourth claim.");
+
+        var exhausted = await ReadStatus(
+            queueCase, exhaustedId);
+
+        Check(
+            exhausted.GetProperty("state").GetString() ==
+                "needs_review" &&
+            exhausted.GetProperty("attempts").GetInt32() == 3 &&
+            exhausted.GetProperty("result")
+                .GetProperty("code").GetString() ==
+                    "recovery_limit_reached",
+            "Recovery exhaustion disposition incorrect.");
+
+        Check(
+            lastExpired is not null &&
+            !await repository.FinishWorkflowAsync(
+                workerId,
+                lastExpired,
+                "succeeded",
+                staleResult),
+            "Expired claim replaced the exhaustion outcome.");
+
+        Check(
+            !await dispatcher.ProcessNextAsync(workerId),
+            "Terminal exhausted job was reprocessed.");
+
+        Check(
+            await Count(admin, "SELECT count(*) FROM task") ==
+                taskCountBeforeExhaustion,
+            "Recovery exhaustion created business tasks.");
+
+        Console.WriteLine(
+            "M4_WORKFLOW_RECOVERY_LIMIT_PASS");
+
+        // Synthetic fixture state change only. This test
+        // exercises existing authorized replay after closure,
+        // not the business process for approving EI closure.
+        await Execute(admin, """
+            UPDATE "case"
+            SET status = 'closed'
+            WHERE id = 'M4-QUEUE-CASE'
+            """);
+
+        try
+        {
+            var closedReplay = await ApiPostAsync(
+                coordinator,
+                $"/cases/{queueCase}/workflow/intake/tasks",
+                new { },
+                abandoned.Job.ToolKey,
+                abandoned.Job.ExpectedVersion);
+
+            Check(
+                closedReplay.Status == HttpStatusCode.OK &&
+                closedReplay.Body == committed.Body,
+                "Closure changed the retained task response.");
+
+            var newSchedule = await ApiPostAsync(
+                coordinator,
+                $"/cases/{queueCase}/workflow/intake/tasks",
+                new { },
+                "M4-NEW-CLOSED-SCHEDULE",
+                "0");
+
+            Check(
+                newSchedule.Status == HttpStatusCode.Conflict,
+                "Closed case permitted a new schedule.");
+        }
+        finally
+        {
+            await Execute(admin, """
+                UPDATE "case"
+                SET status = 'open'
+                WHERE id = 'M4-QUEUE-CASE'
+                """);
+        }
+
+        Check(
+            await Count(admin, "SELECT count(*) FROM task") ==
+                taskCountBeforeExhaustion,
+            "Closed-case replay changed task history.");
+
+        Check(await True(admin,
+            "SELECT eisc_verify_audit_chain()"),
+            "Residual worker probes damaged audit history.");
+
+        Console.WriteLine(
+            "M4_CLOSED_CASE_STAGE_REPLAY_PASS");
+
         Console.WriteLine(
             "M4_DURABLE_WORKFLOW_ADMISSION_PASS");
 
