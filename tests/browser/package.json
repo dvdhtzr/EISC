@@ -1,0 +1,10 @@
+{
+  "name": "eisc-browser-qualification",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.65.1",
+    "lighthouse": "13.8.0"
+  }
+}
