@@ -756,3 +756,9 @@ button.queue-metric:hover {
   .operational-form fieldset { padding: 12px; }
   .service-card { padding: 14px; }
 }
+
+.evaluation-grid { display: grid; gap: 1rem; margin-top: 1rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); }
+.evaluation-panel { border: 1px solid #cbd5e1; border-radius: 8px; padding: 1rem; min-width: 0; }
+.evaluation-record { border-top: 1px solid #cbd5e1; padding-top: .75rem; overflow-wrap: anywhere; }
+.evaluation-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }

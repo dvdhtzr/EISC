@@ -680,3 +680,44 @@ AI remains OFF.
 Actual interactive browser qualification remains due at M5.5.
 Durable uncertain-write recovery remains outstanding.
 M5.3B qualification does not constitute final M5 acceptance.
+
+## M5.3C - Evaluation workspace
+
+Status: QUALIFIED
+
+Acceptance marker: M5_EVALUATION_WORKSPACE_PASS
+
+All twenty-two required live acceptance markers passed.
+
+Qualified implementation tree:
+bbd6d776f7c2c88aa3750e35355ce1b82cb7ce69
+
+Evidence directory under LOCALAPPDATA:
+EISC-M5Acceptance/M5.3C-41efb9f6364b-6a635cd8e54d4fcfb7c1f4a61e721bc9
+
+Live acceptance SHA256:
+B2D9A4B4666B59F0E4D94E3091F190631F85BFE5F776EA6DCC67432E2770A9E9
+
+Qualified capabilities:
+- Dedicated evaluator execution purpose and explicit assignments.
+- Authorized evaluator case discovery and workspace navigation.
+- Deterministic health-evidence blocker preservation.
+- Separately authorized consent projection.
+- Independently registered evidence recognition.
+- Coordinator ownership of existing follow-up commitments.
+- Evaluator mutation isolation and audit integrity.
+- All seventeen previous M5 acceptance checks retained.
+
+Production React and Release .NET compilation passed.
+Live HTTPS acceptance used a fresh isolated synthetic database.
+Evaluation does not grant evidence-registration authority.
+Existing coordinator scheduling and verification boundaries remain.
+Positive evidence qualification used synthetic database registration.
+
+Actual interactive browser qualification and full document
+retrieval verification remain outstanding.
+Durable uncertain-write recovery remains outstanding.
+AI remains OFF.
+
+Next: M5.4A - Billing workspace.
+This checkpoint does not constitute final M5 acceptance.

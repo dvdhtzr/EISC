@@ -76,13 +76,13 @@ public sealed partial class ScopedEventRepository
                 .Options;
     }
 
-    private EiscDbContext Open(RepositoryIdentity identity)
+    private EiscDbContext Open(RepositoryIdentity identity, string requiredPurpose = "coordination")
     {
         ArgumentNullException.ThrowIfNull(identity);
 
         if (!StringComparer.Ordinal.Equals(
                 identity.AgencyId, _agencyId) ||
-            identity.Purpose != "coordination" ||
+            identity.Purpose != requiredPurpose ||
             string.IsNullOrWhiteSpace(identity.ActorId))
             throw new UnauthorizedAccessException(
                 "Repository access denied.");

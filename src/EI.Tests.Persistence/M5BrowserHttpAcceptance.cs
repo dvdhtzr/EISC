@@ -1084,6 +1084,203 @@ internal static partial class Program
                             "Coordinator operations damaged audit chain.");
 
                         Console.WriteLine("M5_COORDINATOR_MUTATION_SAFETY_PASS");
+
+                        var ePassword = LocalCredentialCrypto.NewToken();
+                        await LocalAccountProvisioner.ProvisionAsync(
+                            Connection("postgres",password),Agency,
+                            "M5-EVALUATOR","m5-evaluator","evaluator",
+                            ePassword,billerSecret,key);
+
+                        using var eClient = CreateApiClient(address,server,null);
+                        await SignInQueueAccount(eClient,"m5-evaluator",
+                            ePassword,billerSecret);
+
+                        var ePath = qCase+"/evaluation";
+                        const string eQueue = "/api/workspace/evaluation/cases";
+
+                        await Expect(Send(anonymous,HttpMethod.Get,ePath),
+                            HttpStatusCode.Unauthorized,"Anonymous evaluation access.");
+                        await Expect(Send(assignedClient,HttpMethod.Get,ePath),
+                            HttpStatusCode.Forbidden,"Coordinator bypassed evaluator role.");
+                        await Expect(Send(billerClient,HttpMethod.Get,ePath),
+                            HttpStatusCode.Forbidden,"Biller gained evaluation access.");
+                        await Expect(Send(eClient,HttpMethod.Get,ePath),
+                            HttpStatusCode.Forbidden,"Unassigned evaluation access.");
+
+                        Check((await QRead(eClient,eQueue))
+                            .GetProperty("cases").GetArrayLength()==0,
+                            "Unassigned evaluator received cases.");
+
+                        await Execute(admin,"""
+                            INSERT INTO assignment(
+                                agency_id,id,case_id,agency_user_id,role,scope,
+                                "start",approver_id,created_by,created_at)
+                            VALUES('AGY-A','M5-EVAL-ASSIGN','DEMO-001',
+                                'M5-EVALUATOR','evaluator','evaluation',
+                                clock_timestamp(),'OSC-001','SYNTHETIC-TEST',
+                                clock_timestamp());
+                            """);
+
+                        var eCases = (await QRead(eClient,eQueue))
+                            .GetProperty("cases").EnumerateArray().ToArray();
+
+                        Check(eCases.Length==1 &&
+                            eCases[0].GetProperty("caseId").GetString()=="DEMO-001",
+                            "Incorrect evaluator assignment projection.");
+
+                        await Expect(Send(eClient,HttpMethod.Get,
+                            "/api/workspace/cases/UNASSIGNED/evaluation"),
+                            HttpStatusCode.Forbidden,"Cross-case evaluation access.");
+
+                        await Expect(Send(eClient,HttpMethod.Get,qCase+"/coordinator"),
+                            HttpStatusCode.Forbidden,"Evaluator gained coordinator access.");
+
+                        var eInitial = await QRead(eClient,ePath);
+                        var eDecision = eInitial.GetProperty("decision");
+
+                        Check(eDecision.GetProperty("blocked").GetBoolean()
+                            && eDecision.GetProperty("reason").GetString()
+                                =="missing_signed_health_evidence"
+                            && eDecision.GetProperty("followupOwnerId").GetString()
+                                =="OSC-001",
+                            "Missing verified health evidence did not block packet.");
+
+                        Check(eInitial.GetProperty("verifiedEvidence").GetArrayLength()==0,
+                            "Reported facts treated as verified evidence.");
+
+                        Check(eInitial.GetProperty("followups").EnumerateArray().Any(t =>
+                            t.GetProperty("id").GetString()=="TASK-HEALTH" &&
+                            t.GetProperty("ownerId").GetString()=="OSC-001" &&
+                            t.GetProperty("status").GetString()=="open"),
+                            "Persisted health follow-up missing or reassigned.");
+
+                        Console.WriteLine("M5_EVALUATION_AUTHORIZATION_PASS");
+                        Console.WriteLine("M5_EVALUATION_BLOCKER_PASS");
+
+                        Check(!eInitial.GetProperty("consentAccess").GetBoolean()
+                            && eInitial.GetProperty("consents").GetArrayLength()==0,
+                            "Evaluation assignment exposed restricted consent.");
+
+                        await Execute(admin,"""
+                            INSERT INTO assignment(
+                                agency_id,id,case_id,agency_user_id,role,scope,
+                                "start",approver_id,created_by,created_at)
+                            VALUES('AGY-A','M5-EVAL-CONSENT','DEMO-001',
+                                'M5-EVALUATOR','evaluator','consents',
+                                clock_timestamp(),'OSC-001','SYNTHETIC-TEST',
+                                clock_timestamp());
+                            """);
+
+                        var eScoped = await QRead(eClient,ePath);
+                        Check(eScoped.GetProperty("consentAccess").GetBoolean(),
+                            "Explicit consent assignment not recognized.");
+
+                        var eConsent = eScoped.GetProperty("consents")
+                            .EnumerateArray().Single(c =>
+                                c.GetProperty("id").GetString()=="CONSENT-SPCH");
+
+                        Check(eConsent.GetProperty("serviceId").GetString()=="SVC-SPCH-001"
+                            && eConsent.GetProperty("purpose").GetString()
+                                =="synthetic-service-coordination"
+                            && eConsent.GetProperty("evidenceBlobId").GetString()
+                                =="BLOB-CONSENT"
+                            && eConsent.GetProperty("fields").EnumerateArray()
+                                .Any(f => f.GetString()=="service-status"),
+                            "Consent purpose, scope or provenance incorrect.");
+
+                        Check(eScoped.GetProperty("decision")
+                            .GetProperty("blocked").GetBoolean(),
+                            "Consent scope incorrectly satisfied health evidence.");
+
+                        Console.WriteLine("M5_EVALUATION_CONSENT_SCOPE_PASS");
+
+                        var eCsrf = (await QRead(eClient,session))
+                            .GetProperty("csrfToken").GetString()!;
+
+                        var eEventCount = await Count(admin,"SELECT count(*) FROM event");
+                        var eTaskCount = await Count(admin,"SELECT count(*) FROM task");
+
+                        await Expect(QPost(eClient,qContactPath,qContact,
+                            "M5-EVALUATOR-CONTACT","new",eCsrf),
+                            HttpStatusCode.Forbidden,
+                            "Evaluator acquired coordinator documentation authority.");
+
+                        await Expect(QPost(eClient,qCase+"/tasks/TASK-HEALTH/close",
+                            qCloseBody,"M5-EVALUATOR-CLOSE","1",eCsrf),
+                            HttpStatusCode.Forbidden,
+                            "Evaluator acquired coordinator closure authority.");
+
+                        Check(await Count(admin,"SELECT count(*) FROM event")==eEventCount
+                            && await Count(admin,"SELECT count(*) FROM task")==eTaskCount,
+                            "Rejected evaluator mutation changed persisted work.");
+
+                        Console.WriteLine("M5_EVALUATION_MUTATION_ISOLATION_PASS");
+
+                        await LocalAccountProvisioner.ProvisionAsync(
+                            Connection("postgres",password),Agency,
+                            "M5-EVAL-REVIEWER","m5-eval-reviewer","supervisor",
+                            LocalCredentialCrypto.NewToken(),billerSecret,key);
+
+                        var eFixture = System.Text.Encoding.UTF8.GetBytes(
+                            "Disposable fictional M5 health evidence fixture.");
+                        var eHash = Convert.ToHexString(
+                            System.Security.Cryptography.SHA256.HashData(eFixture))
+                            .ToLowerInvariant();
+
+                        await Scalar(admin,"""
+                            INSERT INTO blob(agency_id,id,bucket,hash,
+                                length_bytes,content_type,created_by,created_at)
+                            VALUES('AGY-A','M5-HEALTH-FIXTURE','originals',
+                                @hash,@length,'text/plain','SYNTHETIC-TEST',
+                                clock_timestamp()) RETURNING id
+                            """,("hash",eHash),("length",eFixture.Length));
+
+                        var eUnverified = await QRead(eClient,ePath);
+                        Check(eUnverified.GetProperty("decision")
+                            .GetProperty("blocked").GetBoolean(),
+                            "Unregistered source incorrectly satisfied blocker.");
+
+                        await Execute(admin,"""
+                            INSERT INTO assignment(
+                                agency_id,id,case_id,agency_user_id,role,scope,
+                                "start",approver_id,created_by,created_at)
+                            VALUES('AGY-A','M5-EVAL-REVIEW-ASSIGN','DEMO-001',
+                                'M5-EVAL-REVIEWER','supervisor','documents_review',
+                                clock_timestamp(),'OSC-001','SYNTHETIC-TEST',
+                                clock_timestamp());
+
+                            INSERT INTO case_stage_evidence(
+                                agency_id,id,case_id,kind,blob_id,event_id,
+                                reviewer_id,created_by,created_at)
+                            VALUES('AGY-A','M5-HEALTH-VERIFIED','DEMO-001',
+                                'signed_health_evidence','M5-HEALTH-FIXTURE',NULL,
+                                'M5-EVAL-REVIEWER','M5-EVAL-REVIEWER',
+                                clock_timestamp());
+                            """);
+
+                        var eVerified = await QRead(eClient,ePath);
+
+                        Check(!eVerified.GetProperty("decision")
+                            .GetProperty("blocked").GetBoolean(),
+                            "Independent verified evidence not recognized.");
+
+                        Check(eVerified.GetProperty("verifiedEvidence")
+                            .EnumerateArray().Any(v =>
+                                v.GetProperty("sourceBlobId").GetString()
+                                    =="M5-HEALTH-FIXTURE"),
+                            "Verified source provenance missing.");
+
+                        Check(await Scalar(admin,"""
+                            SELECT count(*) = 1 FROM task
+                            WHERE id='TASK-HEALTH' AND status='open'
+                              AND owner_id='OSC-001'
+                            """) is true,
+                            "Verification implicitly closed or reassigned follow-up.");
+
+                        Check(await True(admin,"SELECT eisc_verify_audit_chain()"),
+                            "Evaluation operations damaged audit chain.");
+
+                        Console.WriteLine("M5_EVALUATION_VERIFIED_EVIDENCE_PASS");
                     }
                 }
                 finally

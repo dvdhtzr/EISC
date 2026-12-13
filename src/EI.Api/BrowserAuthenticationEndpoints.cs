@@ -124,6 +124,11 @@ internal static class BrowserAuthenticationEndpoints
         CoordinatorBrowserEndpoints.InstallWrites(
             app, browserContexts, coordinator);
 
+        EvaluationBrowserEndpoints.Install(
+            app,browserContexts,
+            new EvaluationWorkspace(
+                new ScopedEventRepository(connectionString,agency)));
+
         BrowserApplicationHost.Install(
             app, configuration, origin);
 

@@ -7,7 +7,7 @@ public enum ToolPurpose
     Coordination = 1,
     Billing = 2,
     Audit = 3,
-    Administration = 4
+    Administration = 4, Evaluation = 5
 }
 
 /// <summary>
@@ -58,6 +58,9 @@ public sealed class CallContext
 
             ToolPurpose.Audit =>
                 ("supervisor", "audit"),
+
+            ToolPurpose.Evaluation =>
+                ("evaluator", "evaluation"),
 
             ToolPurpose.Administration =>
                 ("admin", "administration"),
