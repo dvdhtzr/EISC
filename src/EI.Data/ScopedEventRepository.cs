@@ -24,7 +24,10 @@ public sealed record AppendEventRequest(
     ConfirmedFact[] Facts,
     string? SourceBlobId,
     DateTimeOffset BusinessEffectiveAt,
-    string? PreviousEventId);
+    string? PreviousEventId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition =
+        System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PaponeContent? Papone = null);
 
 public sealed record EventWriteResult(
     CaseEvent Event,
@@ -113,7 +116,7 @@ public sealed partial class ScopedEventRepository
                     WHERE n.nspname = 'public'
                       AND c.relname IN (
                           'agency','person','case','event',
-                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','service','policy_rule','staffing_action','stage_task_request','assignment','referral_admission_evidence','referral_admission_receipt','review_transition_action','authorization','authorization_change_approval','authorization_change_receipt','case_completion_action','workflow_job','workflow_attempt','workflow_result','administrative_boundary_receipt','browser_mutation_pending')
+                          'audit_event','event_request','task','task_close_receipt','plan','consent','case_document_evidence','case_document_receipt','case_stage_evidence','mde_packet_intake','mde_packet_review','service','policy_rule','staffing_action','stage_task_request','assignment','referral_admission_evidence','referral_admission_receipt','review_transition_action','authorization','authorization_change_approval','authorization_change_receipt','case_completion_action','workflow_job','workflow_attempt','workflow_result','administrative_boundary_receipt','browser_mutation_pending','emergency_access_grant','evaluation_followup_assignment','evaluation_followup_completion','mde_packet_applicability','staffing_preference','staffing_delivery_report','staffing_timing_report','staffing_report_review','monthly_monitoring','staffing_outreach','papone_signing_review','referral_identity_review','decision_authority_review','referral_exception_report','referral_exception_review','coordinator_temporary_coverage','coordinator_temporary_coverage_revocation','coordinator_delegated_work','coordinator_delegated_work_handoff','coordinator_delegated_followup','coordinator_delegated_followup_reconciliation','coordinator_permanent_reassignment','evaluation_packet_receipt','transition_closure_evidence')
                       AND pg_has_role(
                           current_user, c.relowner, 'MEMBER')
                 )
@@ -123,6 +126,17 @@ public sealed partial class ScopedEventRepository
             """).SingleAsync(ct);
 
         if (!permitted)
+            throw new UnauthorizedAccessException(
+                "Database principal is not a runtime principal.");
+
+        var domainTableOwnedByRuntime = await db.Database.SqlQueryRaw<bool>(
+            "SELECT NOT EXISTS (" +
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
+            "WHERE n.nspname='public' AND c.relname IN ('evaluation_domain_evidence','evaluation_source_evidence','evaluation_team_conclusion','ifsp_amendment','recurring_review','transition_closure_evidence') " +
+            "AND pg_has_role(current_user,c.relowner,'MEMBER')) AS \"Value\"")
+            .SingleAsync(ct);
+
+        if (!domainTableOwnedByRuntime)
             throw new UnauthorizedAccessException(
                 "Database principal is not a runtime principal.");
 
@@ -232,6 +246,9 @@ public sealed partial class ScopedEventRepository
             .ThenBy(x => x.Id)
             .ToListAsync(ct);
 
+        if (!await HasDocumentScopeAsync(db,identity,caseId,"intake",now,ct))
+            rows.RemoveAll(IsReferralExceptionSource);
+
         AddAudit(db, identity, "read_as_of", "case",
             caseId, Hash(new { caseId, asOf }), now);
 
@@ -306,10 +323,17 @@ public sealed partial class ScopedEventRepository
             ArgumentException.ThrowIfNullOrWhiteSpace(
                 followup.FactId);
 
-            if (request.Kind != "service_coordination" ||
+            var eligibleFollowupSource =
+                request.Kind == "service_coordination" ||
+                (request.Kind == "voicemail" &&
+                    request.Channel == "voicemail") ||
+                (request.Kind == "contact_attempt" &&
+                    request.Channel == "phone_attempt");
+
+            if (!eligibleFollowupSource ||
                 request.PreviousEventId is not null)
                 throw new ArgumentException(
-                    "A new coordination event is required.");
+                    "A new coordination contact or attempt is required.");
 
             if (followup.DueAt <
                 (request.End ?? request.BusinessEffectiveAt))
@@ -338,6 +362,8 @@ public sealed partial class ScopedEventRepository
 
         await AuthorizeAsync(
             db, identity, request.CaseId, now, ct);
+        await ValidateIntakeReportAsync(db, identity, request, now, ct);
+        await ValidateReferralExceptionSourceAsync(db,identity,request,followup,now,ct);
 
         var receiptId = Hash(new
         {
@@ -409,19 +435,23 @@ public sealed partial class ScopedEventRepository
             throw new InvalidOperationException(
                 "Expected event version does not match.");
 
+        PaponeNote? priorNote = null;
         if (request.PreviousEventId is { } predecessor)
         {
-            var exists = await db.Events.AnyAsync(
-                x => x.Id == predecessor &&
-                     x.CaseId == request.CaseId, ct);
+            var previous = await db.Events.AsNoTracking().SingleOrDefaultAsync(
+                x => x.Id == predecessor && x.CaseId == request.CaseId, ct);
 
             var alreadyCorrected = await db.Events.AnyAsync(
                 x => x.PrevEventId == predecessor &&
                      x.CaseId == request.CaseId, ct);
 
-            if (!exists || alreadyCorrected)
+            if (previous is null || alreadyCorrected)
                 throw new InvalidOperationException(
                     "The predecessor is not the current version.");
+
+            priorNote = EventMapping.ToDomain(previous).Papone;
+            if (priorNote is not null || request.Papone is not null)
+                RequirePaponeCorrection(request, EventMapping.ToDomain(previous), identity);
         }
 
         if (request.SourceBlobId is { } blobId)
@@ -451,6 +481,9 @@ public sealed partial class ScopedEventRepository
             throw new InvalidOperationException(
                 "Closed case does not accept new operational events.");
 
+        var note = request.Papone is null ? null :
+            await BuildPaponeAsync(db, identity, request, followup, priorNote, now, ct);
+
         var domain = new CaseEvent(
             Guid.NewGuid().ToString("N"),
             request.CaseId,
@@ -466,7 +499,7 @@ public sealed partial class ScopedEventRepository
             now,
             request.PreviousEventId,
             new RecordStamp(
-                identity.AgencyId, now, identity.ActorId));
+                identity.AgencyId, now, identity.ActorId), note);
 
         var row = EventMapping.ToRow(domain);
 

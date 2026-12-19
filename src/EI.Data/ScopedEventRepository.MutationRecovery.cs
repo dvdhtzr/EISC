@@ -17,7 +17,7 @@ public sealed partial class ScopedEventRepository
     private static readonly JsonSerializerOptions RecoveryJson =
         new(JsonSerializerDefaults.Web);
 
-    private static (bool Billing,string TargetId) RecoveryTarget(
+    private static (string Purpose,string TargetId) RecoveryTarget(
         string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -47,14 +47,49 @@ public sealed partial class ScopedEventRepository
 
         if (segments[3]=="cases")
         {
-            if (segments.Length==6 && segments[5]=="contacts")
-                return (false,Id(segments[4]));
+            if (segments[5]=="delegated-reports" &&
+                ((segments.Length==8 && segments[7]=="handoff") ||
+                 (segments.Length==9 && segments[7]=="followup" && segments[8] is "link" or "reconcile")))
+            {
+                var report=Id(segments[6]);
+                if (report.Length!=32 ||
+                    report.Any(c=>c is not (>= '0' and <= '9' or >= 'a' and <= 'f')))
+                    throw new ArgumentException("Exact delegated report identifier required.");
+                return (segments.Length==8 ? "delegated_handoff" : "delegated_followup",Id(segments[4]));
+            }
+
+            if (segments.Length==10 && segments[5]=="temporary-coverage" &&
+                segments[7]=="tasks" && segments[9]=="report")
+            {
+                _=Id(segments[6]);
+                _=Id(segments[8]);
+                return ("delegated_work",Id(segments[4]));
+            }
+
+            if (segments.Length==7 &&
+                segments[5]=="evaluation" &&
+                segments[6] is "claim" or "complete")
+                return ("evaluation",Id(segments[4]));
+
+            if (segments.Length==9 && segments[5]=="services" &&
+                segments[7]=="staffing" && segments[8] is "preferences" or "report" or "delivery" or "timing" or "outreach")
+            {
+                _=Id(segments[6]);
+                return ("staffing",Id(segments[4]));
+            }
+
+            if (segments.Length==7 &&
+                segments[5]=="staffing" && segments[6]=="monitoring")
+                return ("staffing",Id(segments[4]));
+
+            if (segments.Length==6 && segments[5] is "contacts" or "referral-exception" or "referral-exception-source")
+                return ("coordination",Id(segments[4]));
 
             if (segments.Length==8 && segments[5]=="tasks" &&
                 segments[7] is "completion-evidence" or "close")
             {
                 _ = Id(segments[6]);
-                return (false,Id(segments[4]));
+                return ("coordination",Id(segments[4]));
             }
         }
 
@@ -62,7 +97,7 @@ public sealed partial class ScopedEventRepository
             segments[4]=="lines" &&
             segments[6] is "refresh" or "validate" or "hold" or
                 "release" or "correct")
-            return (true,Id(segments[5]));
+            return ("billing",Id(segments[5]));
 
         throw new ArgumentException("Unsupported recovery operation.");
     }
@@ -81,7 +116,8 @@ public sealed partial class ScopedEventRepository
                 u.DisabledAt==null && u.Argon2Hash!=null &&
                 u.TotpSecret!=null &&
                 (u.Roles.Contains("coordinator") ||
-                 u.Roles.Contains("biller")),ct);
+                 u.Roles.Contains("biller") ||
+                 u.Roles.Contains("evaluator")),ct);
 
         if (!active)
             throw new UnauthorizedAccessException("Recovery access denied.");
@@ -98,9 +134,112 @@ public sealed partial class ScopedEventRepository
     {
         var target = RecoveryTarget(path);
 
-        if (!target.Billing)
+        if (target.Purpose=="delegated_followup")
+        {
+            var report=Uri.UnescapeDataString(path.Split('/')[6]);
+            try
+            {
+                _=await db.Database.SqlQuery<string>($"""
+                    SELECT eisc_delegated_followup_reconciliation({target.TargetId},{identity.ActorId},{report},
+                        NULL::text,NULL::text)::text AS "Value"
+                    """).SingleAsync(ct);
+            }
+            catch (Npgsql.PostgresException e) when (e.SqlState=="42501")
+            {
+                throw new UnauthorizedAccessException("Delegated followup recovery access denied.");
+            }
+            return;
+        }
+
+        if (target.Purpose=="delegated_handoff")
+        {
+            // The historical read guard enforces the same current primary,
+            // case and required event/intake scopes as the immutable write.
+            var report=Uri.UnescapeDataString(path.Split('/')[6]);
+            try
+            {
+                _=await db.Database.SqlQuery<string>($"""
+                    SELECT eisc_delegated_work_handoff({target.TargetId},{identity.ActorId},{report},
+                        NULL::text,NULL::text)::text AS "Value"
+                    """).SingleAsync(ct);
+            }
+            catch (Npgsql.PostgresException e) when (e.SqlState=="42501")
+            {
+                throw new UnauthorizedAccessException("Delegated handoff recovery access denied.");
+            }
+            return;
+        }
+
+        if (target.Purpose=="delegated_work")
+        {
+            // Reuse the SECURITY DEFINER read guard in this very transaction.
+            // Ordinary assignment authority is deliberately not consulted.
+            var segments=path.Split('/');
+            var proposal=Uri.UnescapeDataString(segments[6]);
+            var task=Uri.UnescapeDataString(segments[8]);
+            string json;
+            try
+            {
+                json=await db.Database.SqlQuery<string>($"""
+                    SELECT eisc_read_temporary_coverage({target.TargetId},{identity.ActorId})::text AS "Value"
+                    """).SingleAsync(ct);
+            }
+            catch (Npgsql.PostgresException e) when (e.SqlState=="42501")
+            {
+                throw new UnauthorizedAccessException("Delegated recovery access denied.");
+            }
+            using var snapshot=JsonDocument.Parse(json);
+            if (snapshot.RootElement.GetProperty("proposalId").GetString()!=proposal ||
+                !snapshot.RootElement.GetProperty("tasks").EnumerateArray()
+                    .Any(t=>t.GetProperty("taskId").GetString()==task))
+                throw new UnauthorizedAccessException("Exact delegated recovery target required.");
+            return;
+        }
+
+        if (target.Purpose=="staffing")
         {
             await AuthorizeAsync(db,identity,target.TargetId,now,ct);
+            if (path.EndsWith("/staffing/monitoring",
+                    StringComparison.Ordinal))
+            {
+                if (!await HasDocumentScopeAsync(
+                    db,identity,target.TargetId,"staffing",now,ct))
+                    throw new UnauthorizedAccessException(
+                        "Monthly monitoring recovery scope required.");
+
+                return;
+            }
+
+            var serviceId=Uri.UnescapeDataString(path.Split('/')[6]);
+            if (!await HasDocumentScopeAsync(db,identity,target.TargetId,"staffing",now,ct) ||
+                !await db.Services.AsNoTracking().AnyAsync(s => s.Id==serviceId &&
+                    s.CaseId==target.TargetId && s.Discipline!="service_coordination",ct))
+                throw new UnauthorizedAccessException("Staffing recovery scope required.");
+            return;
+        }
+
+        if (target.Purpose=="coordination")
+        {
+            await AuthorizeAsync(db,identity,target.TargetId,now,ct);
+            if ((path.EndsWith("/referral-exception",StringComparison.Ordinal) ||
+                 path.EndsWith("/referral-exception-source",StringComparison.Ordinal)) &&
+                (!await HasDocumentScopeAsync(db,identity,target.TargetId,"intake",now,ct) ||
+                 !await db.Cases.AsNoTracking().AnyAsync(c=>c.Id==target.TargetId &&
+                    c.AssignedCoordinatorId==identity.ActorId,ct)))
+                throw new UnauthorizedAccessException("Exception recovery scope required.");
+            return;
+        }
+
+        if (target.Purpose=="evaluation")
+        {
+            var eligible = await ReadEligibleEvaluationOwnersAsync(
+                db,identity.AgencyId,target.TargetId,now,ct);
+
+            if (!eligible.Contains(
+                    identity.ActorId,StringComparer.Ordinal))
+                throw new UnauthorizedAccessException(
+                    "Evaluation recovery access denied.");
+
             return;
         }
 
@@ -162,10 +301,9 @@ public sealed partial class ScopedEventRepository
         EiscDbContext db,RepositoryIdentity identity,string action,
         PendingBrowserMutation entry,DateTimeOffset now)
     {
-        var purpose = RecoveryTarget(entry.Path).Billing
-            ? "billing" : "coordination";
+        var purpose = RecoveryTarget(entry.Path).Purpose;
 
-        AddAudit(db,identity with { Purpose=purpose },action,
+        AddAudit(db,identity with { Purpose=purpose is "staffing" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
             "browser_mutation",entry.RequestKey,
             Hash(new {
                 entry.RequestKey,entry.Path,entry.ExpectedVersion,
@@ -198,13 +336,54 @@ public sealed partial class ScopedEventRepository
             string.IsNullOrWhiteSpace(version) || version.Length>200)
             throw new ArgumentException("Invalid recovery identity.");
 
-        var needsNew = !target.Billing &&
-            !path.EndsWith("/close",StringComparison.Ordinal);
+        if (target.Purpose is "delegated_work" or "delegated_handoff" or "delegated_followup")
+        {
+            if (version!="new" || key.Length!=32 ||
+                key.Any(c=>c is not (>= '0' and <= '9' or >= 'a' and <= 'f')))
+                throw new ArgumentException("Exact new delegated submission identity required.");
+        }
+        else if (target.Purpose=="staffing")
+        {
+            if (!int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,
+                    out var staffingVersion) || staffingVersion<0)
+                throw new ArgumentException("Invalid staffing version.");
+        }
+        else if (target.Purpose=="evaluation")
+        {
+            if (!int.TryParse(version,NumberStyles.None,
+                    CultureInfo.InvariantCulture,out var evaluationVersion)
+                || evaluationVersion<0 ||
+                (path.EndsWith("/complete",StringComparison.Ordinal)
+                    && evaluationVersion<1))
+                throw new ArgumentException(
+                    "Invalid evaluation responsibility version.");
+        }
+        else if (target.Purpose=="coordination" && path.EndsWith("/referral-exception",StringComparison.Ordinal))
+        {
+            if (!int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,out var exceptionVersion) || exceptionVersion<0)
+                throw new ArgumentException("Invalid exception report version.");
+        }
+        else if (target.Purpose=="coordination" &&
+                 (path.EndsWith("/contacts",StringComparison.Ordinal) ||
+                  path.EndsWith("/referral-exception-source",StringComparison.Ordinal)))
+        {
+            // New contacts use "new". PAPONE corrections use the
+            // generated ID of their exact predecessor event.
+            if (version!="new" &&
+                !Guid.TryParseExact(version,"N",out _))
+                throw new ArgumentException("Invalid contact version.");
+        }
+        else
+        {
+            var needsNew = target.Purpose=="coordination" &&
+                !path.EndsWith("/close",StringComparison.Ordinal);
 
-        if (needsNew ? version!="new" :
-            !int.TryParse(version,NumberStyles.None,
-                CultureInfo.InvariantCulture,out var revision) || revision<1)
-            throw new ArgumentException("Invalid expected version.");
+            if (needsNew ? version!="new" :
+                !int.TryParse(version,NumberStyles.None,
+                    CultureInfo.InvariantCulture,out var revision)
+                    || revision<1)
+                throw new ArgumentException("Invalid expected version.");
+        }
 
         if (payload is null || Encoding.UTF8.GetByteCount(payload)>1048576)
             throw new ArgumentException("Invalid recovery payload.");
@@ -214,6 +393,64 @@ public sealed partial class ScopedEventRepository
             using var document = JsonDocument.Parse(payload);
             if (document.RootElement.ValueKind!=JsonValueKind.Object)
                 throw new ArgumentException("Object payload required.");
+
+            if (target.Purpose=="delegated_work")
+                _=DelegatedBrowserReport.Parse(payload);
+            if (target.Purpose=="delegated_handoff")
+                _=DelegatedBrowserHandoff.Parse(payload);
+            if (target.Purpose=="delegated_followup")
+                _=DelegatedBrowserFollowup.Parse(payload,path.EndsWith("/reconcile",StringComparison.Ordinal));
+
+            // Bind the recovery envelope to the exact contact version.
+            // The business tool still checks ownership, case scope,
+            // current predecessor and immutable activity facts.
+            if (target.Purpose=="coordination" &&
+                (path.EndsWith("/contacts",StringComparison.Ordinal) ||
+                 path.EndsWith("/referral-exception-source",StringComparison.Ordinal)))
+            {
+                var hasPredecessor=document.RootElement.TryGetProperty(
+                    "previousEventId",out var predecessor);
+
+                if (version=="new")
+                {
+                    if (hasPredecessor &&
+                        predecessor.ValueKind!=JsonValueKind.Null)
+                        throw new ArgumentException(
+                            "New contact cannot have a predecessor.");
+                }
+                else if (!hasPredecessor ||
+                         predecessor.ValueKind!=JsonValueKind.String ||
+                         !string.Equals(predecessor.GetString(),version,
+                             StringComparison.Ordinal))
+                {
+                    throw new ArgumentException(
+                        "Contact predecessor version mismatch.");
+                }
+            }
+
+            // Identity and case authority are derived by the
+            // server. The claim accepts no client-selected owner.
+            if (target.Purpose=="evaluation")
+            {
+                if (path.EndsWith("/claim",StringComparison.Ordinal))
+                {
+                    if (document.RootElement.EnumerateObject().Any())
+                        throw new ArgumentException(
+                            "Evaluation claim does not accept payload fields.");
+                }
+                else
+                {
+                    if (document.RootElement.EnumerateObject().Count()!=1 ||
+                        !document.RootElement.TryGetProperty(
+                            "sourceBlobId",out var source) ||
+                        source.ValueKind!=JsonValueKind.String ||
+                        string.IsNullOrWhiteSpace(source.GetString()) ||
+                        source.GetString()!.Length>200 ||
+                        source.GetString()!.Any(char.IsControl))
+                        throw new ArgumentException(
+                            "Exact completion source reference required.");
+                }
+            }
         }
         catch (JsonException)
         {

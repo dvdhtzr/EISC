@@ -90,8 +90,24 @@ export interface RecoverySnapshot {
 type RequestOptions =
   NonNullable<Parameters<typeof sendBrowserRequest>[1]>;
 
+export function isDelegatedReportPath(path: string): boolean {
+  return /^\/api\/workspace\/cases\/[^/]+\/temporary-coverage\/[^/]+\/tasks\/[^/]+\/report$/.test(path);
+}
+
+export function isDelegatedHandoffPath(path: string): boolean {
+  return /^\/api\/workspace\/cases\/[^/]+\/delegated-reports\/[0-9a-f]{32}\/handoff$/.test(path);
+}
+
+export function isDelegatedFollowupPath(path: string): boolean {
+  return /^\/api\/workspace\/cases\/[^/]+\/delegated-reports\/[0-9a-f]{32}\/followup\/(link|reconcile)$/.test(path);
+}
+
 export function isRecoverableMutation(path: string): boolean {
-  return /^\/api\/workspace\/cases\/[^/]+\/contacts$/.test(path)
+  return isDelegatedReportPath(path) || isDelegatedHandoffPath(path) || isDelegatedFollowupPath(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/(contacts|referral-exception|referral-exception-source)$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/evaluation\/(claim|complete)$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/services\/[^/]+\/staffing\/(preferences|report|delivery|timing|outreach)$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/staffing\/monitoring$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/tasks\/[^/]+\/(completion-evidence|close)$/.test(path)
     || /^\/api\/workspace\/billing\/lines\/[^/]+\/(refresh|validate|hold|release|correct)$/.test(path);
 }

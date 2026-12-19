@@ -146,6 +146,11 @@ internal static class BrowserAuthenticationEndpoints
             new DraftingAvailabilityWorkspace(
                 new ScopedEventRepository(connectionString,agency)));
 
+        SupervisionBrowserEndpoints.Install(app,browserContexts,new SupervisionWorkspace(recovery));
+
+        EmergencyAccessEndpoints.Install(
+            app,browserContexts,recovery);
+
         BrowserApplicationHost.Install(
             app, configuration, origin);
 

@@ -142,7 +142,8 @@ public sealed record CaseEvent
         DateTimeOffset businessEffectiveAt,
         DateTimeOffset systemKnownAt,
         string? previousEventId,
-        RecordStamp stamp)
+        RecordStamp stamp,
+        PaponeNote? papone = null)
     {
         Id = DomainGuard.Required(id, nameof(id));
         CaseId = DomainGuard.Required(caseId, nameof(caseId));
@@ -183,8 +184,12 @@ public sealed record CaseEvent
                 nameof(previousEventId));
 
         Stamp = stamp ?? throw new ArgumentNullException(nameof(stamp));
+        Papone = papone;
     }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition =
+        System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PaponeNote? Papone { get; }
     public string Id { get; }
     public string CaseId { get; }
     public string Kind { get; }

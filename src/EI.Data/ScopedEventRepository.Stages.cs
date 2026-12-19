@@ -89,6 +89,33 @@ public sealed partial class ScopedEventRepository
               AND e.created_at <= {now}
               AND b.bucket = 'originals'
               AND b.superseded_at IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM mde_packet_review r
+                  JOIN mde_packet_intake successor
+                    ON successor.agency_id=r.agency_id
+                   AND successor.previous_id=r.intake_id
+                  WHERE r.agency_id=e.agency_id
+                    AND r.evidence_id=e.id
+                    AND successor.created_at<={now}
+              )
+              AND (
+                  {kind} NOT IN (
+                      'mde_telehealth_consent',
+                      'mde_family_assessment',
+                      'screening_consent')
+                  OR EXISTS (
+                      SELECT 1 FROM assignment a
+                      WHERE a.agency_id=e.agency_id
+                        AND a.case_id=e.case_id
+                        AND a.agency_user_id=u.id
+                        AND a.role='supervisor'
+                        AND a.scope='consents'
+                        AND a.created_at<={now}
+                        AND a."start"<={now}
+                        AND (a."end" IS NULL OR a."end">{now})
+                  )
+              )
               AND u.id <> {identity.ActorId}
               AND u.disabled_at IS NULL
               AND u.argon2_hash IS NOT NULL
@@ -194,54 +221,16 @@ public sealed partial class ScopedEventRepository
         {
             case "intake":
             {
-                // The original referral date anchors the clock.
-                // Later contacts and consents do not reset it.
-                var snapshot = new CaseSnapshot(
-                    record, Array.Empty<CaseEvent>());
-
-                var day45 = ReferralDeadlines.Day45(snapshot);
-
-                var day45Policy = await LoadStagePolicyAsync(
-                    db,
-                    "referral_day_45",
-                    record.ReferralDate,
-                    now,
-                    ct);
-
-                var policyDay45 = CalendarRules.Evaluate(
-                    record.ReferralDate,
-                    record.ReferralDate,
-                    day45Policy);
-
-                if (policyDay45.Due != day45)
-                    throw new InvalidOperationException(
-                        "Referral deadline policy mismatch.");
-
-                var contact = await LoadStagePolicyAsync(
-                    db, "initial_contact",
-                    record.ReferralDate, now, ct);
-
-                var appointment = await LoadStagePolicyAsync(
-                    db, "initial_appointment",
-                    record.ReferralDate, now, ct);
-
-                var packet = await LoadStagePolicyAsync(
-                    db, "mde_packet",
-                    record.ReferralDate, now, ct);
-
-                var deadlines = CalendarRules.ReferralSchedule(
-                    snapshot,
-                    record.ReferralDate,
-                    contact,
-                    appointment,
-                    packet);
-
+                var policyKnownAt = await ReferralClockKnownAtAsync(db, record.Id, record.Stamp.CreatedAt, now, ct);
+                var clock = await BuildReferralClockAsync(db, record, policyKnownAt, ct);
+                var policyDay45 = clock.Single(d => d.Activity == "referral_day_45");
                 decision = new
                 {
                     referralDate = record.ReferralDate,
-                    day45,
+                    day45 = policyDay45.Due,
                     day45Policy = policyDay45,
-                    deadlines
+                    deadlines = clock.Where(d => d.Activity != "referral_day_45").ToArray(),
+                    intakeActivity = await ReadIntakeActivityAsync(db, record.Id, record.ReferralDate, zone, now, ct)
                 };
 
                 break;
@@ -362,11 +351,60 @@ public sealed partial class ScopedEventRepository
                             service.Id,
                             ct);
 
+                    var planning = await ReadStaffingPlanningAsync(
+                        db,service,record.Status == "open",
+                        localDate,now,ct);
+
+                    var reports=await ReadStaffingReportsAsync(
+                        db,service,planning,staffingHistory,now,ct);
+                    var delivery=await ReadStaffingDeliveryAsync(
+                        db,record.Id,service.Id,now,ct);
+
+                    var originalPlan=await db.Plans.AsNoTracking()
+                        .SingleOrDefaultAsync(p =>
+                            p.CaseId==record.Id &&
+                            p.Id==service.PlanId &&
+                            p.Version==service.PlanVersion &&
+                            p.CreatedAt<=now,ct);
+
+                    var originalAuthorization=await db.Authorizations
+                        .AsNoTracking().SingleOrDefaultAsync(a =>
+                            a.ServiceId==service.Id &&
+                            a.Id==service.AuthorizationId &&
+                            a.Version==service.AuthorizationVersion &&
+                            a.CreatedAt<=now,ct);
+
+                    var startTiming=new {
+                        originalPlanSignedAt=originalPlan?.SignedAt,
+                        originalAuthorizedStartOn=originalAuthorization?.StartDate,
+                        originalAuthorizedEndOn=originalAuthorization?.EndDate,
+                        policyReviewRequired=true,
+                        reason="distinct_start_clock_anchors_require_verification"
+                    };
+
                     items.Add(new
                     {
                         staffingHistory,
+                        planning,
+                        reports,
+                        delivery,
+                        outreach=await ReadStaffingOutreachAsync(
+                            db,record.Id,service.Id,now,ct),
+                        startTiming,
+                        timingReports=await ReadStaffingTimingAsync(
+                            db,record.Id,service.Id,now,ct),
                         serviceId = service.Id,
                         service.Discipline,
+                        service.Frequency,
+                        service.DurationMinutes,
+                        service.Mode,
+                        service.Location,
+                        service.PlanId,
+                        service.PlanVersion,
+                        service.AuthorizationId,
+                        service.AuthorizationVersion,
+                        firstVisitEvidenceEventId =
+                            confirmed ? evidenceId : null,
                         recordedStatus = service.Status,
                         effectiveStatus = confirmed
                             ? "in_progress"
@@ -385,13 +423,20 @@ public sealed partial class ScopedEventRepository
                             {
                                 t.Id,
                                 t.Status,
-                                t.DueAt
+                                t.DueAt,
+                                t.OwnerId,
+                                t.DeadlineBasis
                             })
                             .ToArray()
                     });
                 }
 
-                decision = new { services = items };
+                decision = new
+                {
+                    services=items,
+                    monitoring=await ReadMonthlyMonitoringAsync(
+                        db,record.Id,localDate,now,ct)
+                };
 
                 break;
             }

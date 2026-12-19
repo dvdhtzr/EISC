@@ -148,7 +148,10 @@ public sealed partial class ScopedRevenueRepository
                 ToPolicy(Rate),
                 Verification,
                 Allocations,
-                Duplicates);
+                Duplicates,
+                Service.Discipline,
+                Service.Discipline + "_billing",
+                Service.Discipline + "_rate");
         }
 
         public RevenueLine Create(string id)

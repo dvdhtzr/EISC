@@ -124,6 +124,16 @@ export default function App() {
           <p className="eyebrow">WORKSPACE</p>
           <nav aria-label="Workspace">
             <NavLink to="/queue">Work queue</NavLink>
+            {session.roles.includes('admin') &&
+              <NavLink to="/admin/emergency">Emergency grants</NavLink>}
+            {session.roles.includes('coordinator') &&
+              <NavLink to="/coverage">Temporary coverage</NavLink>}
+            {session.roles.includes('coordinator') &&
+              <NavLink to={coordinatorRoute?.params.caseId
+                ? `/cases/${encodeURIComponent(coordinatorRoute.params.caseId)}/delegated-reports`
+                : '/delegated-reports'}>Delegated reports</NavLink>}
+            {session.roles.includes('coordinator') &&
+              <NavLink to="/emergency">Emergency access</NavLink>}
             {session.roles.includes('coordinator') && coordinatorRoute?.params.caseId &&
               <NavLink to={`/cases/${encodeURIComponent(coordinatorRoute.params.caseId)}/ai`}>
                 Drafting availability

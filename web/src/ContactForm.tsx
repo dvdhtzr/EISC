@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { workspacePath } from './coordinator';
-import type { CaseEvent, Fact } from './coordinator';
+import type { CaseEvent, Fact, PaponeContent } from './coordinator';
+import { emptyPapone, PaponeFields } from './Papone';
 
 const activities = [
   ['service_coordination', 'live_phone', 'Coordination phone call'],
@@ -10,7 +11,8 @@ const activities = [
   ['staffing_call', 'live_phone', 'Staffing phone call'],
   ['voicemail', 'voicemail', 'Voicemail'],
   ['written_update', 'written_update', 'Written update'],
-  ['filing', 'filing', 'Filing']
+  ['filing', 'filing', 'Filing'],
+  ['contact_attempt', 'phone_attempt', 'Unanswered call - no message left']
 ] as const;
 
 interface ContactBody {
@@ -21,6 +23,8 @@ interface ContactBody {
   businessEffectiveAt: string;
   facts: Fact[];
   followup: { factId: string; dueAt: string } | null;
+  papone: PaponeContent;
+  previousEventId: string | null;
 }
 
 interface Receipt {
@@ -36,28 +40,44 @@ interface PreparedContact {
 interface Props {
   caseId: string;
   csrf: string;
+  events: CaseEvent[];
+  correction?: CaseEvent;
+  intakeAllowed?: boolean;
   onSaved: (receipt: Receipt) => void;
   onPendingChange: (pending: boolean) => void;
   onSessionExpired: () => void;
 }
 
 export default function ContactForm({
-  caseId, csrf, onSaved, onPendingChange, onSessionExpired
+  caseId, csrf, events, correction, intakeAllowed, onSaved, onPendingChange, onSessionExpired
 }: Props) {
-  const [activity, setActivity] = useState(0);
+  const [activity, setActivity] = useState(() => Math.max(0, activities.findIndex(
+    item => item[0] === correction?.kind && item[1] === correction?.channel)));
+  const [papone, setPapone] = useState<PaponeContent>(
+    correction?.papone?.content ?? emptyPapone);
   const [effective, setEffective] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
-  const [facts, setFacts] = useState([
-    { text: '', attributedTo: 'osc' }
-  ]);
+  const [facts, setFacts] = useState(correction?.confirmedFacts.map(f => ({
+    text: f.text, attributedTo: f.attributedTo
+  })) ?? [{ text: '', attributedTo: 'osc' }]);
+  const [delegatedReport,setDelegatedReport] = useState('');
+  const [delegatedFinding,setDelegatedFinding] = useState('');
+  const [initialContact, setInitialContact] = useState(false);
+  const [initialAppointment, setInitialAppointment] = useState(false);
+  const [remoteReason, setRemoteReason] = useState('');
   const [commitment, setCommitment] = useState('');
   const [due, setDue] = useState('');
   const [pending, setPending] = useState<PreparedContact | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sending = useRef(false);
-  const allowsFollowup = activities[activity][0] === 'service_coordination';
+  const isAttempt = activities[activity][0] === 'contact_attempt';
+
+  const noConversation = ['contact_attempt','voicemail','filing'].includes(activities[activity][0]);
+  const allowsFollowup = !correction && [
+    'service_coordination', 'voicemail', 'contact_attempt'
+  ].includes(activities[activity][0]);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   useEffect(() => {
@@ -97,7 +117,7 @@ export default function ContactForm({
         `${workspacePath(caseId)}/contacts`, {
           method: 'POST',
           csrf,
-          write: { key: request.key, version: 'new' },
+          write: { key: request.key, version: request.body.previousEventId ?? 'new' },
           body: request.body
         });
 
@@ -151,14 +171,58 @@ export default function ContactForm({
       if (confirmed.some(fact => !fact.text))
         throw new Error('Enter each confirmed fact.');
 
+      if (isAttempt && confirmed.some(
+          fact => fact.attributedTo !== 'osc'))
+        throw new Error(
+          'An unanswered call must contain coordinator-reported facts.'
+        );
+
+      if (isAttempt && !correction && (!commitment.trim() || !due))
+        throw new Error('Enter the retry action and deadline.');
+
       const body: ContactBody = {
-        kind, channel,
-        start: start ? iso(start) : null,
-        end: end ? iso(end) : null,
-        businessEffectiveAt: iso(effective),
-        facts: confirmed,
-        followup: null
+        kind: correction?.kind ?? kind, channel: correction?.channel ?? channel,
+        start: correction ? correction.start : start ? iso(start) : null,
+        end: correction ? correction.end : end ? iso(end) : null,
+        businessEffectiveAt: correction?.businessEffectiveAt ?? iso(effective),
+        facts: correction?.confirmedFacts ?? confirmed,
+        followup: null,
+        papone: { ...papone,
+          purpose: papone.purpose?.trim() || null,
+          action: papone.action?.trim() || null,
+          participantId: noConversation ? null : papone.participantId,
+          participantResponse: noConversation ? null : papone.participantResponse?.trim() || null,
+          outcome: papone.outcome?.trim() || null,
+          nextSteps: papone.nextSteps?.trim() || null,
+          evidence: papone.evidence?.trim() || null
+        },
+        previousEventId: correction?.id ?? null
       };
+
+      if (intakeAllowed && !correction && kind === 'service_coordination' &&
+          (initialContact || initialAppointment)) {
+        if (!body.papone.participantId || !body.papone.participantResponse ||
+            !confirmed.some(fact => fact.attributedTo === 'parent'))
+          throw new Error('Record the actual family participant and response, with a parent-reported fact.');
+        if (initialContact) body.facts.push({ id: 'intake_initial_contact',
+          text: 'Coordinator reports actual initial family contact.', attributedTo: 'osc' });
+        if (initialAppointment) {
+          if (channel === 'live_phone' && !remoteReason.trim())
+            throw new Error('Record the family-driven reason for a remote initial appointment.');
+          body.facts.push({ id: 'intake_initial_appointment', attributedTo: 'osc',
+            text: channel === 'live_phone' ? remoteReason.trim() : 'Coordinator reports in-person initial appointment.' });
+        }
+      }
+
+      if (!correction && (delegatedReport.trim() || delegatedFinding.trim())) {
+        if (kind !== 'service_coordination' || !['live_phone','in_person'].includes(channel) ||
+            !/^[0-9a-f]{32}$/.test(delegatedReport.trim()) || !delegatedFinding.trim() ||
+            !body.papone.participantId || !body.papone.participantResponse ||
+            !confirmed.some(fact => fact.attributedTo === 'parent'))
+          throw new Error('Enter the exact delegated report reference and your actual live family follow-up finding, including participant and parent-reported fact.');
+        body.facts.push({id:'delegated_followup:'+delegatedReport.trim(),
+          text:delegatedFinding.trim(),attributedTo:'osc'});
+      }
 
       if (allowsFollowup && (commitment.trim() || due)) {
         if (!commitment.trim() || !due)
@@ -177,6 +241,7 @@ export default function ContactForm({
           throw new Error('The deadline cannot precede the commitment.');
       }
 
+      if (body.facts.length > 30) throw new Error('A contact may contain at most 30 confirmed facts, including milestone and commitment facts.');
       void send({ key: crypto.randomUUID(), body }, false);
     } catch (failure) {
       setError(failure instanceof Error
@@ -193,7 +258,9 @@ export default function ContactForm({
     <form className="operational-form" onSubmit={submit}>
       {error && <div className="error-message" role="alert">{error}</div>}
 
-      <fieldset disabled={busy || pending !== null}>
+      {correction && <p>Linked narrative correction to {correction.id}.
+        Original activity, facts, interval and follow-up are retained.</p>}
+      <fieldset disabled={Boolean(correction) || busy || pending !== null}>
         <legend>Activity details</legend>
         <label htmlFor="activity">Activity type</label>
         <select id="activity" value={activity} autoFocus
@@ -221,8 +288,20 @@ export default function ContactForm({
         </div>
       </fieldset>
 
-      <fieldset disabled={busy || pending !== null}>
+      <fieldset disabled={Boolean(correction) || busy || pending !== null}>
         <legend>Confirmed facts</legend>
+        {!correction && (activities[activity][0] === 'service_coordination' || delegatedReport || delegatedFinding) && <>
+          <details>
+            <summary>Document follow-up to a delegated report</summary>
+            <p>Use only after accepting the handoff and actually speaking with the family. This records a factual reference; it does not link evidence or close a task.</p>
+            <label htmlFor="delegated-reference">Delegated report reference</label>
+            <input id="delegated-reference" maxLength={32} value={delegatedReport}
+              onChange={e=>setDelegatedReport(e.target.value)} />
+            <label htmlFor="delegated-finding">Primary follow-up finding</label>
+            <textarea id="delegated-finding" rows={3} maxLength={4000} value={delegatedFinding}
+              onChange={e=>setDelegatedFinding(e.target.value)} />
+          </details>
+        </>}
         {facts.map((fact, index) => (
           <div className="fact-input" key={index}>
             <label htmlFor={`fact-${index}`}>Fact {index + 1}</label>
@@ -252,18 +331,50 @@ export default function ContactForm({
         </div>
       </fieldset>
 
+      <fieldset disabled={busy || pending !== null}>
+        <legend>Manual PAPONE documentation</legend>
+        <PaponeFields value={papone} onChange={setPapone}
+          events={events.filter(item => item.id !== correction?.id)}
+          noConversation={noConversation} correction={Boolean(correction)} />
+      </fieldset>
+
+      {intakeAllowed && !correction && activities[activity][0] === 'service_coordination' && (
+        <fieldset disabled={busy || pending !== null}>
+          <legend>Intake milestone (optional)</legend>
+          <p>Mark only an actual initial contact or appointment. A report does not close the statutory task or establish consent.</p>
+          <label><input type="checkbox" checked={initialContact}
+            onChange={e => setInitialContact(e.target.checked)} /> Actual initial family contact</label>
+          <label><input type="checkbox" checked={initialAppointment}
+            onChange={e => setInitialAppointment(e.target.checked)} /> Actual initial appointment</label>
+          {initialAppointment && activities[activity][1] === 'live_phone' && <>
+            <label htmlFor="intake-remote-reason">Family-driven reason for phone appointment</label>
+            <textarea id="intake-remote-reason" maxLength={4000} value={remoteReason}
+              onChange={e => setRemoteReason(e.target.value)} />
+          </>}
+        </fieldset>
+      )}
+
       {allowsFollowup && (
         <fieldset disabled={busy || pending !== null}>
-          <legend>Follow-up commitment (optional)</legend>
+          <legend>{isAttempt
+            ? 'Retry commitment (required)'
+            : 'Follow-up commitment (optional)'}</legend>
           <label htmlFor="commitment">What have you agreed to do?</label>
           <textarea id="commitment" rows={3} maxLength={4000}
-            value={commitment}
+            required={isAttempt} value={commitment}
             onChange={e => setCommitment(e.target.value)} />
           <label htmlFor="commitment-due">Due date and time</label>
-          <input id="commitment-due" type="datetime-local" value={due}
+          <input id="commitment-due" type="datetime-local"
+            required={isAttempt} value={due}
             onChange={e => setDue(e.target.value)} />
         </fieldset>
       )}
+
+      {isAttempt && <p className="muted">
+        Record the attempt, not a conversation. A retry task does not
+        confirm service delivery. This activity requires separate
+        billing-policy classification before any financial release.
+      </p>}
 
       <p className="muted">Documentation does not establish billing eligibility
         or independently verify clinical evidence.</p>
@@ -275,7 +386,7 @@ export default function ContactForm({
         </button>
       ) : (
         <button type="submit" className="primary-button" disabled={busy}>
-          Save confirmed contact
+          {correction ? 'Save linked narrative correction' : 'Save confirmed contact'}
         </button>
       )}
     </form>

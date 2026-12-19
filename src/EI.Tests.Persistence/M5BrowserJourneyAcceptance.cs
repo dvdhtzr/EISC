@@ -11,7 +11,7 @@ internal static partial class Program
         string username,
         string loginPassword,
         byte[] secret,
-        Func<string,Task>? checkpoint = null)
+        Func<string,Task>? checkpoint = null, Action<string>? completedKey = null)
     {
         var exchange = Environment.GetEnvironmentVariable(
             "EISC_M5_BROWSER_EXCHANGE");
@@ -32,11 +32,32 @@ internal static partial class Program
         Check(
             phase is "evaluation-restricted"
                 or "evaluation-scoped"
+                or "evaluation-verified"
                 or "billing"
                 or "billing-correction"
+                or "billing-duration-correction"
                 or "coordinator"
+                or "papone-signing"
                 or "recovery-uncertain"
-                or "security",
+                or "security"
+                or "emergency-admin"
+                or "emergency-recipient"
+                or "emergency-revoke"
+                or "packet-pending"
+                or "packet-rejected"
+                or "packet-corrected"
+                or "packet-consent-restricted"
+                or "packet-consent-scoped"
+                or "intake-reconciliation-held"
+                or "intake-reconciliation-rejected"
+                or "intake-reconciliation-verified"
+                or "intake-reconciliation-successor"
+                or "intake-reconciliation-revoked"
+                or "intake-combined-contact"
+                or "intake-combined-appointment"
+                or "intake-combined-correction"
+                or "exception-rejected" or "exception-verified" or "exception-source-hold"
+                or "exception-submit" or "exception-revoked" or "temporary-coverage" or "primary-handoff" or "supervision",
             "Unknown browser journey phase.");
 
         Check(
@@ -71,7 +92,7 @@ internal static partial class Program
             "Stale browser checkpoint exchange.");
 
         Check(
-            checkpoint is null || phase=="security",
+            checkpoint is null || phase is "security" or "temporary-coverage" or "primary-handoff" or "supervision",
             "Unexpected privileged fixture callback.");
 
         Check(
@@ -140,8 +161,10 @@ internal static partial class Program
                     ).Trim();
 
                     Check(
-                        action is "revoke-assignment"
-                            or "expire-session",
+                        phase=="temporary-coverage" ? action=="revoke-coverage" :
+                            phase=="primary-handoff" ? action=="revoke-primary-scope" :
+                            phase=="supervision" ? action=="revoke-supervision-scope" :
+                            phase=="security" && action is ("revoke-assignment" or "expire-session"),
                         "Unknown browser checkpoint.");
 
                     await checkpoint!(action);
@@ -170,9 +193,15 @@ internal static partial class Program
                     result,timeout.Token)
             ).Trim();
 
-            Check(
-                status == "PASS",
-                "Browser journey failed: "+phase);
+            if (completedKey is not null)
+            {
+                var parts=status.Split('\n',StringSplitOptions.TrimEntries);
+                Check(parts.Length==2 && parts[0]=="PASS" && Guid.TryParseExact(parts[1],phase is "temporary-coverage" or "primary-handoff" ? "N" : "D",out _),
+                    "Browser closure request identity missing: "+phase);
+                completedKey(parts[1]);
+            }
+            else
+                Check(status=="PASS","Browser journey failed: "+phase);
 
             Console.WriteLine(
                 "M5_BROWSER_JOURNEY_PASS: "+phase);

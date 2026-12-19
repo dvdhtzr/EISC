@@ -165,6 +165,55 @@ public sealed class M1WorkflowRuleTests
     }
 
     [Fact]
+    public void Evaluation_responsibility_requires_unique_eligible_owner()
+    {
+        var missing = Array.Empty<HealthEvidence>();
+
+        var unassigned = EvaluationRules
+            .EvaluateHealthEvidenceForAssignment(
+                Case, missing, Array.Empty<string>());
+
+        Assert.True(unassigned.Blocked);
+        Assert.Null(unassigned.FollowupOwnerId);
+
+        var unique = EvaluationRules
+            .EvaluateHealthEvidenceForAssignment(
+                Case, missing, new[] { "EVAL-001", "EVAL-001" });
+
+        Assert.True(unique.Blocked);
+        Assert.Equal("EVAL-001", unique.FollowupOwnerId);
+
+        var ambiguous = EvaluationRules
+            .EvaluateHealthEvidenceForAssignment(
+                Case, missing, new[] { "EVAL-001", "EVAL-002" });
+
+        Assert.True(ambiguous.Blocked);
+        Assert.Null(ambiguous.FollowupOwnerId);
+
+        Assert.Throws<ArgumentException>(() =>
+            EvaluationRules.EvaluateHealthEvidenceForAssignment(
+                Case, missing, new[] { "" }));
+
+        var evidence = new HealthEvidence(
+            "AGY-A", Case.Id, "HEALTH-001",
+            "BLOB-001", true, true);
+
+        var verified = EvaluationRules
+            .EvaluateHealthEvidenceForAssignment(
+                Case, new[] { evidence },
+                Array.Empty<string>());
+
+        Assert.False(verified.Blocked);
+        Assert.Null(verified.FollowupOwnerId);
+
+        Assert.Throws<ArgumentException>(() =>
+            EvaluationRules.EvaluateHealthEvidenceForAssignment(
+                Case,
+                new[] { evidence with { CaseId = "OTHER" } },
+                new[] { "EVAL-001" }));
+    }
+
+    [Fact]
     public void Health_evidence_requires_source_and_case_binding()
     {
         var evidence = new HealthEvidence(

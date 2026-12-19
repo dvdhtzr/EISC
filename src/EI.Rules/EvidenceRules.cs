@@ -26,6 +26,39 @@ public static class EvaluationRules
         ArgumentNullException.ThrowIfNull(evidence);
         ArgumentException.ThrowIfNullOrWhiteSpace(followupOwnerId);
 
+        return EvaluateHealthEvidenceCore(
+            caseRecord, evidence, followupOwnerId);
+    }
+
+    // The repository supplies currently authorized evaluation
+    // staff. No coordinator fallback or arbitrary selection.
+    public static PacketDecision EvaluateHealthEvidenceForAssignment(
+        CaseRecord caseRecord,
+        IEnumerable<HealthEvidence> evidence,
+        IEnumerable<string> eligibleEvaluatorIds)
+    {
+        ArgumentNullException.ThrowIfNull(eligibleEvaluatorIds);
+
+        var owners = eligibleEvaluatorIds
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        foreach (var owner in owners)
+            ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+
+        return EvaluateHealthEvidenceCore(
+            caseRecord, evidence,
+            owners.Length == 1 ? owners[0] : null);
+    }
+
+    private static PacketDecision EvaluateHealthEvidenceCore(
+        CaseRecord caseRecord,
+        IEnumerable<HealthEvidence> evidence,
+        string? followupOwnerId)
+    {
+        ArgumentNullException.ThrowIfNull(caseRecord);
+        ArgumentNullException.ThrowIfNull(evidence);
+
         var items = evidence.ToArray();
 
         if (items.Any(e =>

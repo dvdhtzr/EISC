@@ -80,6 +80,10 @@ public sealed partial class ScopedEventRepository
             throw new UnauthorizedAccessException(
                 "Task access denied.");
 
+        var intake = task.Kind is "initial_contact" or "initial_appointment";
+        if (intake && !await HasDocumentScopeAsync(db, identity, command.CaseId, "intake", now, ct))
+            throw new UnauthorizedAccessException("Explicit intake assignment required.");
+
         var receiptId = Hash(new
         {
             Operation = "close_followup_v1",
@@ -216,6 +220,15 @@ public sealed partial class ScopedEventRepository
                           f.AttributedTo == "osc")))
                 throw new InvalidOperationException(
                     "Explicit task completion fact required.");
+        }
+        else if (intake)
+        {
+            stageEvidenceId = await db.Database.SqlQuery<string>(
+                $"""
+                SELECT COALESCE(eisc_intake_completion_review({task.Id},{evidence.Id},{identity.ActorId}),'') AS "Value"
+                """).SingleAsync(ct);
+            if (string.IsNullOrEmpty(stageEvidenceId))
+                throw new InvalidOperationException("Exact independent intake review required.");
         }
         else
         {
@@ -357,7 +370,7 @@ public sealed partial class ScopedEventRepository
         }
 
         var used = await db.TaskCloseEvidenceUsedAsync(
-            command.EvidenceEventId, ct);
+            command.EvidenceEventId, task.Kind, ct);
 
         if (used)
             throw new InvalidOperationException(
@@ -459,6 +472,9 @@ public sealed partial class ScopedEventRepository
             .ThenBy(e => e.Id)
             .ToListAsync(ct);
 
+        if (!await HasDocumentScopeAsync(db,identity,caseId,"intake",now,ct))
+            events.RemoveAll(IsReferralExceptionSource);
+
         // This projection is intentionally limited to tasks
         // owned by the authenticated coordinator.
         var tasks = await db.Tasks
@@ -507,6 +523,14 @@ public sealed partial class ScopedEventRepository
             laterEvidence.ToHashSet(
                 StringComparer.Ordinal);
 
+        // Current scope still limits the task list. For an earlier time, the
+        // immutable transfer receipts supply the owner that was then recorded.
+        var historicalOwnersJson = await db.Database.SqlQuery<string>($"""
+            SELECT eisc_reassignment_owners_as_of({caseId},{identity.ActorId},{asOf})::text AS "Value"
+            """).SingleAsync(ct);
+        var historicalOwners = JsonSerializer.Deserialize<Dictionary<string,string>>(historicalOwnersJson)
+            ?? throw new InvalidOperationException("Missing historical ownership projection.");
+
         var projected = tasks.Select(task =>
         {
             var notYetClosed =
@@ -521,7 +545,7 @@ public sealed partial class ScopedEventRepository
             return new TaskHistoryItem(
                 task.Id,
                 task.Kind,
-                task.OwnerId,
+                historicalOwners.GetValueOrDefault(task.Id,task.OwnerId),
                 task.ServiceId,
                 task.DueAt,
                 task.DeadlineBasis,
@@ -561,14 +585,17 @@ internal static class TaskReceiptQueries
 {
     internal static async Task<bool> TaskCloseEvidenceUsedAsync(
         this EiscDbContext db,
-        string evidenceEventId,
+        string evidenceEventId, string taskKind,
         CancellationToken ct) =>
         await db.Database.SqlQuery<bool>(
             $"""
             SELECT EXISTS (
                 SELECT 1
-                FROM task_close_receipt
-                WHERE event_id = {evidenceEventId}
+                FROM task_close_receipt r
+                JOIN task t ON t.agency_id=r.agency_id AND t.id=r.task_id
+                WHERE r.event_id = {evidenceEventId}
+                  AND NOT ({taskKind} IN ('initial_contact','initial_appointment')
+                    AND t.kind IN ('initial_contact','initial_appointment') AND t.kind<> {taskKind})
             ) AS "Value"
             """).SingleAsync(ct);
 }

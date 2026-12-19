@@ -8,14 +8,38 @@ namespace EI.Tests.Persistence;
 
 internal static partial class Program
 {
-    private const string Q2BRevenueCase = "Q2B-CASE";
-    private const string Q2BRevenueService = "Q2B-SERVICE";
-    private const string Q2BRevenueActor = "Q2B-BILLER";
-    private const string Q2BRevenueReviewer = "Q2B-REVIEWER";
-    private const string Q2BRevenueCoordinator = "Q2B-COORD";
-    private const string Q2BRevenueLineId = "Q2B-ORIGINAL";
+    private static async Task VerifyM5BrowserFinancialAsync(
+        NpgsqlConnection admin,
+        string password,
+        string origin,
+        string loginPassword,
+        byte[] secret)
+    {
+        if (Environment.GetEnvironmentVariable(
+            "EISC_M5_BROWSER_EXCHANGE") is null)
+            return;
 
-    private static async Task Q2BRevenueSql(
+        // Preserve the original excluded-activity correction.
+        await new BrowserFinancialFixture("Q2B",false)
+            .VerifyAsync(admin,password,origin,loginPassword,secret);
+
+        // Exercise Cleveland's exact one-minute correction
+        // independently, without altering the M3 or Q2B history.
+        await new BrowserFinancialFixture("Q43B",true)
+            .VerifyAsync(admin,password,origin,loginPassword,secret);
+    }
+
+    private sealed class BrowserFinancialFixture(
+        string prefix,bool exactDuration)
+    {
+    private string Q2BRevenueCase => $"{prefix}-CASE";
+    private string Q2BRevenueService => $"{prefix}-SERVICE";
+    private string Q2BRevenueActor => $"{prefix}-BILLER";
+    private string Q2BRevenueReviewer => $"{prefix}-REVIEWER";
+    private string Q2BRevenueCoordinator => $"{prefix}-COORD";
+    private string Q2BRevenueLineId => $"{prefix}-ORIGINAL";
+
+    private async Task Q2BRevenueSql(
         NpgsqlConnection db,
         string sql,
         params (string Key, object Value)[] parameters)
@@ -29,7 +53,7 @@ internal static partial class Program
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<DateTimeOffset> Q2BRevenueNow(
+    private async Task<DateTimeOffset> Q2BRevenueNow(
         NpgsqlConnection db)
     {
         await using var command =
@@ -44,7 +68,7 @@ internal static partial class Program
         return reader.GetFieldValue<DateTimeOffset>(0);
     }
 
-    private static async Task Q2BRegisterRevenueBlob(
+    private async Task Q2BRegisterRevenueBlob(
         NpgsqlConnection admin,
         LocalBlobStore store,
         string blobId,
@@ -66,13 +90,13 @@ internal static partial class Program
 
         await Q2BRevenueSql(
             admin,
-            """
+            $"""
             INSERT INTO blob
                 (agency_id,id,bucket,hash,length_bytes,
                  content_type,created_by,created_at)
             VALUES
                 ('AGY-A',@id,@bucket,@hash,@length,
-                 'application/json','Q2B-REVIEWER',
+                 'application/json','{prefix}-REVIEWER',
                  clock_timestamp())
             """,
             ("id", blobId),
@@ -81,7 +105,7 @@ internal static partial class Program
             ("length", address.LengthBytes));
     }
 
-    private static async Task Q2BRegisterRevenueEvidence(
+    private async Task Q2BRegisterRevenueEvidence(
         NpgsqlConnection admin,
         LocalBlobStore store,
         string id,
@@ -96,17 +120,17 @@ internal static partial class Program
 
         await Q2BRevenueSql(
             admin,
-            """
+            $"""
             INSERT INTO revenue_evidence
                 (agency_id,id,case_id,service_id,event_id,
                  source_blob_id,kind,payload,
                  effective_at,created_at,created_by)
             VALUES
-                ('AGY-A',@id,'Q2B-CASE','Q2B-SERVICE',
+                ('AGY-A',@id,'{prefix}-CASE','{prefix}-SERVICE',
                  NULLIF(@event,''),
                  @blob,@kind,CAST(@payload AS jsonb),
                  clock_timestamp(),clock_timestamp(),
-                 'Q2B-REVIEWER')
+                 '{prefix}-REVIEWER')
             """,
             ("id", id),
             ("event", eventId ?? ""),
@@ -115,25 +139,25 @@ internal static partial class Program
             ("payload", JsonSerializer.Serialize(payload)));
     }
 
-    private static async Task Q2BPrepareRevenueCase(
+    private async Task Q2BPrepareRevenueCase(
         NpgsqlConnection admin)
     {
         // Separate fictional case and worker, so the original
         // DEMO-001 paid history and author intervals are untouched.
         await Q2BRevenueSql(
             admin,
-            """
+            $"""
             INSERT INTO person
                 (agency_id,id,kind,verified_identity,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-CHILD','child',true,
+                ('AGY-A','{prefix}-CHILD','child',true,
                  'TEST','2026-09-01T00:00:00Z'),
-                ('AGY-A','Q2B-BILLER-PERSON','staff',true,
+                ('AGY-A','{prefix}-BILLER-PERSON','staff',true,
                  'TEST','2026-09-01T00:00:00Z'),
-                ('AGY-A','Q2B-REVIEWER-PERSON','staff',true,
+                ('AGY-A','{prefix}-REVIEWER-PERSON','staff',true,
                  'TEST','2026-09-01T00:00:00Z'),
-                ('AGY-A','Q2B-COORD-PERSON','staff',true,
+                ('AGY-A','{prefix}-COORD-PERSON','staff',true,
                  'TEST','2026-09-01T00:00:00Z');
 
             INSERT INTO user_account
@@ -146,9 +170,9 @@ internal static partial class Program
                 'TEST','2026-09-01T00:00:00Z'
             FROM (
                 VALUES
-                    ('Q2B-BILLER','Q2B-BILLER-PERSON','biller'),
-                    ('Q2B-REVIEWER','Q2B-REVIEWER-PERSON','supervisor'),
-                    ('Q2B-COORD','Q2B-COORD-PERSON','coordinator')
+                    ('{prefix}-BILLER','{prefix}-BILLER-PERSON','biller'),
+                    ('{prefix}-REVIEWER','{prefix}-REVIEWER-PERSON','supervisor'),
+                    ('{prefix}-COORD','{prefix}-COORD-PERSON','coordinator')
             ) AS actor(id,person_id,role);
 
             INSERT INTO "case"
@@ -156,8 +180,8 @@ internal static partial class Program
                  assigned_coordinator_id,status,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-CASE','Q2B-CHILD',
-                 '2026-09-01','Q2B-COORD','open',
+                ('AGY-A','{prefix}-CASE','{prefix}-CHILD',
+                 '2026-09-01','{prefix}-COORD','open',
                  'TEST','2026-09-01T00:00:00Z');
 
             INSERT INTO assignment
@@ -165,15 +189,15 @@ internal static partial class Program
                  role,scope,"start",approver_id,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-ASGN-BILLER','Q2B-CASE',
-                 'Q2B-BILLER','biller','billing',
+                ('AGY-A','{prefix}-ASGN-BILLER','{prefix}-CASE',
+                 '{prefix}-BILLER','biller','billing',
                  '2026-09-01T00:00:00Z',
-                 'Q2B-REVIEWER','TEST',
+                 '{prefix}-REVIEWER','TEST',
                  '2026-09-01T00:00:00Z'),
-                ('AGY-A','Q2B-ASGN-COORD','Q2B-CASE',
-                 'Q2B-COORD','coordinator','events',
+                ('AGY-A','{prefix}-ASGN-COORD','{prefix}-CASE',
+                 '{prefix}-COORD','coordinator','events',
                  '2026-09-01T00:00:00Z',
-                 'Q2B-REVIEWER','TEST',
+                 '{prefix}-REVIEWER','TEST',
                  '2026-09-01T00:00:00Z');
 
             INSERT INTO plan
@@ -181,7 +205,7 @@ internal static partial class Program
                  effective_from,document_blob_id,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-PLAN','Q2B-CASE',1,
+                ('AGY-A','{prefix}-PLAN','{prefix}-CASE',1,
                  '2026-10-12T12:00:00Z','2026-10-12',
                  'BLOB-PLAN','TEST','2026-10-12T12:00:00Z');
 
@@ -190,7 +214,7 @@ internal static partial class Program
                  discipline,frequency,duration_minutes,
                  mode,location,status,created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-SERVICE','Q2B-CASE','Q2B-PLAN',1,
+                ('AGY-A','{prefix}-SERVICE','{prefix}-CASE','{prefix}-PLAN',1,
                  'service_coordination','as authorized',15,
                  'coordination','agency','in_progress',
                  'TEST','2026-10-12T12:00:00Z');
@@ -199,14 +223,14 @@ internal static partial class Program
                 (agency_id,id,service_id,start_date,end_date,
                  balance_units,version,created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-AUTH','Q2B-SERVICE',
+                ('AGY-A','{prefix}-AUTH','{prefix}-SERVICE',
                  '2026-10-12','2027-01-31',2,1,
                  'TEST','2026-10-12T12:00:00Z');
 
             UPDATE service
-            SET authorization_id = 'Q2B-AUTH',
+            SET authorization_id = '{prefix}-AUTH',
                 authorization_version = 1
-            WHERE id = 'Q2B-SERVICE';
+            WHERE id = '{prefix}-SERVICE';
 
             INSERT INTO event
                 (agency_id,id,case_id,kind,author_id,
@@ -215,8 +239,8 @@ internal static partial class Program
                  bt_effective_at,st_known_at,
                  created_by,created_at)
             SELECT
-                agency_id,'Q2B-' || id,'Q2B-CASE',
-                kind,'Q2B-COORD',participant_id,channel,
+                agency_id,'{prefix}-' || id,'{prefix}-CASE',
+                kind,'{prefix}-COORD',participant_id,channel,
                 start_ts,end_ts,confirmed_facts,source_blob_id,
                 bt_effective_at,st_known_at,
                 'TEST',created_at
@@ -230,8 +254,8 @@ internal static partial class Program
                  bt_effective_at,st_known_at,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-BALANCE-E01','Q2B-CASE',
-                 'service_coordination','Q2B-COORD',
+                ('AGY-A','{prefix}-BALANCE-E01','{prefix}-CASE',
+                 'service_coordination','{prefix}-COORD',
                  'live_phone',
                  '2026-10-27T13:00:00Z',
                  '2026-10-27T13:09:00Z','[]',
@@ -241,7 +265,7 @@ internal static partial class Program
             """);
     }
 
-    private static RevenueCommand Q2BRevenueCreate(
+    private RevenueCommand Q2BRevenueCreate(
         string id,
         DateOnly day,
         string key) =>
@@ -258,7 +282,7 @@ internal static partial class Program
             "SYNTHETIC-RATE-V1",
             1);
 
-    private static RevenueCommand Q2BRevenueNext(
+    private RevenueCommand Q2BRevenueNext(
         RevenueView line,
         string operation,
         string key,
@@ -277,7 +301,7 @@ internal static partial class Program
             NewLineId: newLine);
 
 
-    private static async Task VerifyM5BrowserFinancialAsync(
+    public async Task VerifyAsync(
         NpgsqlConnection admin,
         string password,
         string origin,
@@ -288,8 +312,8 @@ internal static partial class Program
             "EISC_M5_BROWSER_EXCHANGE") is null)
             return;
 
-        const string originalId = "Q2B-ORIGINAL";
-        const string correctionEvidence = "Q2B-SIGNED-CORRECTION";
+        var originalId = $"{prefix}-ORIGINAL";
+        var correctionEvidence = $"{prefix}-SIGNED-CORRECTION";
         const string browserActor = "M5-QUEUE-BILLER";
 
         await Q2BPrepareRevenueCase(admin);
@@ -314,7 +338,7 @@ internal static partial class Program
         foreach (var item in t04
             .GetProperty("verification").EnumerateArray())
         {
-            var id = "Q2B-" +
+            var id = $"{prefix}-" +
                 item.GetProperty("event_id").GetString();
 
             await Q2BRegisterRevenueEvidence(
@@ -332,7 +356,7 @@ internal static partial class Program
         foreach (var item in t04
             .GetProperty("allocations").EnumerateArray())
         {
-            var id = "Q2B-" +
+            var id = $"{prefix}-" +
                 item.GetProperty("event_id").GetString();
 
             await Q2BRegisterRevenueEvidence(
@@ -361,7 +385,7 @@ internal static partial class Program
         var calculated = await repository.ExecuteAsync(
             identity,
             Q2BRevenueCreate(
-                originalId,day,"Q2B-CREATE-KEY"));
+                originalId,day,$"{prefix}-CREATE-KEY"));
 
         Check(
             calculated.Line.CountedMinutes==16m &&
@@ -370,13 +394,13 @@ internal static partial class Program
             "Q2B independent calculation fixture incorrect.");
 
         await Q2BRegisterRevenueEvidence(
-            admin,store,"Q2B-ELIGIBILITY","eligibility",
+            admin,store,$"{prefix}-ELIGIBILITY","eligibility",
             new
             {
                 lineId=originalId,
                 day,
                 authorizationVersion=1,
-                eventIds=new[] { "Q2B-E01","Q2B-E02" },
+                eventIds=new[] { $"{prefix}-E01",$"{prefix}-E02" },
                 approved=true,
                 credentialsVerified=true,
                 duplicateClear=true,
@@ -387,7 +411,7 @@ internal static partial class Program
             identity,
             Q2BRevenueNext(
                 calculated.Line,"validate",
-                "Q2B-VALIDATE","Q2B-ELIGIBILITY"));
+                $"{prefix}-VALIDATE",$"{prefix}-ELIGIBILITY"));
 
         Check(validated.Line.State=="Validated",
             "Q2B fixture validation failed.");
@@ -396,18 +420,18 @@ internal static partial class Program
             identity,
             Q2BRevenueNext(
                 validated.Line,"release",
-                "Q2B-RELEASE","Q2B-ELIGIBILITY"));
+                $"{prefix}-RELEASE",$"{prefix}-ELIGIBILITY"));
 
         Check(released.Line.State=="Released",
             "Q2B fixture release failed.");
 
         await Q2BRegisterRevenueEvidence(
             admin,store,
-            "Q2B-SUBMISSION-APPROVAL","submission",
+            $"{prefix}-SUBMISSION-APPROVAL","submission",
             new
             {
                 lineId=originalId,
-                submissionId="Q2B-SUBMISSION",
+                submissionId=$"{prefix}-SUBMISSION",
                 authorizationVersion=1,
                 units=2,
                 amount=38.18m,
@@ -418,9 +442,9 @@ internal static partial class Program
             identity,
             Q2BRevenueNext(
                 released.Line,"submit",
-                "Q2B-SUBMIT-KEY",
-                "Q2B-ELIGIBILITY",
-                "Q2B-SUBMISSION-APPROVAL"));
+                $"{prefix}-SUBMIT-KEY",
+                $"{prefix}-ELIGIBILITY",
+                $"{prefix}-SUBMISSION-APPROVAL"));
 
         Check(
             submitted.Line.State=="Submitted" &&
@@ -428,12 +452,12 @@ internal static partial class Program
             "Q2B synthetic submission fixture failed.");
 
         await Q2BRegisterRevenueEvidence(
-            admin,store,"Q2B-PAYMENT-EVIDENCE","payment",
+            admin,store,$"{prefix}-PAYMENT-EVIDENCE","payment",
             new
             {
                 lineId=originalId,
-                submissionId="Q2B-SUBMISSION",
-                remittanceId="Q2B-REMITTANCE",
+                submissionId=$"{prefix}-SUBMISSION",
+                remittanceId=$"{prefix}-REMITTANCE",
                 amount=38.18m,
                 verified=true
             });
@@ -442,8 +466,8 @@ internal static partial class Program
             identity,
             Q2BRevenueNext(
                 submitted.Line,"post_payment",
-                "Q2B-PAYMENT-KEY",
-                "Q2B-PAYMENT-EVIDENCE"));
+                $"{prefix}-PAYMENT-KEY",
+                $"{prefix}-PAYMENT-EVIDENCE"));
 
         Check(
             paid.Line.PaidAmount==38.18m &&
@@ -453,7 +477,7 @@ internal static partial class Program
         var reconciled = await repository.ExecuteAsync(
             identity,
             Q2BRevenueNext(
-                paid.Line,"reconcile","Q2B-RECONCILE"));
+                paid.Line,"reconcile",$"{prefix}-RECONCILE"));
 
         Check(reconciled.Line.State=="Reconciled",
             "Q2B synthetic reconciliation failed.");
@@ -462,14 +486,15 @@ internal static partial class Program
         // contract used by the established T06 fixture.
         var t06 = scenarios.GetProperty("T06");
 
-        var previousId = "Q2B-" +
+        var previousId = $"{prefix}-" +
             t06.GetProperty("previous_event_id").GetString();
 
-        var correctedId = "Q2B-" +
+        var correctedId = $"{prefix}-" +
             t06.GetProperty("corrected_event_id").GetString();
 
-        var correctedKind = t06
-            .GetProperty("corrected_kind").GetString()!;
+        var correctedKind = exactDuration
+            ? "staffing_call"
+            : t06.GetProperty("corrected_kind").GetString()!;
 
         var signedAt = await Q2BRevenueNow(admin);
 
@@ -492,7 +517,7 @@ internal static partial class Program
 
         await Q2BRevenueSql(
             admin,
-            """
+            $"""
             WITH known AS (
                 SELECT clock_timestamp() AS at
             ),
@@ -506,12 +531,16 @@ internal static partial class Program
                 SELECT
                     e.agency_id,@corrected,e.case_id,@kind,
                     e.author_id,e.participant_id,e.channel,
-                    e.start_ts,e.end_ts,e.confirmed_facts,@blob,
+                    e.start_ts,
+                    CASE WHEN @exact THEN
+                        e.end_ts-interval '1 minute'
+                    ELSE e.end_ts END,
+                    e.confirmed_facts,@blob,
                     e.bt_effective_at,known.at,e.id,
-                    'Q2B-REVIEWER',known.at
+                    '{prefix}-REVIEWER',known.at
                 FROM event e CROSS JOIN known
                 WHERE e.id=@previous
-                  AND e.case_id='Q2B-CASE'
+                  AND e.case_id='{prefix}-CASE'
                 RETURNING id,st_known_at
             )
             INSERT INTO revenue_evidence
@@ -519,39 +548,103 @@ internal static partial class Program
                  source_blob_id,kind,payload,
                  effective_at,created_at,created_by)
             SELECT
-                'AGY-A',@blob,'Q2B-CASE','Q2B-SERVICE',
+                'AGY-A',@blob,'{prefix}-CASE','{prefix}-SERVICE',
                 id,@blob,'correction',CAST(@payload AS jsonb),
-                @signed,st_known_at,'Q2B-REVIEWER'
+                @signed,st_known_at,'{prefix}-REVIEWER'
             FROM corrected
             """,
             ("corrected",correctedId),
             ("previous",previousId),
             ("kind",correctedKind),
+            ("exact",exactDuration),
             ("blob",correctionEvidence),
             ("signed",signedAt),
             ("payload",JsonSerializer.Serialize(
                 correctionPayload)));
 
+        if (exactDuration)
+        {
+            // A corrected eligible event must carry its own
+            // verified interval and allocation evidence.
+            var start=new DateTimeOffset(
+                2026,10,26,9,16,0,TimeSpan.FromHours(-4));
+
+            var end=start.AddMinutes(6);
+
+            await Q2BRegisterRevenueEvidence(
+                admin,store,correctedId+"-INTERVAL",
+                "interval",new { start,end },correctedId);
+
+            await Q2BRegisterRevenueEvidence(
+                admin,store,correctedId+"-ALLOCATION",
+                "allocation",
+                new { numerator=1,denominator=1 },
+                correctedId);
+
+            Check(await Scalar(admin,
+                """
+                SELECT count(*)=1
+                FROM event previous
+                JOIN event successor
+                  ON successor.agency_id=previous.agency_id
+                 AND successor.case_id=previous.case_id
+                 AND successor.prev_event_id=previous.id
+                WHERE previous.agency_id='AGY-A'
+                  AND previous.case_id=@case
+                  AND previous.id=@previous
+                  AND successor.id=@corrected
+                  AND previous.kind='staffing_call'
+                  AND successor.kind=previous.kind
+                  AND successor.channel='live_phone'
+                  AND successor.start_ts=previous.start_ts
+                  AND previous.start_ts=
+                    '2026-10-26T09:16:00-04:00'::timestamptz
+                  AND previous.end_ts=
+                    '2026-10-26T09:23:00-04:00'::timestamptz
+                  AND successor.end_ts=
+                    '2026-10-26T09:22:00-04:00'::timestamptz
+                """,
+                ("case",Q2BRevenueCase),
+                ("previous",previousId),
+                ("corrected",correctedId)) is true,
+                "Exact signed correction interval not retained.");
+
+            Check(await Scalar(admin,
+                """
+                SELECT sum(extract(epoch FROM
+                    (end_ts-start_ts))/60)=11
+                FROM event
+                WHERE agency_id='AGY-A'
+                  AND case_id=@case
+                  AND id IN (@e03,@e04,@e05)
+                """,
+                ("case",Q2BRevenueCase),
+                ("e03",prefix+"-E03"),
+                ("e04",prefix+"-E04"),
+                ("e05",prefix+"-E05")) is true,
+                "Eleven excluded recorded minutes not preserved.");
+        }
+
         await Q2BRevenueSql(
             admin,
-            """
+            $"""
             INSERT INTO assignment
                 (agency_id,id,case_id,agency_user_id,
                  role,scope,"start",approver_id,
                  created_by,created_at)
             VALUES
-                ('AGY-A','Q2B-BROWSER-BILLING-ASSIGN',
-                 'Q2B-CASE',@actor,'biller','billing',
-                 clock_timestamp(),'Q2B-REVIEWER',
+                ('AGY-A','{prefix}-BROWSER-BILLING-ASSIGN',
+                 '{prefix}-CASE',@actor,'biller','billing',
+                 clock_timestamp(),'{prefix}-REVIEWER',
                  'SYNTHETIC-TEST',clock_timestamp())
             """,
             ("actor",browserActor));
 
         Check(await True(admin,
-            """
+            $"""
             SELECT count(*)=0
             FROM revenue_line
-            WHERE previous_line_id='Q2B-ORIGINAL'
+            WHERE previous_line_id='{prefix}-ORIGINAL'
             """),
             "Q2B correction already exists.");
 
@@ -567,7 +660,9 @@ internal static partial class Program
         // No repository correction operation above or below.
         // The only permitted creation is the actual browser UI.
         await VerifyM5BrowserJourneyAsync(
-            "billing-correction",
+            exactDuration
+                ? "billing-duration-correction"
+                : "billing-correction",
             origin,
             "m5-queue-biller",
             loginPassword,
@@ -579,20 +674,20 @@ internal static partial class Program
             "Browser did not create exactly one correction.");
 
         Check(await True(admin,
-            """
+            $"""
             SELECT count(*)=1
             FROM revenue_line
             WHERE agency_id='AGY-A'
-              AND previous_line_id='Q2B-ORIGINAL'
+              AND previous_line_id='{prefix}-ORIGINAL'
               AND created_by='M5-QUEUE-BILLER'
             """),
             "Browser correction actor or lineage incorrect.");
 
         var correctionLineId = await Scalar(admin,
-            """
+            $"""
             SELECT id FROM revenue_line
             WHERE agency_id='AGY-A'
-              AND previous_line_id='Q2B-ORIGINAL'
+              AND previous_line_id='{prefix}-ORIGINAL'
             """) as string;
 
         Check(
@@ -624,7 +719,8 @@ internal static partial class Program
         Check(
             corrected.PreviousLineId==originalId &&
             corrected.State=="CorrectionReview" &&
-            corrected.CountedMinutes==9m &&
+            corrected.CountedMinutes==
+                (exactDuration ? 15m : 9m) &&
             corrected.Units==1 &&
             corrected.CorrectedAmount==19.09m &&
             corrected.OriginalPaidAmount==38.18m &&
@@ -656,7 +752,9 @@ internal static partial class Program
             "SELECT eisc_verify_audit_chain()"),
             "Browser financial correction audit chain invalid.");
 
-        Console.WriteLine(
-            "M5_BROWSER_FINANCIAL_CORRECTION_PERSISTED_PASS");
+        Console.WriteLine(exactDuration
+            ? "M5_BROWSER_EXACT_DURATION_CORRECTION_PERSISTED_PASS"
+            : "M5_BROWSER_FINANCIAL_CORRECTION_PERSISTED_PASS");
+    }
     }
 }

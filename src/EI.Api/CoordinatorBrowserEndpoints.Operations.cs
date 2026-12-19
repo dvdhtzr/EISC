@@ -11,7 +11,9 @@ public sealed record CoordinatorContactBody(
     DateTimeOffset? End,
     DateTimeOffset BusinessEffectiveAt,
     ConfirmedFact[] Facts,
-    FollowupCommitment? Followup);
+    FollowupCommitment? Followup,
+    PaponeContent? Papone = null,
+    string? PreviousEventId = null);
 
 public sealed record CoordinatorCompletionBody(
     string Text,
@@ -24,6 +26,16 @@ internal static partial class CoordinatorBrowserEndpoints
         BrowserCallContextAuthenticator authenticator,
         CoordinatorWorkspace workspace,ScopedEventRepository recovery)
     {
+        app.MapPost("/api/workspace/cases/{caseId}/referral-exception",
+            (HttpContext http,string caseId,ReferralExceptionBrowserBody body)=>
+                WriteAsync(http,authenticator,recovery,(context,write,ct)=>
+                    ReferralExceptionAsync(workspace,context,write,caseId,body,ct)));
+
+        app.MapPost("/api/workspace/cases/{caseId}/referral-exception-source",
+            (HttpContext http,string caseId,ReferralExceptionSourceBody body)=>
+                WriteAsync(http,authenticator,recovery,(context,write,ct)=>
+                    ReferralExceptionSourceAsync(workspace,context,write,caseId,body,ct)));
+
         app.MapPost(
             "/api/workspace/cases/{caseId}/contacts",
             (HttpContext http,
@@ -57,7 +69,9 @@ internal static partial class CoordinatorBrowserEndpoints
         CancellationToken ct)
     {
 
-                        if (write.ExpectedVersion != "new")
+                        if (write.ExpectedVersion != (body.PreviousEventId ?? "new") ||
+                            (body.PreviousEventId is not null &&
+                             (body.Papone is null || body.Followup is not null)))
                             return Conflict();
 
                         RequireRecordedTime(
@@ -72,6 +86,8 @@ internal static partial class CoordinatorBrowserEndpoints
                                 body.Channel == "live_phone",
                             "voicemail" =>
                                 body.Channel == "voicemail",
+                            "contact_attempt" =>
+                                body.Channel == "phone_attempt",
                             "written_update" =>
                                 body.Channel == "written_update",
                             "filing" =>
@@ -98,10 +114,19 @@ internal static partial class CoordinatorBrowserEndpoints
                             throw new ArgumentException(
                                 "Future activity interval.");
 
+                        if (body.Kind == "contact_attempt" &&
+                            ((body.Followup is null && body.PreviousEventId is null) ||
+                             body.Facts.Any(fact =>
+                                fact.AttributedTo != "osc" &&
+                                fact.AttributedTo != context.ActorId)))
+                            throw new ArgumentException(
+                                "An unanswered attempt requires " +
+                                "coordinator-reported facts and a retry.");
+
                         var request = new AppendEventRequest(
-                            caseId,body.Kind,null,body.Channel,
+                            caseId,body.Kind,body.Papone?.ParticipantId,body.Channel,
                             body.Start,body.End,body.Facts,null,
-                            body.BusinessEffectiveAt,null);
+                            body.BusinessEffectiveAt,body.PreviousEventId,body.Papone);
 
                         var result =
                             await workspace.DocumentAsync(

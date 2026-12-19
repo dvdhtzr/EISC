@@ -192,46 +192,9 @@ public sealed partial class ScopedEventRepository
 
         if (operation == "start_referral_clock")
         {
-            var snapshot = new CaseSnapshot(
-                record, Array.Empty<CaseEvent>());
-
-            var contact = await LoadStagePolicyAsync(
-                db, "initial_contact",
-                record.ReferralDate, now, ct);
-
-            var appointment = await LoadStagePolicyAsync(
-                db, "initial_appointment",
-                record.ReferralDate, now, ct);
-
-            var packet = await LoadStagePolicyAsync(
-                db, "mde_packet",
-                record.ReferralDate, now, ct);
-
-            var deadlines = CalendarRules.ReferralSchedule(
-                snapshot,
-                record.ReferralDate,
-                contact,
-                appointment,
-                packet);
-
-            requirements.AddRange(
-                deadlines.Select(d => (d.Activity, d)));
-
-            var planPolicy = await LoadStagePolicyAsync(
-                db, "referral_day_45",
-                record.ReferralDate, now, ct);
-
-            var plan = CalendarRules.Evaluate(
-                record.ReferralDate,
-                record.ReferralDate,
-                planPolicy);
-
-            if (plan.Due !=
-                ReferralDeadlines.Day45(snapshot))
-                throw new InvalidOperationException(
-                    "Day-45 policy disagrees with referral clock.");
-
-            requirements.Add(("referral_day_45", plan));
+            var policyKnownAt = await ReferralClockKnownAtAsync(db, record.Id, record.Stamp.CreatedAt, now, ct);
+            var deadlines = await BuildReferralClockAsync(db, record, policyKnownAt, ct);
+            requirements.AddRange(deadlines.Select(d => (d.Activity, d)));
         }
         else
         {
@@ -263,10 +226,11 @@ public sealed partial class ScopedEventRepository
                 throw new InvalidOperationException(
                     "Signed health evidence already sufficient.");
 
+            var policyKnownAt = await ReferralClockKnownAtAsync(db, record.Id, record.Stamp.CreatedAt, now, ct);
             var packetPolicy =
                 await LoadStagePolicyAsync(
                     db, "mde_packet",
-                    record.ReferralDate, now, ct);
+                    record.ReferralDate, policyKnownAt, ct);
 
             // The health follow-up references the packet
             // deadline; it does not invent a new legal clock.
@@ -284,21 +248,8 @@ public sealed partial class ScopedEventRepository
 
         foreach (var (kind, deadline) in requirements)
         {
-            var basis =
-                $"policy:{deadline.PolicyId}:" +
-                $"{deadline.PolicyVersion}:" +
-                $"anchor:{deadline.Anchor:yyyy-MM-dd}:" +
-                $"due:{deadline.Due:yyyy-MM-dd}";
-
-            // Calendar-day deadline is represented in the
-            // application as the end of that agency-local day.
-            var localDue = deadline.Due.ToDateTime(
-                new TimeOnly(23, 59, 59),
-                DateTimeKind.Unspecified);
-
-            var dueAt = new DateTimeOffset(
-                TimeZoneInfo.ConvertTimeToUtc(
-                    localDue, zone));
+            var basis = ReferralTaskBasis(deadline);
+            var dueAt = ReferralTaskDue(deadline, zone);
 
             var existing = await db.Tasks
                 .AsNoTracking()
@@ -328,24 +279,8 @@ public sealed partial class ScopedEventRepository
             }
             else
             {
-                task = new TaskRow
-                {
-                    AgencyId = identity.AgencyId,
-                    Id = "stage-" + Hash(new
-                    {
-                        identity.AgencyId,
-                        command.CaseId,
-                        kind
-                    }),
-                    CaseId = command.CaseId,
-                    Kind = kind,
-                    OwnerId = identity.ActorId,
-                    DueAt = dueAt,
-                    DeadlineBasis = basis,
-                    Status = "open",
-                    CreatedAt = now,
-                    CreatedBy = identity.ActorId
-                };
+                task = NewReferralTask(identity, command.CaseId,
+                    kind, deadline, zone, now);
 
                 db.Tasks.Add(task);
             }

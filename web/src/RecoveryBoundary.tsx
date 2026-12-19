@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError, browserRequest, recoveryPath,
-  recoveryChanged, recoveryAcknowledged } from './auth';
+  recoveryChanged, recoveryAcknowledged, isDelegatedReportPath, isDelegatedHandoffPath, isDelegatedFollowupPath } from './auth';
 import type { Session, RecoveryEntry, RecoverySnapshot } from './auth';
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 
 export default function RecoveryBoundary(props: Props) {
   if (!props.session.roles.some(role =>
-    role === 'coordinator' || role === 'biller')) {
+    role === 'coordinator' || role === 'biller' || role === 'evaluator')) {
     return <>{props.children}</>;
   }
 
@@ -66,7 +66,11 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
           setEpoch(value => value + 1);
         }
 
-        setNotice('Recovery cleared. Review the current workspace records.');
+        setNotice(isDelegatedReportPath(old.path) && old.state === 'confirmed'
+          ? 'Delegated report recorded for primary coordinator review. Coverage and task ownership are unchanged.'
+          : isDelegatedHandoffPath(old.path) && old.state === 'confirmed'
+            ? 'Primary handoff recorded. Review the report disposition; the original task is unchanged.'
+            : 'Recovery cleared. Review the current workspace records.');
       }
 
       previous.current = next;
@@ -145,6 +149,20 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
   const settled = entry?.state === 'confirmed' || entry?.state === 'rejected';
 
   function operationLabel(path: string) {
+    if (isDelegatedReportPath(path)) return 'Delegated activity report';
+    if (isDelegatedHandoffPath(path)) return 'Primary delegated report handoff';
+    if (isDelegatedFollowupPath(path)) return 'Primary follow-up evidence';
+    if (path.endsWith('/evaluation/complete'))
+      return 'Evaluation follow-up completion';
+    if (path.endsWith('/evaluation/claim'))
+      return 'Evaluation follow-up responsibility';
+    if (path.endsWith('/staffing/preferences')) return 'Family staffing preferences';
+    if (path.endsWith('/staffing/report')) return 'Reported staffing activity';
+    if (path.endsWith('/staffing/delivery')) return 'Reported service delivery activity';
+    if (path.endsWith('/staffing/timing')) return 'Reported service-start timing';
+    if (path.endsWith('/staffing/outreach')) return 'Reported generic capacity outreach';
+    if (path.endsWith('/staffing/monitoring'))
+      return 'Monthly family monitoring report';
     if (path.endsWith('/contacts')) return 'Contact documentation';
     if (path.endsWith('/completion-evidence')) return 'Task completion evidence';
     if (path.endsWith('/close')) return 'Task closure';
@@ -180,8 +198,11 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
       </p>}
 
       {entry.state === 'confirmed' && <p>
-        A response was recorded by the server. Review the refreshed
-        workspace for the authoritative business outcome.
+        {isDelegatedReportPath(entry.path)
+          ? 'The delegated report was recorded for primary coordinator review. This does not close the task.'
+          : isDelegatedHandoffPath(entry.path)
+            ? 'The primary handoff was recorded. This does not close the task.'
+            : 'A response was recorded by the server. Review the refreshed workspace for the authoritative business outcome.'}
       </p>}
 
       {entry.state === 'rejected' && <p>

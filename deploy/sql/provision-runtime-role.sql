@@ -69,7 +69,15 @@ GRANT SELECT ON
     case_document_evidence, case_stage_evidence
 TO eisc_runtime;
 
-GRANT SELECT, INSERT ON staffing_action, stage_task_request
+GRANT SELECT, INSERT ON staffing_action, stage_task_request, staffing_preference, staffing_delivery_report, staffing_timing_report
+TO eisc_runtime;
+
+-- M5: append-only evaluation responsibility.
+-- No update, delete, truncate or ownership privilege.
+GRANT SELECT, INSERT ON evaluation_followup_completion
+TO eisc_runtime;
+
+GRANT SELECT, INSERT ON evaluation_followup_assignment
 TO eisc_runtime;
 
 GRANT SELECT ON referral_admission_evidence
@@ -110,6 +118,11 @@ TO eisc_runtime;
 
 GRANT SELECT, INSERT ON
     plan, consent, case_document_receipt
+TO eisc_runtime;
+
+-- R3.6: evaluation workspace reads immutable IFSP amendment
+-- and recurring-review history. Writes remain function-only.
+GRANT SELECT ON ifsp_amendment, recurring_review
 TO eisc_runtime;
 
 -- M5: no account, role or assignment modification privilege.
@@ -164,8 +177,246 @@ TO eisc_runtime;
 GRANT UPDATE (state, attempt_count, status_code)
 ON browser_mutation_pending TO eisc_runtime;
 
+-- Emergency grant history is retained permanently.
+-- Only the guarded terminal disposition can be updated.
+GRANT SELECT, INSERT ON emergency_access_grant
+TO eisc_runtime;
+
+GRANT UPDATE (disposition,disposition_at,disposition_by)
+ON emergency_access_grant TO eisc_runtime;
+
+-- M5: packet history is readable by the scoped runtime.
+-- Intake and review functions are restricted to separately
+-- provisioned, individually bound offline database logins.
+
+GRANT SELECT ON staffing_report_review TO eisc_runtime;
+GRANT SELECT, INSERT ON monthly_monitoring TO eisc_runtime;
+GRANT SELECT, INSERT ON staffing_outreach TO eisc_runtime;
+
+GRANT SELECT ON mde_packet_applicability
+TO eisc_runtime;
+
+GRANT SELECT ON mde_packet_intake, mde_packet_review
+TO eisc_runtime;
+
+DO $$
+BEGIN
+    IF to_regrole('eisc_packet_operator') IS NULL THEN
+        CREATE ROLE eisc_packet_operator
+            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+            NOREPLICATION NOBYPASSRLS;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname='eisc_packet_operator'
+          AND (rolsuper OR rolcanlogin OR rolcreatedb
+               OR rolcreaterole OR rolreplication OR rolbypassrls)
+    ) THEN
+        RAISE EXCEPTION 'Unsafe packet operator group';
+    END IF;
+
+    IF pg_has_role('eisc_runtime',
+                   'eisc_packet_operator','MEMBER')
+       OR pg_has_role('eisc_packet_operator',
+                      'eisc_runtime','MEMBER')
+    THEN
+        RAISE EXCEPTION 'Packet and runtime roles must be independent';
+    END IF;
+END;
+$$;
+
+REVOKE ALL ON
+    mde_packet_principal,
+    mde_packet_intake,
+    mde_packet_review,
+    mde_packet_applicability
+FROM eisc_packet_operator;
+
+REVOKE ALL ON staffing_report_review FROM eisc_packet_operator;
+
+GRANT EXECUTE ON FUNCTION
+    eisc_staffing_review_source(text,text,text,text),
+    eisc_staffing_review_decide(
+        text,text,text,text,text,integer,text,
+        text,bigint,text,text,text)
+TO eisc_packet_operator;
+
+-- PAPONE: authorized metadata projection only; no raw review table access.
+GRANT EXECUTE ON FUNCTION eisc_papone_signing_projection(text,text) TO eisc_runtime;
+REVOKE ALL ON FUNCTION eisc_papone_signing_projection(text,text) FROM eisc_packet_operator;
+REVOKE ALL ON papone_signing_review FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION
+    eisc_papone_signing_source(text,text),
+    eisc_papone_signing_decide(text,text,text,integer,text,text,bigint,text,
+        text,text,text,text,timestamptz,text,text,text,integer)
+TO eisc_packet_operator;
+
+REVOKE CREATE ON SCHEMA public FROM eisc_packet_operator;
+
+GRANT USAGE ON SCHEMA public TO eisc_packet_operator;
+
+GRANT EXECUTE ON FUNCTION
+    eisc_mde_packet_applicability_version(text,text),
+    eisc_mde_packet_applicability(
+        text,text,text,integer,text,text,text,text)
+TO eisc_packet_operator;
+
+GRANT EXECUTE ON FUNCTION
+    eisc_mde_packet_admit(text,text),
+    eisc_mde_packet_receive(
+        text,text,text,text,text,bigint,text),
+    eisc_mde_packet_source(text,text,text),
+    eisc_mde_packet_decide(
+        text,text,text,text,text,text)
+TO eisc_packet_operator;
+
+-- R3.4A: invoker-scoped identity hold check; no new table privileges.
+GRANT EXECUTE ON FUNCTION eisc_referral_identity_clear(text,date) TO eisc_runtime;
+GRANT SELECT ON referral_identity_review TO eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_referral_identity_number(text) TO eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_requires_decision_authority(text),
+    eisc_decision_authority_version(text,text,text,text,timestamptz,timestamptz,text),
+    eisc_consent_authority_status(text,text,integer,text,text) TO eisc_runtime;
+
+-- R3.4B3B1: dedicated, independently assigned offline reviewers only.
+REVOKE ALL ON decision_authority_review FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_decision_review_source(text,text,text,text),
+    eisc_decision_review_decide(text,text,text,text,text,integer,text,text,bigint,text,text,text,timestamptz,timestamptz,text)
+TO eisc_packet_operator;
+
+-- R3.4B3B2: referral-specific offline reviewer boundary.
+REVOKE ALL ON referral_identity_scope FROM eisc_runtime,eisc_packet_operator;
+REVOKE ALL ON referral_identity_review FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_identity_review_source(text),
+    eisc_identity_review_decide(text,text,integer,text,text,bigint,text,text,text,jsonb,text)
+TO eisc_packet_operator;
+
 COMMIT;
 
 -- Operator provisions a separate, non-owner LOGIN principal and
 -- grants it eisc_runtime membership using securely managed
 -- credentials. No production password is stored in this script.
+
+GRANT EXECUTE ON FUNCTION eisc_intake_completion_review(text,text,text) TO eisc_runtime;
+
+-- R3.4C2B2: operator functions only; no direct review or stage-evidence writes.
+REVOKE ALL ON intake_milestone_review FROM eisc_runtime,eisc_packet_operator;
+REVOKE ALL ON case_stage_evidence FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_intake_review_source(text,text,text),
+    eisc_intake_review_decide(text,text,text,text,integer,text,text,bigint,text,text,text)
+TO eisc_packet_operator;
+
+-- R3.4C2B3A: uniqueness claims are maintained only by the receipt trigger.
+REVOKE ALL ON task_close_event_claim FROM eisc_runtime,eisc_packet_operator;
+
+-- R3.4C2B3B: immutable post-closure reconciliation, no task mutation.
+REVOKE ALL ON intake_milestone_reconciliation FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_intake_reconciliation_source(text,text,text),
+    eisc_intake_reconciliation_decide(text,text,text,text,integer,text,text,bigint,text,text,text)
+TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_intake_reconciliation_projection(text,text,text) TO eisc_runtime;
+
+-- R3.4D1B1: unverified reports only; no review or clock mutation privilege.
+REVOKE ALL ON referral_exception_report FROM eisc_packet_operator;
+GRANT SELECT, INSERT ON referral_exception_report TO eisc_runtime;
+
+-- R3.4D1B2: only explicitly assigned independent operators can review.
+REVOKE ALL ON referral_exception_review FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_referral_exception_review_source(text,text),
+    eisc_referral_exception_review_decide(text,text,text,integer,text,text,bigint,text,text,text)
+TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_referral_exception_review_projection(text,text) TO eisc_runtime;
+
+-- R3.4D2B1: proposal-only supervisor boundary, not assignment authority.
+DO $$
+BEGIN
+    IF to_regrole('eisc_coverage_operator') IS NULL THEN
+        CREATE ROLE eisc_coverage_operator NOLOGIN NOSUPERUSER NOCREATEROLE
+            NOCREATEDB NOREPLICATION NOBYPASSRLS;
+    END IF;
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='eisc_coverage_operator'
+        AND (rolcanlogin OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))
+        OR pg_has_role('eisc_coverage_operator','eisc_runtime','MEMBER')
+        OR pg_has_role('eisc_runtime','eisc_coverage_operator','MEMBER')
+        OR pg_has_role('eisc_coverage_operator','eisc_packet_operator','MEMBER')
+        OR pg_has_role('eisc_packet_operator','eisc_coverage_operator','MEMBER')
+    THEN RAISE EXCEPTION 'Unsafe coverage operator group'; END IF;
+END $$;
+REVOKE CREATE ON SCHEMA public FROM eisc_coverage_operator;
+GRANT USAGE ON SCHEMA public TO eisc_coverage_operator;
+REVOKE ALL ON coordinator_coverage_principal, coordinator_coverage_proposal
+    FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_submit_coverage_proposal(text,text,integer,text,text,text,timestamptz,text[],text[],text)
+TO eisc_coverage_operator;
+
+-- R3.4D2B2: supervisor planning and exact historical receipt inspection only.
+REVOKE ALL ON FUNCTION eisc_inspect_coverage_proposal(text,text) FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_inspect_coverage_proposal(text,text) TO eisc_coverage_operator;
+
+-- R3.4D2C1: explicit bounded temporary coverage, not general coordinator access.
+REVOKE ALL ON coordinator_temporary_coverage,coordinator_temporary_coverage_revocation
+FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_activate_temporary_coverage(text,text) TO eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_read_temporary_coverage(text,text) TO eisc_runtime;
+
+-- R3.4D2C2: bounded factual delegated work and separate primary handoff.
+REVOKE ALL ON coordinator_delegated_work,coordinator_delegated_work_handoff
+FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_delegated_work(text,text,text,text,text,text,timestamptz,text,text,timestamptz,text),
+    eisc_delegated_work_handoff(text,text,text,text,text) TO eisc_runtime;
+
+-- R3.4D2C3: primary followup provenance only; no new event or closure capability.
+REVOKE ALL ON coordinator_delegated_followup FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_delegated_primary_followup(text,text,text,text) TO eisc_runtime;
+
+-- R3.4D2C4B: primary acknowledges exact independent historical reconciliation, not a new closure or review.
+REVOKE ALL ON coordinator_delegated_followup_reconciliation FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_delegated_followup_reconciliation(text,text,text,text,text) TO eisc_runtime;
+
+-- R3.4D2C5C2: current primary restricted report discovery; no ledger access.
+GRANT EXECUTE ON FUNCTION eisc_delegated_primary_inbox(text,text,text) TO eisc_runtime;
+
+-- R3.4D4: exact confirmed permanent handover via dedicated supervisor login only.
+REVOKE ALL ON coordinator_permanent_reassignment FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+REVOKE ALL ON FUNCTION eisc_activate_permanent_reassignment(text,text) FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_activate_permanent_reassignment(text,text) TO eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_reassignment_owners_as_of(text,text,timestamptz) TO eisc_runtime;
+
+-- Evaluation team plan: independent offline review; runtime is read-only.
+GRANT SELECT ON evaluation_team_record TO eisc_runtime;
+REVOKE ALL ON evaluation_team_record FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_team(text,text,text,jsonb,jsonb,text) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_team(text,text,text,jsonb,jsonb,text) FROM eisc_runtime;
+
+-- Evaluation accessibility and feasibility: independent offline review.
+GRANT SELECT ON evaluation_access_record TO eisc_runtime;
+REVOKE ALL ON evaluation_access_record FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_access(text,text,text,text,jsonb,text) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_access(text,text,text,text,jsonb,text) FROM eisc_runtime;
+GRANT SELECT ON evaluation_family_choice TO eisc_runtime;
+REVOKE ALL ON evaluation_family_choice FROM eisc_packet_operator;
+GRANT SELECT ON evaluation_domain_evidence TO eisc_runtime;
+GRANT SELECT ON evaluation_source_evidence TO eisc_runtime;
+GRANT SELECT ON evaluation_team_conclusion TO eisc_runtime;
+GRANT SELECT ON evaluation_packet_receipt TO eisc_runtime;
+REVOKE ALL ON evaluation_domain_evidence FROM eisc_packet_operator;
+REVOKE ALL ON evaluation_source_evidence FROM eisc_packet_operator;
+REVOKE ALL ON evaluation_team_conclusion FROM eisc_packet_operator;
+REVOKE ALL ON evaluation_packet_receipt FROM eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_family_assessment_choice(text,text,text,text,text) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_family_assessment_choice(text,text,text,text,text) FROM eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_domain_evidence(text,text,text,text,text,text) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_domain_evidence(text,text,text,text,text,text) FROM eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_source_evidence(text,text,text,text,text,text,jsonb) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_source_evidence(text,text,text,text,text,text,jsonb) FROM eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_team_conclusion(text,text,text,text,text,text) TO eisc_packet_operator;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_team_conclusion(text,text,text,text,text,text) FROM eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_record_evaluation_packet_receipt(text,text,text,text,text,text,text,text) TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_ifsp_amendment(text,text,text,text,integer,text,text,text,text,text,text,text,integer,text) TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_recurring_review(text,text,text,text,integer,text,date,text,text,text,text,timestamptz,text) TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_record_transition_closure_evidence(text,text,text,text,text,text,jsonb,text) TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_read_transition_readiness(text,text,text) TO eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_read_transition_readiness(text,text,text) TO eisc_runtime;
+GRANT SELECT ON transition_closure_evidence TO eisc_runtime;
+REVOKE ALL ON FUNCTION eisc_record_evaluation_packet_receipt(text,text,text,text,text,text,text,text) FROM eisc_runtime;

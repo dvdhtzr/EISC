@@ -36,6 +36,8 @@ public static class EventMapping
             EndTs = value.End,
             ConfirmedFacts = JsonSerializer.Serialize(
                 facts, JsonOptions),
+            PaponeJson = value.Papone is null ? null :
+                JsonSerializer.Serialize(value.Papone, JsonOptions),
             SourceBlobId = value.SourceBlobId,
             BtEffectiveAt = value.BusinessEffectiveAt,
             StKnownAt = value.SystemKnownAt,
@@ -72,6 +74,9 @@ public static class EventMapping
             new RecordStamp(
                 row.AgencyId,
                 row.CreatedAt,
-                row.CreatedBy));
+                row.CreatedBy),
+            row.PaponeJson is null ? null :
+                JsonSerializer.Deserialize<PaponeNote>(row.PaponeJson, JsonOptions)
+                    ?? throw new InvalidOperationException("Invalid PAPONE record."));
     }
 }

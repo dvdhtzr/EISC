@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EI.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace EI.Data;
@@ -216,6 +217,28 @@ public sealed partial class ScopedEventRepository
             throw new InvalidOperationException(
                 "Referral already admitted.");
 
+        // Keep a disputed referral in the independently registered evidence
+        // queue. No case, assignment, receipt or clinical access is created.
+        var officialNumber = await db.Database.SqlQuery<string>($"""
+                SELECT n.value AS "Value" FROM eisc_referral_identity_number({command.EvidenceId}) AS n(value)
+                WHERE n.value IS NOT NULL
+                """).SingleOrDefaultAsync(ct);
+        if (officialNumber is null)
+            throw new InvalidOperationException("Referral identity requires independent resolution.");
+
+        var identityVersion = await db.Database.SqlQuery<int>($"""
+                SELECT version AS "Value" FROM referral_identity_review
+                WHERE evidence_id={command.EvidenceId}
+                ORDER BY version DESC LIMIT 1
+                """).SingleAsync(ct);
+
+        // Resolve the four original clocks before creating any business state.
+        // Missing/ambiguous policy must not create a case with invisible deadlines.
+        var record = new CaseRecord(referral.CaseId, referral.ChildId, officialNumber,
+            referral.ReferralDate, identity.ActorId, "open",
+            new RecordStamp(identity.AgencyId, now, identity.ActorId));
+        var clock = await BuildReferralClockAsync(db, record, now, ct);
+
         string[] scopes =
             ["events", "intake", "evaluation"];
 
@@ -234,12 +257,12 @@ public sealed partial class ScopedEventRepository
             $"""
             INSERT INTO referral_admission_receipt (
                 agency_id,id,evidence_id,actor_id,
-                request_hash,result_json,
+                request_hash,result_json,identity_review_version,
                 created_by,created_at)
             VALUES (
                 {identity.AgencyId},{receiptId},
                 {command.EvidenceId},{identity.ActorId},
-                {requestHash},CAST({resultJson} AS jsonb),
+                {requestHash},CAST({resultJson} AS jsonb),{identityVersion},
                 {identity.ActorId},{now})
             """,
             ct);
@@ -247,12 +270,12 @@ public sealed partial class ScopedEventRepository
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO "case" (
-                agency_id,id,child_id,referral_date,
+                agency_id,id,child_id,ei_number,referral_date,
                 assigned_coordinator_id,status,
                 created_by,created_at)
             VALUES (
                 {identity.AgencyId},{referral.CaseId},
-                {referral.ChildId},{referral.ReferralDate},
+                {referral.ChildId},{officialNumber},{referral.ReferralDate},
                 {identity.ActorId},'open',
                 {identity.ActorId},{now})
             """,
@@ -278,6 +301,10 @@ public sealed partial class ScopedEventRepository
                 """,
                 ct);
         }
+
+        foreach (var deadline in clock)
+            db.Tasks.Add(NewReferralTask(identity, referral.CaseId,
+                deadline.Activity, deadline, zone, now));
 
         AddAudit(
             db, identity,

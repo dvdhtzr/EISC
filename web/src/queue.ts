@@ -19,7 +19,19 @@ export interface QueueTask {
     | 'completed' | 'review';
 }
 
+export interface QueueAttention {
+  caseId: string;
+  serviceId: string | null;
+  kind: string;
+  priority: 'overdue' | 'due_today' | 'review' | 'upcoming';
+  dueOn: string | null;
+  recordedOwnerId: string | null;
+  reviewOwnerId: string | null;
+  reviewRoutingStatus: string | null;
+}
+
 export interface QueueSnapshot {
+  attention: QueueAttention[];
   knownAt: string;
   timeZone: string;
   cases: QueueCase[];
@@ -37,7 +49,7 @@ export async function readQueue(
 export function taskLabel(kind: string): string {
   const labels: Record<string, string> = {
     confirm_first_visit: 'Confirm first visit',
-    obtain_signed_health_evidence: 'Obtain signed health evidence',
+    obtain_signed_health_evidence: 'Monitor health-evidence follow-up',
     followup: 'Follow up',
     coordinator_followup: 'Coordinator follow-up'
   };

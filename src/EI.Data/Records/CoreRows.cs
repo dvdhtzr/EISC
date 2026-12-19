@@ -71,6 +71,7 @@ public sealed class EventRow : IIdentifiedAgencyRow
     public DateTimeOffset? EndTs { get; set; }
 
     public string ConfirmedFacts { get; set; } = "[]";
+    public string? PaponeJson { get; set; }
     public string? SourceBlobId { get; set; }
 
     public DateTimeOffset BtEffectiveAt { get; set; }

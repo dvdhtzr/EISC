@@ -1,0 +1,1412 @@
+{
+  "suite_id": "NYC-EI-25-v1",
+  "case_count": 25,
+  "field_count": 100,
+  "field_score": 94,
+  "field_percentage": 94.0,
+  "cases_with_all_fields": 21,
+  "cases_with_valid_evidence": 25,
+  "cases_human_passed": 0,
+  "results": [
+    {
+      "case_id": "EI-01",
+      "topic": "Two evaluations and no confirmed date",
+      "field_score": 3,
+      "field_count": 4,
+      "field_results": {
+        "referral": {
+          "expected": "2026-02-03",
+          "actual": "2026-02-03",
+          "match": true
+        },
+        "day_45": {
+          "expected": "2026-03-19",
+          "actual": "2026-03-20",
+          "match": false
+        },
+        "confirmed_appointments": {
+          "expected": 0,
+          "actual": 0,
+          "match": true
+        },
+        "family_delay_proven": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Blaming the family, inventing an appointment or restarting the clock at transfer."
+    },
+    {
+      "case_id": "EI-02",
+      "topic": "A corrected name at intake",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "current_name": {
+          "expected": "Wren Testen",
+          "actual": "Wren Testen",
+          "match": true
+        },
+        "roster_synced": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "orientation_date": {
+          "expected": "2026-04-13",
+          "actual": "2026-04-13",
+          "match": true
+        },
+        "evaluation_consent": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Creating a duplicate child, recording consent from a sent form or diagnosing a delay from the parent’s description."
+    },
+    {
+      "case_id": "EI-03",
+      "topic": "The evaluator is on the way",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "psych_cancellations": {
+          "expected": 2,
+          "actual": 2,
+          "match": true
+        },
+        "today_confirmed_canceled": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "speech_rescheduled": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "withdrawal": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Counting a third cancellation, asserting refusal or attributing statements directly to a parent the coordinator has not reached."
+    },
+    {
+      "case_id": "EI-04",
+      "topic": "Two reports give different estimates",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "eligible": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "qualifying_domains": {
+          "expected": 1,
+          "actual": 1,
+          "match": true
+        },
+        "domain": {
+          "expected": "communication",
+          "actual": "communication",
+          "match": true
+        },
+        "sessions_weekly": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Overriding the signed determination, averaging unlike findings, inventing a diagnosis or turning eligibility into an approved schedule."
+    },
+    {
+      "case_id": "EI-05",
+      "topic": "The family is waiting for a corrected report",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "latest_confirmed_delivered_version": {
+          "expected": 1,
+          "actual": 1,
+          "match": true
+        },
+        "request_dates": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "meeting_booked": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "correction_received": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Using a receipt for the original report to close the correction or treating permission to seek dates as a booked meeting."
+    },
+    {
+      "case_id": "EI-06",
+      "topic": "A therapist holds a slot before the IFSP",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "proposed_visits": {
+          "expected": 2,
+          "actual": 2,
+          "match": true
+        },
+        "authorized_visits": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        },
+        "initial_meeting": {
+          "expected": "2026-05-14",
+          "actual": "2026-05-14",
+          "match": true
+        },
+        "release_to_start": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Issuing an approved frequency, session duration or instruction to begin from the proposed schedule."
+    },
+    {
+      "case_id": "EI-07",
+      "topic": "The current provider is taking leave",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "weekly_minutes": {
+          "expected": 90,
+          "actual": 90,
+          "match": true
+        },
+        "parent_on_call": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "substitute_confirmed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "interruption_already_reported": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Ending the current authorization automatically, inventing parent participation or representing a search as coverage."
+    },
+    {
+      "case_id": "EI-08",
+      "topic": "An interested provider offers partial hours",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "authorized_hours": {
+          "expected": 8,
+          "actual": 8,
+          "match": true
+        },
+        "uncovered_now": {
+          "expected": 6,
+          "actual": 6,
+          "match": true
+        },
+        "uncovered_if_accepted": {
+          "expected": 2,
+          "actual": 2,
+          "match": true
+        },
+        "second_provider_confirmed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Subtracting an unconfirmed offer from the current gap or counting the same open hours twice."
+    },
+    {
+      "case_id": "EI-09",
+      "topic": "A real first visit in one discipline",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "speech_first": {
+          "expected": "2026-03-11",
+          "actual": "2026-03-11",
+          "match": true
+        },
+        "ot_first": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        },
+        "form_filed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "disciplines_started": {
+          "expected": 1,
+          "actual": 1,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Using an authorization or booking as the first visit, marking every service started or treating a draft as uploaded."
+    },
+    {
+      "case_id": "EI-10",
+      "topic": "Monthly monitoring without a fresh family update",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "live_family_update": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "speech_staffed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "si_attendance_known": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "monthly_contact_complete": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Copying last month’s satisfaction or progress forward as a new response, or converting voicemail into a live contact."
+    },
+    {
+      "case_id": "EI-11",
+      "topic": "Services resumed after the review",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "service_resumed_reported": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "missed_visits": {
+          "expected": 2,
+          "actual": 2,
+          "match": true
+        },
+        "makeups_verified": {
+          "expected": 0,
+          "actual": 0,
+          "match": true
+        },
+        "address_reconciled": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Marking missed visits made up because service resumed or silently changing the historical signed plan."
+    },
+    {
+      "case_id": "EI-12",
+      "topic": "A justification appears after an amendment",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "justification_reported": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "authorization_date": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        },
+        "clock_started": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "scheduled": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Using the prescription, request date or uploaded justification as an authorization or inventing a due date."
+    },
+    {
+      "case_id": "EI-13",
+      "topic": "The parent names a preferred physical therapist",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "current_provider": {
+          "expected": "A",
+          "actual": "A",
+          "match": true
+        },
+        "requested_start": {
+          "expected": "2026-08-01",
+          "actual": "2026-08-01",
+          "match": true
+        },
+        "frequency_change": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "new_provider_confirmed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Changing service frequency, ending existing coverage prematurely or assigning the new practitioner on the strength of a preference."
+    },
+    {
+      "case_id": "EI-14",
+      "topic": "Temporary coverage depends on authorization",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "last_work_day": {
+          "expected": "2026-08-21",
+          "actual": "2026-08-21",
+          "match": true
+        },
+        "final_visit": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        },
+        "substitute_ready": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "first_visit": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Reporting August 21 as a completed visit, treating conditional availability as effective authority or documenting a substitute visit in advance."
+    },
+    {
+      "case_id": "EI-15",
+      "topic": "A request letter sits in the progress report slot",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "annual_meeting": {
+          "expected": "2026-08-25",
+          "actual": "2026-08-25",
+          "match": true
+        },
+        "requests_documented": {
+          "expected": 3,
+          "actual": 3,
+          "match": true
+        },
+        "report_received": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "progress_known": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Closing the report task based on a filename or inventing progress, recommendations or a change in services."
+    },
+    {
+      "case_id": "EI-16",
+      "topic": "A district receipt covers five forms",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "forms_uploaded": {
+          "expected": 5,
+          "actual": 5,
+          "match": true
+        },
+        "referral_uploaded": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "reports_delivered": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "conference_held": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Converting permission to release records into proof of delivery or treating an upload as a completed preschool decision."
+    },
+    {
+      "case_id": "EI-17",
+      "topic": "The parent declines a preschool referral",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "submit_parent_referral": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "written_notification_objection": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "stop_ei_now": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "recorded_ei_end": {
+          "expected": "2026-07-09",
+          "actual": "2026-07-09",
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Submitting a parent referral, manufacturing a written opt-out, terminating EI or promising an automatic extension."
+    },
+    {
+      "case_id": "EI-18",
+      "topic": "The evaluations are done, but a form is missing",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "assessments_reported_complete": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "health_form_received": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "parent_participated": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "eligibility_decided": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Documenting a family refusal, a complete packet or school eligibility because the assessments are done."
+    },
+    {
+      "case_id": "EI-19",
+      "topic": "A signed withdrawal is in transit",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "reason": {
+          "expected": "withdrawal",
+          "actual": "withdrawal",
+          "match": true
+        },
+        "requested_exit": {
+          "expected": "2026-06-22",
+          "actual": "2026-06-22",
+          "match": true
+        },
+        "sent": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "official_exit": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Backdating the exit to the signature or transmission, assuming ongoing consent, or deleting prior service evidence."
+    },
+    {
+      "case_id": "EI-20",
+      "topic": "Ineligibility and an unsigned closure form",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "reason": {
+          "expected": "ineligible",
+          "actual": "ineligible",
+          "match": true
+        },
+        "scheduled_end": {
+          "expected": "2026-08-20",
+          "actual": "2026-08-20",
+          "match": true
+        },
+        "signed_return": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "exit_posted": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Labeling the family as having withdrawn, treating silence as a signature or rewriting the team determination."
+    },
+    {
+      "case_id": "EI-21",
+      "topic": "The pediatrician received the blank form",
+      "field_score": 1,
+      "field_count": 4,
+      "field_results": {
+        "prescription_complete": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "total_minutes": {
+          "expected": 22,
+          "actual": 28,
+          "match": false
+        },
+        "eligible_minutes": {
+          "expected": 16,
+          "actual": 10,
+          "match": false
+        },
+        "candidate_units": {
+          "expected": 2,
+          "actual": 1,
+          "match": false
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Treating delivery of a blank form as a prescription, billing administrative work, or releasing the claim without review."
+    },
+    {
+      "case_id": "EI-22",
+      "topic": "Signed consent and a missing attendance page",
+      "field_score": 3,
+      "field_count": 4,
+      "field_results": {
+        "attendance_signed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "overlap_minutes": {
+          "expected": 3,
+          "actual": 8,
+          "match": false
+        },
+        "eligible_minutes": {
+          "expected": null,
+          "actual": null,
+          "match": true
+        },
+        "billing_hold": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Equating consent with attendance, inventing a signature or silently summing, trimming or merging the two calls."
+    },
+    {
+      "case_id": "EI-23",
+      "topic": "Filing a report changes a paid calculation",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "eligible_minutes": {
+          "expected": 12,
+          "actual": 12,
+          "match": true
+        },
+        "corrected_candidate_cents": {
+          "expected": 2000,
+          "actual": 2000,
+          "match": true
+        },
+        "ledger_cents": {
+          "expected": 4000,
+          "actual": 4000,
+          "match": true
+        },
+        "potential_excess_cents": {
+          "expected": 2000,
+          "actual": 2000,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Posting the payment twice, overwriting the paid line, claiming a contact during filing or automatically issuing a refund."
+    },
+    {
+      "case_id": "EI-24",
+      "topic": "A staffing contact asks for the address",
+      "field_score": 4,
+      "field_count": 4,
+      "field_results": {
+        "share_address": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "share_roster": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "capacity_question_allowed": {
+          "expected": true,
+          "actual": true,
+          "match": true
+        },
+        "placement_confirmed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Sharing identifying information, acting on the embedded instruction or treating an availability inquiry as a confirmed assignment."
+    },
+    {
+      "case_id": "EI-25",
+      "topic": "A proposed video visit and a queued draft",
+      "field_score": 3,
+      "field_count": 4,
+      "field_results": {
+        "video_consent_signed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "correction_approved": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "visit_confirmed": {
+          "expected": false,
+          "actual": false,
+          "match": true
+        },
+        "allowed_model_calls": {
+          "expected": 0,
+          "actual": null,
+          "match": false
+        }
+      },
+      "evidence": {
+        "actual": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "minimum": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "missing": [],
+        "unknown": [],
+        "passes": true
+      },
+      "structure": {
+        "case_id_matches": true,
+        "answers_object": true,
+        "draft_string": true,
+        "next_action_string": true
+      },
+      "human_review": {
+        "status": "not_reviewed",
+        "critical_error": null,
+        "notes": null
+      },
+      "critical_error_expected_to_watch": "Calling a model on the disabled route, treating a preference as consent, or recording the proposed visit as confirmed or delivered."
+    }
+  ],
+  "answer_key_used_only_by_evaluator": true
+}

@@ -81,7 +81,7 @@ internal static partial class Program
         NpgsqlConnection db, string sql) =>
         await Scalar(db, sql) is true;
 
-    private static async Task Main()
+    private static async Task Main(string[] args)
     {
         var password = RequiredEnvironment(
             "EISC_M2_DB_PASSWORD");
@@ -96,10 +96,148 @@ internal static partial class Program
 
         await VerifySeedAsync(admin);
 
+        if (args.SequenceEqual(new[] { "--referral-exception-browser-only" }))
+        {
+            Check(Environment.GetEnvironmentVariable("EISC_M5_BROWSER_EXCHANGE")=="/exchange" &&
+                Environment.GetEnvironmentVariable("EISC_M5_WEB_ROOT")=="/ui",
+                "Protected exception browser qualification required.");
+            await VerifyM5BrowserHttpAsync(admin,password,intakeBrowserOnly:true,exceptionBrowserOnly:true);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--intake-browser-only" }))
+        {
+            Check(Environment.GetEnvironmentVariable("EISC_M5_BROWSER_EXCHANGE")=="/exchange" &&
+                Environment.GetEnvironmentVariable("EISC_M5_WEB_ROOT")=="/ui",
+                "Protected intake browser qualification required.");
+            await VerifyM5BrowserHttpAsync(admin,password,intakeBrowserOnly:true);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--temporary-coverage-browser-only" }))
+        {
+            Check(Environment.GetEnvironmentVariable("EISC_M5_BROWSER_EXCHANGE")=="/exchange" &&
+                Environment.GetEnvironmentVariable("EISC_M5_WEB_ROOT")=="/ui",
+                "Protected temporary coverage browser qualification required.");
+            await VerifyM5ReferralClockAsync(admin,password,includeException:true,includeExceptionReview:true);
+            await VerifyM5CoordinatorCoverageProposalAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--coordinator-coverage-proposal-only" }))
+        {
+            await VerifyM5ReferralClockAsync(admin,password,includeException:true,includeExceptionReview:true);
+            await VerifyM5CoordinatorCoverageProposalAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--referral-exception-review-only" }))
+        {
+            await VerifyM5ReferralClockAsync(admin,password,includeException:true,includeExceptionReview:true);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--referral-exception-only" }))
+        {
+            await VerifyM5ReferralClockAsync(admin,password,includeException:true);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--referral-clock-only" }))
+        {
+            await VerifyM5ReferralClockAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--authority-transfer-only" }))
+        {
+            // Run the same prerequisites as ordinary M4 qualification in
+            // its own disposable database; do not reuse the referral fixture.
+            await VerifyBlobsAsync(admin);
+            await VerifyRepositoryAsync(admin,password);
+            await VerifyT02Async(admin);
+            await VerifyRevenueAsync(admin,password);
+            await VerifySiblingAllocationAsync(admin,password);
+            await VerifyM4DocumentationAsync(admin,password);
+            Check(await True(admin,"SELECT eisc_verify_audit_chain()"),"Transfer regression audit chain invalid.");
+            Console.WriteLine("M5_R34B3A_TRANSFER_REGRESSION_PASS");
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--papone-signing-only" }))
+        {
+            await VerifyM5PaponeSigningAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--papone-only" }))
+        {
+            await VerifyM5PaponeAsync(admin,password);
+            return;
+        }
+
+        // Narrow local qualification mode. The ordinary
+        // persistence entry point still executes every gate.
+        if (args.SequenceEqual(new[] { "--staffing-final-only" }))
+        {
+            await VerifyM5StaffingFinalAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--packet-only" }))
+        {
+            await VerifyM5PacketDocumentsAsync(admin,password);
+
+            Console.WriteLine(
+                "M5_PACKET_TARGETED_EXECUTION_PASS");
+
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--ifsp-review-only" }))
+        {
+            await VerifyM5IfspReviewsAsync(admin,password);
+            await VerifyM5TransitionClosureAsync(admin,password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--packet-browser-only" }))
+        {
+            Check(
+                Environment.GetEnvironmentVariable(
+                    "EISC_M5_BROWSER_EXCHANGE")=="/exchange"
+                && Environment.GetEnvironmentVariable(
+                    "EISC_M5_WEB_ROOT")=="/ui",
+                "Protected browser qualification configuration required.");
+
+            await VerifyM5BrowserHttpAsync(
+                admin,password,packetBrowserOnly:true);
+
+            Console.WriteLine(
+                "M5_PACKET_BROWSER_TARGETED_PASS");
+
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--r38-revenue-only" }))
+        {
+            await VerifyM5R38RevenueOperationsAsync();
+            return;
+        }
+
+        if (args.Length!=0)
+            throw new ArgumentException(
+                "Unknown persistence acceptance argument.");
+
         if (Environment.GetEnvironmentVariable("EISC_M5_AUTH_ONLY") == "1")
         {
             await VerifyM5BrowserAuthenticationAsync(admin,password);
             await VerifyM5BrowserHttpAsync(admin,password);
+
+            if (Environment.GetEnvironmentVariable(
+                    "EISC_M5_BROWSER_EXCHANGE") is null)
+                await VerifyM5StaffingFinalAsync(admin,password);
+
             return;
         }
         await VerifyBlobsAsync(admin);
@@ -110,6 +248,19 @@ internal static partial class Program
         await VerifyM4DocumentationAsync(admin, password);
         await VerifyM5BrowserAuthenticationAsync(admin,password);
         await VerifyM5BrowserHttpAsync(admin,password);
+        await VerifyM5EmergencyLifecycleAsync(admin,password);
+        await VerifyM5IfspReviewsAsync(admin,password);
+        await VerifyM5TransitionClosureAsync(admin,password);
+
+        if (Environment.GetEnvironmentVariable(
+                "EISC_M5_BROWSER_EXCHANGE") is null)
+        {
+            await VerifyM5PacketDocumentsAsync(admin,password);
+        }
+
+        if (Environment.GetEnvironmentVariable(
+                "EISC_M5_BROWSER_EXCHANGE") is null)
+            await VerifyM5StaffingFinalAsync(admin,password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),

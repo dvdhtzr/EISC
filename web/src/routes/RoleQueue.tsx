@@ -4,13 +4,14 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import Queue from './Queue';
+import Supervision from './Supervision';
 
 type Context = { session: Session; onSessionExpired: () => void };
 type CaseItem = { caseId: string; referralDate: string; status: string };
 
 export default function RoleQueue() {
   const context = useOutletContext<Context>();
-  const available = ['coordinator', 'evaluator', 'biller']
+  const available = ['coordinator', 'evaluator', 'biller', 'supervisor']
     .filter(role => context.session.roles.includes(role));
   const [selection, setSelection] = useState('');
   const selected = available.includes(selection) ? selection : available[0];
@@ -18,7 +19,7 @@ export default function RoleQueue() {
   if (!selected) return <p>No operational workspace assigned to this account.</p>;
 
   const labels: Record<string, string> = {
-    coordinator: 'Coordinator work', evaluator: 'Evaluation work', biller: 'Billing work'
+    coordinator: 'Coordinator work', evaluator: 'Evaluation work', biller: 'Billing work', supervisor: 'Supervision'
   };
 
   return <>
@@ -30,6 +31,7 @@ export default function RoleQueue() {
     </div>}
     {selected === 'coordinator' ? <Queue /> :
       selected === 'biller' ? <BillingQueue key={context.session.actorId} /> :
+      selected === 'supervisor' ? <Supervision key={context.session.actorId}/> :
       <EvaluationQueue key={context.session.actorId} context={context} />}
   </>;
 }

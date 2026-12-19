@@ -18,6 +18,17 @@ export interface BillingDetail {
   knownAsOf: string; timeZone: string; currency: string;
   trace: { eventId: string; disposition: string;
     observedMinutes: number; countedMinutes: number }[];
+  sourceEntries: {
+    id: string;
+    kind: string;
+    channel: string;
+    authorId: string;
+    start: string | null;
+    end: string | null;
+    previousEventId: string | null;
+    sourceBlobId: string | null;
+    recordedMinutes: number | null;
+  }[];
   calculationHolds: { eventId: string; reason: string }[];
   registeredEvidence: { id: string; kind: string; sourceBlobId: string;
     eventId: string | null; effectiveAt: string; createdAt: string }[];

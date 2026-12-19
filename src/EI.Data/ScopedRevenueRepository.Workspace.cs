@@ -67,6 +67,32 @@ public sealed partial class ScopedRevenueRepository
                 s,binding.CaseId,binding.ServiceId,binding.LineId);
 
             var calculation = line.Calculation;
+
+            // Use the immutable calculation snapshot, not
+            // today's potentially superseded event versions.
+            var traceIds = calculation.Trace
+                .Select(t => t.EventId)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var sourceEntries = calculation.SourceSnapshot.Events
+                .Where(e => traceIds.Contains(e.Id))
+                .Select(e => new
+                {
+                    e.Id,
+                    e.Kind,
+                    e.Channel,
+                    e.AuthorId,
+                    e.Start,
+                    e.End,
+                    e.PreviousEventId,
+                    e.SourceBlobId,
+                    recordedMinutes =
+                        e.Start is { } start &&
+                        e.End is { } end &&
+                        end >= start
+                            ? (decimal?)(end-start).TotalMinutes
+                            : null
+                }).ToArray();
             var evidence = await EvidenceFor(
                 s,binding.CaseId,binding.ServiceId);
 
@@ -94,6 +120,7 @@ public sealed partial class ScopedRevenueRepository
                 currency="USD",
                 registeredEvidence,
                 trace=calculation.Trace,
+                sourceEntries,
                 calculationHolds=calculation.Holds
             };
         },ct);

@@ -17,14 +17,26 @@ source files and 200 tracked files inventoried.
 The specification, approved roadmap and retained M4
 compliance review remain authoritative.
 
-These work packages subdivide M5. They do not amend
-milestone scope or waive any acceptance criterion.
+The original M5.1-M5.5 work packages remain authoritative
+for the implementation and evidence already produced.
 
-The original 28-page brief was not available in the
-repository or retrieved file materials. Its pp. 25-28
-walkthrough remains an explicit acceptance dependency.
-Do not claim visual fidelity or complete manual acceptance
-without reviewing the original material.
+The complete original 28-page product brief was recovered
+and reviewed on 2026-12-14.
+
+The user subsequently approved an expanded M5 scope to
+complete the original deterministic operational workflows
+before beginning M6.
+
+The coordinated remaining work is defined in
+M5_DETERMINISTIC_COMPLETION_PLAN.md.
+
+The original acceptance criteria, interactive demonstration,
+security boundaries and regression requirements remain
+mandatory. No acceptance criterion has been waived.
+
+The previously qualified source tree is retained as the
+regression baseline, not as final acceptance of the
+expanded milestone.
 
 ## Product objectives
 
@@ -894,3 +906,19 @@ qualification, followed by independent evidence review.
 
 Preserve all original acceptance criteria.
 AI remains OFF.
+
+### R3.1 package qualification checkpoint
+
+R3.1 qualified on 2026-12-14.
+
+Accepted application and harness tree:
+4e9838d347c4d985245d2dcefa04cd33d86eaa52
+
+See `docs/M5_R3_1_PACKAGE_ACCEPTANCE.md`.
+
+Both independent live acceptance phases passed.
+17 authenticated browser journeys and 183 assertions passed.
+All retained final M5 gates remain mandatory.
+
+Proceed with R3.2, staffing, delivery and ongoing monitoring.
+M5 remains open. AI remains OFF.

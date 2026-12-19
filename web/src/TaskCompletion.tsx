@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { workspacePath } from './coordinator';
-import type { CaseTask, CaseEvent } from './coordinator';
+import type { CaseTask, CaseEvent, IntakeCompletionItem } from './coordinator';
 import { formatDeadline, humanize, taskLabel } from './queue';
 import { Notice } from './WorkspaceComponents';
 
@@ -24,16 +24,21 @@ interface Props {
   task: CaseTask;
   events: CaseEvent[];
   timeZone: string;
+  intakeCompletion?: IntakeCompletionItem[] | null;
   onPendingChange: (pending: boolean) => void;
   onSessionExpired: () => void;
   onSaved: (operation: PendingWrite['operation']) => void;
 }
 
 export function canCompleteTask(
-  task: CaseTask, scopes: string[]
+  task: CaseTask, scopes: string[], intakeCompletion?: IntakeCompletionItem[] | null
 ): boolean {
   if (task.status !== 'open' || task.version !== 1) return false;
 
+  if (task.kind === 'initial_contact' || task.kind === 'initial_appointment') {
+    return scopes.includes('intake') && Boolean(intakeCompletion?.some(item =>
+      item.taskId === task.id && item.status === 'ready' && item.readyEventIds.length > 0));
+  }
   return task.kind === 'coordinator_followup'
     || (task.kind === 'confirm_first_visit' && scopes.includes('staffing'))
     || (task.kind === 'obtain_signed_health_evidence'
@@ -41,7 +46,7 @@ export function canCompleteTask(
 }
 
 export default function TaskCompletion({
-  caseId, actorId, csrf, task, events, timeZone,
+  caseId, actorId, csrf, task, events, timeZone, intakeCompletion,
   onPendingChange, onSessionExpired, onSaved
 }: Props) {
   const [text, setText] = useState('');
@@ -52,9 +57,13 @@ export default function TaskCompletion({
   const [error, setError] = useState('');
   const sending = useRef(false);
   const followup = task.kind === 'coordinator_followup';
+  const intake = task.kind === 'initial_contact' || task.kind === 'initial_appointment';
+  const intakeReady = intakeCompletion?.find(item =>
+    item.taskId === task.id && item.status === 'ready')?.readyEventIds ?? [];
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const candidates = events.filter(event => {
+    if (intake) return intakeReady.includes(event.id);
     if (followup) {
       return event.kind === 'coordinator_followup_completed'
         && event.authorId === actorId

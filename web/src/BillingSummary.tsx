@@ -3,6 +3,26 @@ import type { BillingDetail } from './billing';
 
 export default function BillingSummary({ data }: { data: BillingDetail }) {
   const l = data.line;
+  const sourceById = new Map(
+    data.sourceEntries.map(entry => [entry.id, entry])
+  );
+
+  const excludedRecorded = data.trace
+    .filter(t => t.disposition === 'excluded_activity')
+    .map(t => sourceById.get(t.eventId)?.recordedMinutes);
+
+  const excludedMinutes = excludedRecorded.every(
+    minutes => minutes !== null && minutes !== undefined
+  ) ? excludedRecorded.reduce<number>(
+    (sum, minutes) => sum + (minutes ?? 0), 0
+  ) : null;
+
+  const localTime = (value: string) =>
+    new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: data.timeZone
+    }).format(new Date(value));
   const money = (value: number | null) => value === null ? 'Unavailable' :
     new Intl.NumberFormat('en-US', { style: 'currency', currency: data.currency }).format(value);
   const known = new Intl.DateTimeFormat(undefined, {
@@ -59,11 +79,42 @@ export default function BillingSummary({ data }: { data: BillingDetail }) {
       </p>)}
       {l.holdReasons.length === 0 && data.calculationHolds.length === 0 &&
         <p>No hold reasons recorded.</p>}
-      {data.trace.map(t => <article key={t.eventId} className="evaluation-record">
-        <strong>Event {t.eventId}</strong>
-        <p>{t.disposition.replaceAll('_',' ')}</p>
-        <p>Observed: {t.observedMinutes} min | Counted: {t.countedMinutes} min</p>
-      </article>)}
+      <p>Excluded recorded minutes: {excludedMinutes ?? 'Incomplete'}</p>
+      <p className="muted">
+        Recorded activity time is not necessarily eligible
+        or billable time.
+      </p>
+
+      {data.trace.map(t => {
+        const source = sourceById.get(t.eventId);
+
+        return <article key={t.eventId} className="evaluation-record">
+          <strong>Event {t.eventId}</strong>
+          <p>{t.disposition.replaceAll('_',' ')}</p>
+          <p>
+            Recorded: {source?.recordedMinutes ?? 'Unavailable'} min
+            {' | '}Observed: {t.observedMinutes} min
+            {' | '}Counted: {t.countedMinutes} min
+          </p>
+
+          {source && <details>
+            <summary>Source interval and provenance</summary>
+            <p>Activity: {source.kind.replaceAll('_',' ')}</p>
+            <p>Channel: {source.channel.replaceAll('_',' ')}</p>
+            <p>Author: {source.authorId}</p>
+            <p>Start: {source.start
+              ? localTime(source.start) : 'Unavailable'}</p>
+            <p>End: {source.end
+              ? localTime(source.end) : 'Unavailable'}</p>
+            <p>Source reference: {
+              source.sourceBlobId ?? 'Not recorded'
+            }</p>
+            {source.previousEventId && <p>
+              Previous event: {source.previousEventId}
+            </p>}
+          </details>}
+        </article>;
+      })}
     </section>
   </div>;
 }

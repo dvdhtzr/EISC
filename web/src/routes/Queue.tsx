@@ -10,7 +10,35 @@ import {
   readQueue, taskLabel, humanize,
   formatDeadline, casePath
 } from '../queue';
-import type { QueueSnapshot, QueueTask } from '../queue';
+import type { QueueSnapshot, QueueTask, QueueAttention } from '../queue';
+
+const attentionLabels: Record<string,string> = {
+  late_referral_review_required: 'Review late referral and transition routing',
+  age_boundary_review_required: 'Review referral at age boundary',
+  identity_review_required: 'Review referral identity before routing',
+  policy_review_required: 'Review original transition policy for referral routing',
+  monitoring_source_review: 'Review monitoring source evidence',
+  monitoring_roster_review: 'Review the effective service plan',
+  monthly_conversation_missing: 'Contact family for monthly monitoring',
+  monthly_questions_outstanding: 'Discuss outstanding monthly questions',
+  family_concerns_outstanding: 'Review unresolved family concerns',
+  monthly_next_contact: 'Follow up with family',
+  delivery_source_review: 'Review service delivery evidence',
+  replacement_review: 'Review provider replacement requirements',
+  replacement_followup: 'Follow up on replacement search',
+  appointment_outcome_required: 'Establish planned appointment outcome',
+  service_authority_review: 'Review service authorization',
+  staffing_source_review: 'Review staffing source evidence',
+  timing_policy_review: 'Review start-clock policy or exception',
+  timing_evidence_review: 'Review service-start timing evidence'
+};
+
+const attentionPriority: Record<QueueAttention['priority'],string> = {
+  overdue: 'Overdue',
+  due_today: 'Due today',
+  review: 'Review required',
+  upcoming: 'Upcoming'
+};
 
 type Filter = 'outstanding' | 'overdue' | 'completed' | 'all';
 
@@ -180,6 +208,84 @@ export default function Queue() {
               <small>Recorded task closures</small>
             </button>
           </div>
+
+          <Panel title="Coordination attention">
+            <p className="muted">
+              Current coordination decisions and recorded contact
+              commitments. These are not additional statutory tasks.
+            </p>
+
+            {snapshot.attention.length===0 ? (
+              <EmptyState message="No additional coordination attention recorded." />
+            ) : (
+              <div className="queue-table-wrap">
+                <table className="queue-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Next action</th>
+                      <th scope="col">Case</th>
+                      <th scope="col">Recorded commitment</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {snapshot.attention.map(item=>(
+                      <tr
+                        key={`${item.caseId}:${item.serviceId ?? ''}:${item.kind}`}
+                        data-case-id={item.caseId}
+                        data-coordination-attention={item.kind}>
+                        <td>
+                          <strong>
+                            {attentionLabels[item.kind] ?? humanize(item.kind)}
+                          </strong>
+                          {item.serviceId && <small>{item.serviceId}</small>}
+                        </td>
+                        <td>
+                          <span>
+                            {caseById.get(item.caseId)?.childName ?? item.caseId}
+                          </span>
+                          <small>{item.caseId}</small>
+                        </td>
+                        <td>
+                          {item.dueOn ? (
+                            <time dateTime={item.dueOn}>{item.dueOn}</time>
+                          ) : <span>Review</span>}
+                          {item.recordedOwnerId && <small>
+                            Recorded owner: {item.recordedOwnerId}
+                          </small>}
+
+                          {item.reviewRoutingStatus && <small
+                            data-review-routing={item.reviewRoutingStatus}>
+                            {item.reviewOwnerId
+                              ? `Eligible supervisor: ${item.reviewOwnerId}`
+                              : humanize(item.reviewRoutingStatus)}
+                          </small>}
+                        </td>
+                        <td>
+                          <span className={`task-status ${
+                            item.priority==='due_today'
+                              ? 'due_soon' : item.priority
+                          }`}>
+                            {attentionPriority[item.priority]}
+                          </span>
+                        </td>
+                        <td>
+                          <Link className="queue-action"
+                            to={casePath(item.caseId)}
+                            aria-label={`Open ${item.caseId} for ${
+                              attentionLabels[item.kind] ?? humanize(item.kind)
+                            }${item.serviceId ? ` (${item.serviceId})` : ''}`}>
+                            Open case
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
 
           <Panel title="Your tasks">
             <div className="queue-toolbar">

@@ -22,7 +22,8 @@ public sealed record CoordinatorQueueSnapshot(
     DateTimeOffset KnownAt,
     string TimeZone,
     QueueCase[] Cases,
-    QueueTask[] Tasks);
+    QueueTask[] Tasks,
+    QueueAttention[] Attention);
 
 public sealed partial class ScopedEventRepository
 {
@@ -128,6 +129,9 @@ public sealed partial class ScopedEventRepository
             .Select(a => a.IanaTz)
             .SingleAsync(ct);
 
+        var attention=await ReadCoordinationAttentionAsync(
+            db,identity,cases,timezone,now,ct);
+
         AddAudit(
             db,
             identity,
@@ -138,7 +142,8 @@ public sealed partial class ScopedEventRepository
             {
                 identity.ActorId,
                 knownAt = now,
-                caseIds = cases.Select(c => c.CaseId)
+                caseIds = cases.Select(c => c.CaseId),
+                attention
             }),
             now);
 
@@ -146,6 +151,6 @@ public sealed partial class ScopedEventRepository
         await transaction.CommitAsync(ct);
 
         return new CoordinatorQueueSnapshot(
-            now, timezone, cases, tasks);
+            now, timezone, cases, tasks, attention);
     }
 }

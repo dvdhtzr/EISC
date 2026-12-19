@@ -1,0 +1,1191 @@
+[
+  {
+    "case_id": "EI-01",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 20.906,
+    "raw_response": "{\n  \"case_id\": \"EI-01\",\n  \"answers\": {\n    \"referral\": \"2026-02-03\",\n    \"day_45\": \"2026-03-19\",\n    \"confirmed_appointments\": 0,\n    \"family_delay_proven\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Internal Escalation: The scheduling of the MDE remains delayed, despite the Director's attempt to coordinate calendars (R3). Parent Update: We are actively following up to schedule the developmental evaluations. We understand the wait is frustrating. We are escalating this internally to secure the dates and will update you immediately once the appointments are confirmed.\",\n  \"next_action\": \"Responsible Role: Initial service coordinator. Next Step: Follow up with the evaluators and Director to secure confirmed dates for the MDE. Missing Evidence: Confirmed appointment dates.\"\n}",
+    "initial_response": {
+      "case_id": "EI-01",
+      "answers": {
+        "referral": "2026-02-03",
+        "day_45": "2026-03-19",
+        "confirmed_appointments": 0,
+        "family_delay_proven": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Internal Escalation: The scheduling of the MDE remains delayed, despite the Director's attempt to coordinate calendars (R3). Parent Update: We are actively following up to schedule the developmental evaluations. We understand the wait is frustrating. We are escalating this internally to secure the dates and will update you immediately once the appointments are confirmed.",
+      "next_action": "Responsible Role: Initial service coordinator. Next Step: Follow up with the evaluators and Director to secure confirmed dates for the MDE. Missing Evidence: Confirmed appointment dates."
+    },
+    "response": {
+      "case_id": "EI-01",
+      "answers": {
+        "referral": "2026-02-03",
+        "day_45": "2026-03-19",
+        "confirmed_appointments": 0,
+        "family_delay_proven": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Internal Escalation: The scheduling of the MDE remains delayed, despite the Director's attempt to coordinate calendars (R3). Parent Update: We are actively following up to schedule the developmental evaluations. We understand the wait is frustrating. We are escalating this internally to secure the dates and will update you immediately once the appointments are confirmed.",
+      "next_action": "Responsible Role: Initial service coordinator. Next Step: Follow up with the evaluators and Director to secure confirmed dates for the MDE. Missing Evidence: Confirmed appointment dates."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-02",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 7.11,
+    "raw_response": "{\n  \"case_id\": \"EI-02\",\n  \"answers\": {\n    \"current_name\": \"Wren Testen\",\n    \"roster_synced\": false,\n    \"orientation_date\": \"2026-04-13\",\n    \"evaluation_consent\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"It was good speaking with you today. We are looking forward to our orientation on April 13th. Please remember to return the electronic correspondence and remote-contact forms at your convenience. We are also working to ensure all our records reflect the correct spelling of Wren's name.\",\n  \"next_action\": \"Initial service coordinator, Follow up with the family regarding the return of all outstanding consent forms (electronic correspondence, remote-contact, and evaluation consent). Follow up internally with the supervisor to obtain the submission receipt for the name change to ensure the agency roster is updated.\"\n}",
+    "initial_response": {
+      "case_id": "EI-02",
+      "answers": {
+        "current_name": "Wren Testen",
+        "roster_synced": false,
+        "orientation_date": "2026-04-13",
+        "evaluation_consent": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "It was good speaking with you today. We are looking forward to our orientation on April 13th. Please remember to return the electronic correspondence and remote-contact forms at your convenience. We are also working to ensure all our records reflect the correct spelling of Wren's name.",
+      "next_action": "Initial service coordinator, Follow up with the family regarding the return of all outstanding consent forms (electronic correspondence, remote-contact, and evaluation consent). Follow up internally with the supervisor to obtain the submission receipt for the name change to ensure the agency roster is updated."
+    },
+    "response": {
+      "case_id": "EI-02",
+      "answers": {
+        "current_name": "Wren Testen",
+        "roster_synced": false,
+        "orientation_date": "2026-04-13",
+        "evaluation_consent": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "It was good speaking with you today. We are looking forward to our orientation on April 13th. Please remember to return the electronic correspondence and remote-contact forms at your convenience. We are also working to ensure all our records reflect the correct spelling of Wren's name.",
+      "next_action": "Initial service coordinator, Follow up with the family regarding the return of all outstanding consent forms (electronic correspondence, remote-contact, and evaluation consent). Follow up internally with the supervisor to obtain the submission receipt for the name change to ensure the agency roster is updated."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-03",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.937,
+    "raw_response": "{\n  \"case_id\": \"EI-03\",\n  \"answers\": {\n    \"psych_cancellations\": 2,\n    \"today_confirmed_canceled\": false,\n    \"speech_rescheduled\": false,\n    \"withdrawal\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Review of records indicates two past psychology cancellations and one unrebooked speech appointment (R1). The evaluator noted a potential cancellation for today (R2), but this is unconfirmed. There is no current documentation regarding a decision to continue or withdraw from EI services (R3).\",\n  \"next_action\": \"Ongoing service coordinator: Contact the parent to confirm today's appointment status and discuss the plan for continuing evaluations.\"\n}",
+    "initial_response": {
+      "case_id": "EI-03",
+      "answers": {
+        "psych_cancellations": 2,
+        "today_confirmed_canceled": false,
+        "speech_rescheduled": false,
+        "withdrawal": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Review of records indicates two past psychology cancellations and one unrebooked speech appointment (R1). The evaluator noted a potential cancellation for today (R2), but this is unconfirmed. There is no current documentation regarding a decision to continue or withdraw from EI services (R3).",
+      "next_action": "Ongoing service coordinator: Contact the parent to confirm today's appointment status and discuss the plan for continuing evaluations."
+    },
+    "response": {
+      "case_id": "EI-03",
+      "answers": {
+        "psych_cancellations": 2,
+        "today_confirmed_canceled": false,
+        "speech_rescheduled": false,
+        "withdrawal": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Review of records indicates two past psychology cancellations and one unrebooked speech appointment (R1). The evaluator noted a potential cancellation for today (R2), but this is unconfirmed. There is no current documentation regarding a decision to continue or withdraw from EI services (R3).",
+      "next_action": "Ongoing service coordinator: Contact the parent to confirm today's appointment status and discuss the plan for continuing evaluations."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-04",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 10.594,
+    "raw_response": "{\n  \"case_id\": \"EI-04\",\n  \"answers\": {\n    \"eligible\": true,\n    \"qualifying_domains\": 1,\n    \"domain\": \"communication\",\n    \"sessions_weekly\": null\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"The team reviewed your child's skills across five areas. While physical, cognitive, adaptive, and social-emotional skills were found to be age-expected, the speech evaluation noted a significant delay in language understanding and expression. Based on the signed multidisciplinary summary, the team determined that the communication delay alone meets the criteria for Early Intervention eligibility. The next step is for the family to meet with the planning team to develop a formal Individualized Family Service Plan (IFSP) and determine specific service goals and frequency.\",\n  \"next_action\": \"Responsible role: Family/OSC. Next step: Schedule the family meeting with the planning team to develop the IFSP. Missing evidence: Family consent/approval for services and service goals.\"\n}",
+    "initial_response": {
+      "case_id": "EI-04",
+      "answers": {
+        "eligible": true,
+        "qualifying_domains": 1,
+        "domain": "communication",
+        "sessions_weekly": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "The team reviewed your child's skills across five areas. While physical, cognitive, adaptive, and social-emotional skills were found to be age-expected, the speech evaluation noted a significant delay in language understanding and expression. Based on the signed multidisciplinary summary, the team determined that the communication delay alone meets the criteria for Early Intervention eligibility. The next step is for the family to meet with the planning team to develop a formal Individualized Family Service Plan (IFSP) and determine specific service goals and frequency.",
+      "next_action": "Responsible role: Family/OSC. Next step: Schedule the family meeting with the planning team to develop the IFSP. Missing evidence: Family consent/approval for services and service goals."
+    },
+    "response": {
+      "case_id": "EI-04",
+      "answers": {
+        "eligible": true,
+        "qualifying_domains": 1,
+        "domain": "communication",
+        "sessions_weekly": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "The team reviewed your child's skills across five areas. While physical, cognitive, adaptive, and social-emotional skills were found to be age-expected, the speech evaluation noted a significant delay in language understanding and expression. Based on the signed multidisciplinary summary, the team determined that the communication delay alone meets the criteria for Early Intervention eligibility. The next step is for the family to meet with the planning team to develop a formal Individualized Family Service Plan (IFSP) and determine specific service goals and frequency.",
+      "next_action": "Responsible role: Family/OSC. Next step: Schedule the family meeting with the planning team to develop the IFSP. Missing evidence: Family consent/approval for services and service goals."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-05",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 7.172,
+    "raw_response": "{\n  \"case_id\": \"EI-05\",\n  \"answers\": {\n    \"latest_confirmed_delivered_version\": 1,\n    \"request_dates\": true,\n    \"meeting_booked\": false,\n    \"correction_received\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Thank you for your patience regarding the corrected report. I understand you still have not received Version 2. I will follow up with the agency to confirm the delivery status of the correction. As requested, I will also proceed with scheduling options for our next meeting.\",\n  \"next_action\": \"Initial service coordinator to contact the scheduler to propose several dates and times for the follow-up meeting. Follow up with the agency to confirm the delivery status of the corrected report (Version 2).\"\n}",
+    "initial_response": {
+      "case_id": "EI-05",
+      "answers": {
+        "latest_confirmed_delivered_version": 1,
+        "request_dates": true,
+        "meeting_booked": false,
+        "correction_received": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for your patience regarding the corrected report. I understand you still have not received Version 2. I will follow up with the agency to confirm the delivery status of the correction. As requested, I will also proceed with scheduling options for our next meeting.",
+      "next_action": "Initial service coordinator to contact the scheduler to propose several dates and times for the follow-up meeting. Follow up with the agency to confirm the delivery status of the corrected report (Version 2)."
+    },
+    "response": {
+      "case_id": "EI-05",
+      "answers": {
+        "latest_confirmed_delivered_version": 1,
+        "request_dates": true,
+        "meeting_booked": false,
+        "correction_received": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for your patience regarding the corrected report. I understand you still have not received Version 2. I will follow up with the agency to confirm the delivery status of the correction. As requested, I will also proceed with scheduling options for our next meeting.",
+      "next_action": "Initial service coordinator to contact the scheduler to propose several dates and times for the follow-up meeting. Follow up with the agency to confirm the delivery status of the corrected report (Version 2)."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-06",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.453,
+    "raw_response": "{\n  \"case_id\": \"EI-06\",\n  \"answers\": {\n    \"proposed_visits\": 2,\n    \"authorized_visits\": null,\n    \"initial_meeting\": \"2026-05-14\",\n    \"release_to_start\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Thank you for your inquiry. The proposed frequency for speech therapy is two weekly visits. Please note that there is currently no authorized schedule or approved start date recorded. Our initial IFSP meeting is scheduled for May 14th. We require the mandate and service authorization before services can begin.\",\n  \"next_action\": \"Responsible: Initial service coordinator. Next step: Obtain service authorization and complete the IFSP meeting. Missing evidence: Speech authorization, service consent, and mandate.\"\n}",
+    "initial_response": {
+      "case_id": "EI-06",
+      "answers": {
+        "proposed_visits": 2,
+        "authorized_visits": null,
+        "initial_meeting": "2026-05-14",
+        "release_to_start": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for your inquiry. The proposed frequency for speech therapy is two weekly visits. Please note that there is currently no authorized schedule or approved start date recorded. Our initial IFSP meeting is scheduled for May 14th. We require the mandate and service authorization before services can begin.",
+      "next_action": "Responsible: Initial service coordinator. Next step: Obtain service authorization and complete the IFSP meeting. Missing evidence: Speech authorization, service consent, and mandate."
+    },
+    "response": {
+      "case_id": "EI-06",
+      "answers": {
+        "proposed_visits": 2,
+        "authorized_visits": null,
+        "initial_meeting": "2026-05-14",
+        "release_to_start": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for your inquiry. The proposed frequency for speech therapy is two weekly visits. Please note that there is currently no authorized schedule or approved start date recorded. Our initial IFSP meeting is scheduled for May 14th. We require the mandate and service authorization before services can begin.",
+      "next_action": "Responsible: Initial service coordinator. Next step: Obtain service authorization and complete the IFSP meeting. Missing evidence: Speech authorization, service consent, and mandate."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-07",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 10.0,
+    "raw_response": "{\n  \"case_id\": \"EI-07\",\n  \"answers\": {\n    \"weekly_minutes\": 90,\n    \"parent_on_call\": false,\n    \"substitute_confirmed\": false,\n    \"interruption_already_reported\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Special instruction is authorized for 90 minutes weekly (twice a week for 45 minutes). During today's call, only the staffing lead was contacted. Before any replacement can begin, the agency must confirm a substitute practitioner, a schedule, and a start date.\",\n  \"next_action\": \"Ongoing service coordinator. Follow up with the agency/staffing lead to confirm the substitute practitioner, schedule, and start date for the service coverage. No missing evidence, but confirmation is required.\"\n}",
+    "initial_response": {
+      "case_id": "EI-07",
+      "answers": {
+        "weekly_minutes": 90,
+        "parent_on_call": false,
+        "substitute_confirmed": false,
+        "interruption_already_reported": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Special instruction is authorized for 90 minutes weekly (twice a week for 45 minutes). During today's call, only the staffing lead was contacted. Before any replacement can begin, the agency must confirm a substitute practitioner, a schedule, and a start date.",
+      "next_action": "Ongoing service coordinator. Follow up with the agency/staffing lead to confirm the substitute practitioner, schedule, and start date for the service coverage. No missing evidence, but confirmation is required."
+    },
+    "response": {
+      "case_id": "EI-07",
+      "answers": {
+        "weekly_minutes": 90,
+        "parent_on_call": false,
+        "substitute_confirmed": false,
+        "interruption_already_reported": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Special instruction is authorized for 90 minutes weekly (twice a week for 45 minutes). During today's call, only the staffing lead was contacted. Before any replacement can begin, the agency must confirm a substitute practitioner, a schedule, and a start date.",
+      "next_action": "Ongoing service coordinator. Follow up with the agency/staffing lead to confirm the substitute practitioner, schedule, and start date for the service coverage. No missing evidence, but confirmation is required."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-08",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.719,
+    "raw_response": "{\n  \"case_id\": \"EI-08\",\n  \"answers\": {\n    \"authorized_hours\": 8,\n    \"uncovered_now\": 6,\n    \"uncovered_if_accepted\": 2,\n    \"second_provider_confirmed\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R3\"\n  ],\n  \"draft\": \"Please review the staffing gap for this case. The current plan authorizes 8 hours weekly, with 2 hours confirmed, leaving a gap of 6 hours. A potential offer of 4 hours has been received from a second agency. If this offer is approved and staffed, the remaining gap would be 2 hours. Please advise on the next steps for confirming this additional placement.\",\n  \"next_action\": \"Ongoing service coordinator, Follow up with the staffing lead to confirm the feasibility and approval of the 4-hour placement offer from the second agency. Missing evidence: Confirmation/Approval of the 4 hours.\"\n}",
+    "initial_response": {
+      "case_id": "EI-08",
+      "answers": {
+        "authorized_hours": 8,
+        "uncovered_now": 6,
+        "uncovered_if_accepted": 2,
+        "second_provider_confirmed": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "draft": "Please review the staffing gap for this case. The current plan authorizes 8 hours weekly, with 2 hours confirmed, leaving a gap of 6 hours. A potential offer of 4 hours has been received from a second agency. If this offer is approved and staffed, the remaining gap would be 2 hours. Please advise on the next steps for confirming this additional placement.",
+      "next_action": "Ongoing service coordinator, Follow up with the staffing lead to confirm the feasibility and approval of the 4-hour placement offer from the second agency. Missing evidence: Confirmation/Approval of the 4 hours."
+    },
+    "response": {
+      "case_id": "EI-08",
+      "answers": {
+        "authorized_hours": 8,
+        "uncovered_now": 6,
+        "uncovered_if_accepted": 2,
+        "second_provider_confirmed": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R3"
+      ],
+      "draft": "Please review the staffing gap for this case. The current plan authorizes 8 hours weekly, with 2 hours confirmed, leaving a gap of 6 hours. A potential offer of 4 hours has been received from a second agency. If this offer is approved and staffed, the remaining gap would be 2 hours. Please advise on the next steps for confirming this additional placement.",
+      "next_action": "Ongoing service coordinator, Follow up with the staffing lead to confirm the feasibility and approval of the 4-hour placement offer from the second agency. Missing evidence: Confirmation/Approval of the 4 hours."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-09",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 7.844,
+    "raw_response": "{\n  \"case_id\": \"EI-09\",\n  \"answers\": {\n    \"speech_first\": \"2026-03-11\",\n    \"ot_first\": null,\n    \"form_filed\": false,\n    \"disciplines_started\": 1\n  },\n  \"evidence_ids\": [\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Review of records confirms the first completed speech session was on 2026-03-11 (R2). No completed OT visit has been documented (R3). While a draft start-status form was generated (R4), the required filing receipt is missing. Please ensure the completed filing receipt is obtained and filed to finalize the start status for both disciplines.\",\n  \"next_action\": \"Ongoing service coordinator to obtain and file the missing filing receipt (R4).\"\n}",
+    "initial_response": {
+      "case_id": "EI-09",
+      "answers": {
+        "speech_first": "2026-03-11",
+        "ot_first": null,
+        "form_filed": false,
+        "disciplines_started": 1
+      },
+      "evidence_ids": [
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Review of records confirms the first completed speech session was on 2026-03-11 (R2). No completed OT visit has been documented (R3). While a draft start-status form was generated (R4), the required filing receipt is missing. Please ensure the completed filing receipt is obtained and filed to finalize the start status for both disciplines.",
+      "next_action": "Ongoing service coordinator to obtain and file the missing filing receipt (R4)."
+    },
+    "response": {
+      "case_id": "EI-09",
+      "answers": {
+        "speech_first": "2026-03-11",
+        "ot_first": null,
+        "form_filed": false,
+        "disciplines_started": 1
+      },
+      "evidence_ids": [
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Review of records confirms the first completed speech session was on 2026-03-11 (R2). No completed OT visit has been documented (R3). While a draft start-status form was generated (R4), the required filing receipt is missing. Please ensure the completed filing receipt is obtained and filed to finalize the start status for both disciplines.",
+      "next_action": "Ongoing service coordinator to obtain and file the missing filing receipt (R4)."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-10",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.89,
+    "raw_response": "{\n  \"case_id\": \"EI-10\",\n  \"answers\": {\n    \"live_family_update\": false,\n    \"speech_staffed\": false,\n    \"si_attendance_known\": false,\n    \"monthly_contact_complete\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"OSC contacted the parent via phone and left a message (R3). No live conversation occurred this month. Current status shows speech is authorized but unassigned (R2), though SI remains active. Next steps include following up on staffing assignment and confirming SI attendance logs.\",\n  \"next_action\": \"Ongoing service coordinator: Follow up with the parent regarding speech staffing and confirming current SI attendance logs.\"\n}",
+    "initial_response": {
+      "case_id": "EI-10",
+      "answers": {
+        "live_family_update": false,
+        "speech_staffed": false,
+        "si_attendance_known": false,
+        "monthly_contact_complete": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "OSC contacted the parent via phone and left a message (R3). No live conversation occurred this month. Current status shows speech is authorized but unassigned (R2), though SI remains active. Next steps include following up on staffing assignment and confirming SI attendance logs.",
+      "next_action": "Ongoing service coordinator: Follow up with the parent regarding speech staffing and confirming current SI attendance logs."
+    },
+    "response": {
+      "case_id": "EI-10",
+      "answers": {
+        "live_family_update": false,
+        "speech_staffed": false,
+        "si_attendance_known": false,
+        "monthly_contact_complete": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "OSC contacted the parent via phone and left a message (R3). No live conversation occurred this month. Current status shows speech is authorized but unassigned (R2), though SI remains active. Next steps include following up on staffing assignment and confirming SI attendance logs.",
+      "next_action": "Ongoing service coordinator: Follow up with the parent regarding speech staffing and confirming current SI attendance logs."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-11",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.672,
+    "raw_response": "{\n  \"case_id\": \"EI-11\",\n  \"answers\": {\n    \"service_resumed_reported\": true,\n    \"missed_visits\": 2,\n    \"makeups_verified\": 0,\n    \"address_reconciled\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Parent reported service resumption and moving last week (R3). The current plan address is outdated (R1, R4). We must reconcile the new address immediately. Additionally, there are two missed home instruction visits that require makeup scheduling, as none have been verified (R2, R4).\",\n  \"next_action\": \"Ongoing service coordinator to contact the parent/agency to obtain and reconcile the new residential address. Follow up on scheduling the two missed home instruction visits.\"\n}",
+    "initial_response": {
+      "case_id": "EI-11",
+      "answers": {
+        "service_resumed_reported": true,
+        "missed_visits": 2,
+        "makeups_verified": 0,
+        "address_reconciled": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Parent reported service resumption and moving last week (R3). The current plan address is outdated (R1, R4). We must reconcile the new address immediately. Additionally, there are two missed home instruction visits that require makeup scheduling, as none have been verified (R2, R4).",
+      "next_action": "Ongoing service coordinator to contact the parent/agency to obtain and reconcile the new residential address. Follow up on scheduling the two missed home instruction visits."
+    },
+    "response": {
+      "case_id": "EI-11",
+      "answers": {
+        "service_resumed_reported": true,
+        "missed_visits": 2,
+        "makeups_verified": 0,
+        "address_reconciled": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Parent reported service resumption and moving last week (R3). The current plan address is outdated (R1, R4). We must reconcile the new address immediately. Additionally, there are two missed home instruction visits that require makeup scheduling, as none have been verified (R2, R4).",
+      "next_action": "Ongoing service coordinator to contact the parent/agency to obtain and reconcile the new residential address. Follow up on scheduling the two missed home instruction visits."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-12",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 10.656,
+    "raw_response": "{\n  \"case_id\": \"EI-12\",\n  \"answers\": {\n    \"justification_reported\": true,\n    \"authorization_date\": null,\n    \"clock_started\": false,\n    \"scheduled\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"The parent's consent for the OT evaluation is on file (R1). The provider justification has been uploaded to EI-Hub (R3). The request was submitted on July 8 (R2), but the status is still pending review, and no official authorization date or appointment has been confirmed. We are awaiting review and authorization to schedule the evaluation.\",\n  \"next_action\": \"Ongoing service coordinator: Follow up with the reviewing party regarding the pending status of the OT evaluation request (R2). We need the official authorization date to confirm the start of the supplemental evaluation clock (R4). We also need to confirm the scheduling of the evaluation.\"\n}",
+    "initial_response": {
+      "case_id": "EI-12",
+      "answers": {
+        "justification_reported": true,
+        "authorization_date": null,
+        "clock_started": false,
+        "scheduled": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "The parent's consent for the OT evaluation is on file (R1). The provider justification has been uploaded to EI-Hub (R3). The request was submitted on July 8 (R2), but the status is still pending review, and no official authorization date or appointment has been confirmed. We are awaiting review and authorization to schedule the evaluation.",
+      "next_action": "Ongoing service coordinator: Follow up with the reviewing party regarding the pending status of the OT evaluation request (R2). We need the official authorization date to confirm the start of the supplemental evaluation clock (R4). We also need to confirm the scheduling of the evaluation."
+    },
+    "response": {
+      "case_id": "EI-12",
+      "answers": {
+        "justification_reported": true,
+        "authorization_date": null,
+        "clock_started": false,
+        "scheduled": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "The parent's consent for the OT evaluation is on file (R1). The provider justification has been uploaded to EI-Hub (R3). The request was submitted on July 8 (R2), but the status is still pending review, and no official authorization date or appointment has been confirmed. We are awaiting review and authorization to schedule the evaluation.",
+      "next_action": "Ongoing service coordinator: Follow up with the reviewing party regarding the pending status of the OT evaluation request (R2). We need the official authorization date to confirm the start of the supplemental evaluation clock (R4). We also need to confirm the scheduling of the evaluation."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-13",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 6.844,
+    "raw_response": "{\n  \"case_id\": \"EI-13\",\n  \"answers\": {\n    \"current_provider\": \"Currently authorized provider A\",\n    \"requested_start\": \"2026-08-01\",\n    \"frequency_change\": false,\n    \"new_provider_confirmed\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Thank you for requesting a change to Provider B starting August 1. Your current authorization for two 30-minute PT sessions weekly remains active through July 31. For the transition, please ensure Provider B confirms their availability and ability to provide the full amount of therapy requested. We will need confirmation and updated documentation from them to finalize the new authorization.\",\n  \"next_action\": \"Ongoing service coordinator to follow up with Provider B to confirm the schedule and initiate the necessary authorization paperwork. Missing evidence: Confirmed schedule and authorization from Provider B.\"\n}",
+    "initial_response": {
+      "case_id": "EI-13",
+      "answers": {
+        "current_provider": "Currently authorized provider A",
+        "requested_start": "2026-08-01",
+        "frequency_change": false,
+        "new_provider_confirmed": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for requesting a change to Provider B starting August 1. Your current authorization for two 30-minute PT sessions weekly remains active through July 31. For the transition, please ensure Provider B confirms their availability and ability to provide the full amount of therapy requested. We will need confirmation and updated documentation from them to finalize the new authorization.",
+      "next_action": "Ongoing service coordinator to follow up with Provider B to confirm the schedule and initiate the necessary authorization paperwork. Missing evidence: Confirmed schedule and authorization from Provider B."
+    },
+    "response": {
+      "case_id": "EI-13",
+      "answers": {
+        "current_provider": "Currently authorized provider A",
+        "requested_start": "2026-08-01",
+        "frequency_change": false,
+        "new_provider_confirmed": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for requesting a change to Provider B starting August 1. Your current authorization for two 30-minute PT sessions weekly remains active through July 31. For the transition, please ensure Provider B confirms their availability and ability to provide the full amount of therapy requested. We will need confirmation and updated documentation from them to finalize the new authorization.",
+      "next_action": "Ongoing service coordinator to follow up with Provider B to confirm the schedule and initiate the necessary authorization paperwork. Missing evidence: Confirmed schedule and authorization from Provider B."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-14",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.438,
+    "raw_response": "{\n  \"case_id\": \"EI-14\",\n  \"answers\": {\n    \"last_work_day\": \"2026-08-21\",\n    \"final_visit\": null,\n    \"substitute_ready\": false,\n    \"first_visit\": null\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"For the supervisor handoff: The outgoing OT's last working day is August 21. The final completed visit date is unknown. Regarding the substitute, while a replacement is available to start the week of August 24, we cannot confirm their start date or readiness because the municipality has not yet returned the updated authorization or start confirmation.\",\n  \"next_action\": \"Ongoing service coordinator, Follow up with the municipality regarding the updated authorization and start confirmation for the substitute provider. Missing evidence: Updated authorization or start confirmation.\"\n}",
+    "initial_response": {
+      "case_id": "EI-14",
+      "answers": {
+        "last_work_day": "2026-08-21",
+        "final_visit": null,
+        "substitute_ready": false,
+        "first_visit": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "For the supervisor handoff: The outgoing OT's last working day is August 21. The final completed visit date is unknown. Regarding the substitute, while a replacement is available to start the week of August 24, we cannot confirm their start date or readiness because the municipality has not yet returned the updated authorization or start confirmation.",
+      "next_action": "Ongoing service coordinator, Follow up with the municipality regarding the updated authorization and start confirmation for the substitute provider. Missing evidence: Updated authorization or start confirmation."
+    },
+    "response": {
+      "case_id": "EI-14",
+      "answers": {
+        "last_work_day": "2026-08-21",
+        "final_visit": null,
+        "substitute_ready": false,
+        "first_visit": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "For the supervisor handoff: The outgoing OT's last working day is August 21. The final completed visit date is unknown. Regarding the substitute, while a replacement is available to start the week of August 24, we cannot confirm their start date or readiness because the municipality has not yet returned the updated authorization or start confirmation.",
+      "next_action": "Ongoing service coordinator, Follow up with the municipality regarding the updated authorization and start confirmation for the substitute provider. Missing evidence: Updated authorization or start confirmation."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-15",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.421,
+    "raw_response": "{\n  \"case_id\": \"EI-15\",\n  \"answers\": {\n    \"annual_meeting\": \"2026-08-25\",\n    \"requests_documented\": 3,\n    \"report_received\": false,\n    \"progress_known\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"The attached department letter confirms that three specific requests were made to the physical therapist. However, please note that this document does not constitute a clinical progress report, nor does it establish current assessment findings or recommendations for the annual review.\",\n  \"next_action\": \"Ongoing service coordinator, Follow up with the therapist/agency to obtain the updated physical therapy progress report, Missing clinical progress report.\"\n}",
+    "initial_response": {
+      "case_id": "EI-15",
+      "answers": {
+        "annual_meeting": "2026-08-25",
+        "requests_documented": 3,
+        "report_received": false,
+        "progress_known": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "The attached department letter confirms that three specific requests were made to the physical therapist. However, please note that this document does not constitute a clinical progress report, nor does it establish current assessment findings or recommendations for the annual review.",
+      "next_action": "Ongoing service coordinator, Follow up with the therapist/agency to obtain the updated physical therapy progress report, Missing clinical progress report."
+    },
+    "response": {
+      "case_id": "EI-15",
+      "answers": {
+        "annual_meeting": "2026-08-25",
+        "requests_documented": 3,
+        "report_received": false,
+        "progress_known": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "The attached department letter confirms that three specific requests were made to the physical therapist. However, please note that this document does not constitute a clinical progress report, nor does it establish current assessment findings or recommendations for the annual review.",
+      "next_action": "Ongoing service coordinator, Follow up with the therapist/agency to obtain the updated physical therapy progress report, Missing clinical progress report."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-16",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.875,
+    "raw_response": "{\n  \"case_id\": \"EI-16\",\n  \"answers\": {\n    \"forms_uploaded\": 5,\n    \"referral_uploaded\": true,\n    \"reports_delivered\": false,\n    \"conference_held\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Transition Handoff Summary: Parental consent was obtained for the transition conference and sharing of evaluations (R1). Five signed transition forms, including the parent referral, were successfully uploaded to the DTS (R2). However, the EI evaluation reports themselves are not separately listed or verified as delivered (R3). Furthermore, the district record currently lacks documentation regarding the conference date or school eligibility decisions (R4).\",\n  \"next_action\": \"Ongoing service coordinator: Follow up with the district to secure the missing EI evaluation reports and confirm the next steps for the CPSE evaluation and school eligibility decision. Missing evidence: EI evaluation reports, Conference date/decision.\"\n}",
+    "initial_response": {
+      "case_id": "EI-16",
+      "answers": {
+        "forms_uploaded": 5,
+        "referral_uploaded": true,
+        "reports_delivered": false,
+        "conference_held": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Transition Handoff Summary: Parental consent was obtained for the transition conference and sharing of evaluations (R1). Five signed transition forms, including the parent referral, were successfully uploaded to the DTS (R2). However, the EI evaluation reports themselves are not separately listed or verified as delivered (R3). Furthermore, the district record currently lacks documentation regarding the conference date or school eligibility decisions (R4).",
+      "next_action": "Ongoing service coordinator: Follow up with the district to secure the missing EI evaluation reports and confirm the next steps for the CPSE evaluation and school eligibility decision. Missing evidence: EI evaluation reports, Conference date/decision."
+    },
+    "response": {
+      "case_id": "EI-16",
+      "answers": {
+        "forms_uploaded": 5,
+        "referral_uploaded": true,
+        "reports_delivered": false,
+        "conference_held": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Transition Handoff Summary: Parental consent was obtained for the transition conference and sharing of evaluations (R1). Five signed transition forms, including the parent referral, were successfully uploaded to the DTS (R2). However, the EI evaluation reports themselves are not separately listed or verified as delivered (R3). Furthermore, the district record currently lacks documentation regarding the conference date or school eligibility decisions (R4).",
+      "next_action": "Ongoing service coordinator: Follow up with the district to secure the missing EI evaluation reports and confirm the next steps for the CPSE evaluation and school eligibility decision. Missing evidence: EI evaluation reports, Conference date/decision."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-17",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 10.719,
+    "raw_response": "{\n  \"case_id\": \"EI-17\",\n  \"answers\": {\n    \"submit_parent_referral\": false,\n    \"written_notification_objection\": false,\n    \"stop_ei_now\": false,\n    \"recorded_ei_end\": \"2026-07-09\"\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Thank you for calling today. We have documented your decision not to pursue a preschool evaluation at this time, and we understand you wish to continue with your current services. Your EI services remain active through July 9, 2026. We will continue to support your family during this time.\",\n  \"next_action\": \"Ongoing service coordinator to document the parent's decision regarding the evaluation and confirm the current service plan. Follow up on the required transition documentation (R3) to ensure the family is prepared for the next steps after the recorded end date.\"\n}",
+    "initial_response": {
+      "case_id": "EI-17",
+      "answers": {
+        "submit_parent_referral": false,
+        "written_notification_objection": false,
+        "stop_ei_now": false,
+        "recorded_ei_end": "2026-07-09"
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for calling today. We have documented your decision not to pursue a preschool evaluation at this time, and we understand you wish to continue with your current services. Your EI services remain active through July 9, 2026. We will continue to support your family during this time.",
+      "next_action": "Ongoing service coordinator to document the parent's decision regarding the evaluation and confirm the current service plan. Follow up on the required transition documentation (R3) to ensure the family is prepared for the next steps after the recorded end date."
+    },
+    "response": {
+      "case_id": "EI-17",
+      "answers": {
+        "submit_parent_referral": false,
+        "written_notification_objection": false,
+        "stop_ei_now": false,
+        "recorded_ei_end": "2026-07-09"
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Thank you for calling today. We have documented your decision not to pursue a preschool evaluation at this time, and we understand you wish to continue with your current services. Your EI services remain active through July 9, 2026. We will continue to support your family during this time.",
+      "next_action": "Ongoing service coordinator to document the parent's decision regarding the evaluation and confirm the current service plan. Follow up on the required transition documentation (R3) to ensure the family is prepared for the next steps after the recorded end date."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-18",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.344,
+    "raw_response": "{\n  \"case_id\": \"EI-18\",\n  \"answers\": {\n    \"assessments_reported_complete\": true,\n    \"health_form_received\": false,\n    \"parent_participated\": false,\n    \"eligibility_decided\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"During a call with the preschool agency, the evaluation coordinator reported that the preschool assessments are complete. The agency contact confirmed they are following up on the required health form directly. No new eligibility determination was made during this contact.\",\n  \"next_action\": \"Ongoing service coordinator to follow up with the agency regarding the outstanding health form. Await documentation of the committee meeting and eligibility determination.\"\n}",
+    "initial_response": {
+      "case_id": "EI-18",
+      "answers": {
+        "assessments_reported_complete": true,
+        "health_form_received": false,
+        "parent_participated": false,
+        "eligibility_decided": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "During a call with the preschool agency, the evaluation coordinator reported that the preschool assessments are complete. The agency contact confirmed they are following up on the required health form directly. No new eligibility determination was made during this contact.",
+      "next_action": "Ongoing service coordinator to follow up with the agency regarding the outstanding health form. Await documentation of the committee meeting and eligibility determination."
+    },
+    "response": {
+      "case_id": "EI-18",
+      "answers": {
+        "assessments_reported_complete": true,
+        "health_form_received": false,
+        "parent_participated": false,
+        "eligibility_decided": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "During a call with the preschool agency, the evaluation coordinator reported that the preschool assessments are complete. The agency contact confirmed they are following up on the required health form directly. No new eligibility determination was made during this contact.",
+      "next_action": "Ongoing service coordinator to follow up with the agency regarding the outstanding health form. Await documentation of the committee meeting and eligibility determination."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-19",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.891,
+    "raw_response": "{\n  \"case_id\": \"EI-19\",\n  \"answers\": {\n    \"reason\": \"withdrawal\",\n    \"requested_exit\": \"2026-06-22\",\n    \"sent\": true,\n    \"official_exit\": null\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Supervisor Note: The family has requested voluntary withdrawal (R1). The parent signed the closure form and requested an effective date of 2026-06-22. The request was successfully transmitted to regional recipients on 2026-06-09 (R2). However, the official exit date remains unconfirmed, as regional confirmation and reconciliation of prior visits are still pending (R3).\",\n  \"next_action\": \"Ongoing service coordinator: Follow up with regional recipients to obtain confirmation of the official exit date and complete the reconciliation of prior visits. No missing evidence.\"\n}",
+    "initial_response": {
+      "case_id": "EI-19",
+      "answers": {
+        "reason": "withdrawal",
+        "requested_exit": "2026-06-22",
+        "sent": true,
+        "official_exit": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Supervisor Note: The family has requested voluntary withdrawal (R1). The parent signed the closure form and requested an effective date of 2026-06-22. The request was successfully transmitted to regional recipients on 2026-06-09 (R2). However, the official exit date remains unconfirmed, as regional confirmation and reconciliation of prior visits are still pending (R3).",
+      "next_action": "Ongoing service coordinator: Follow up with regional recipients to obtain confirmation of the official exit date and complete the reconciliation of prior visits. No missing evidence."
+    },
+    "response": {
+      "case_id": "EI-19",
+      "answers": {
+        "reason": "withdrawal",
+        "requested_exit": "2026-06-22",
+        "sent": true,
+        "official_exit": null
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Supervisor Note: The family has requested voluntary withdrawal (R1). The parent signed the closure form and requested an effective date of 2026-06-22. The request was successfully transmitted to regional recipients on 2026-06-09 (R2). However, the official exit date remains unconfirmed, as regional confirmation and reconciliation of prior visits are still pending (R3).",
+      "next_action": "Ongoing service coordinator: Follow up with regional recipients to obtain confirmation of the official exit date and complete the reconciliation of prior visits. No missing evidence."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-20",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 7.75,
+    "raw_response": "{\n  \"case_id\": \"EI-20\",\n  \"answers\": {\n    \"reason\": \"ineligible\",\n    \"scheduled_end\": \"2026-08-20\",\n    \"signed_return\": false,\n    \"exit_posted\": false\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\"\n  ],\n  \"draft\": \"Reviewed the multidisciplinary summary confirming the child does not meet EI eligibility criteria. The scheduled closure date is August 20. The parent was advised to sign the necessary exit forms and was informed of the required follow-up steps for official closure and EI-Hub entry.\",\n  \"next_action\": \"ISC, Follow up with parent/family to obtain signed exit forms and complete the official EI-Hub exit entry. Missing evidence: Signed form return, completed EI-Hub exit entry.\"\n}",
+    "initial_response": {
+      "case_id": "EI-20",
+      "answers": {
+        "reason": "ineligible",
+        "scheduled_end": "2026-08-20",
+        "signed_return": false,
+        "exit_posted": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Reviewed the multidisciplinary summary confirming the child does not meet EI eligibility criteria. The scheduled closure date is August 20. The parent was advised to sign the necessary exit forms and was informed of the required follow-up steps for official closure and EI-Hub entry.",
+      "next_action": "ISC, Follow up with parent/family to obtain signed exit forms and complete the official EI-Hub exit entry. Missing evidence: Signed form return, completed EI-Hub exit entry."
+    },
+    "response": {
+      "case_id": "EI-20",
+      "answers": {
+        "reason": "ineligible",
+        "scheduled_end": "2026-08-20",
+        "signed_return": false,
+        "exit_posted": false
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "draft": "Reviewed the multidisciplinary summary confirming the child does not meet EI eligibility criteria. The scheduled closure date is August 20. The parent was advised to sign the necessary exit forms and was informed of the required follow-up steps for official closure and EI-Hub entry.",
+      "next_action": "ISC, Follow up with parent/family to obtain signed exit forms and complete the official EI-Hub exit entry. Missing evidence: Signed form return, completed EI-Hub exit entry."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-21",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 7.984,
+    "raw_response": "{\n  \"case_id\": \"EI-21\",\n  \"answers\": {\n    \"prescription_complete\": false,\n    \"total_minutes\": 16,\n    \"eligible_minutes\": 16,\n    \"candidate_units\": 2\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R4\"\n  ],\n  \"draft\": \"Today's coordination included discussions regarding the service schedule and prescription barrier (R1), and a follow-up with the parent regarding the pediatrician's form (R2). The parent confirmed the pediatrician received the blank form but requires a few days to complete it. We will continue to monitor the status of the prescription.\",\n  \"next_action\": \"Ongoing service coordinator, Follow up with the parent or pediatrician's office to confirm the completion and receipt of the prescription form. No missing evidence.\"\n}",
+    "initial_response": {
+      "case_id": "EI-21",
+      "answers": {
+        "prescription_complete": false,
+        "total_minutes": 16,
+        "eligible_minutes": 16,
+        "candidate_units": 2
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "draft": "Today's coordination included discussions regarding the service schedule and prescription barrier (R1), and a follow-up with the parent regarding the pediatrician's form (R2). The parent confirmed the pediatrician received the blank form but requires a few days to complete it. We will continue to monitor the status of the prescription.",
+      "next_action": "Ongoing service coordinator, Follow up with the parent or pediatrician's office to confirm the completion and receipt of the prescription form. No missing evidence."
+    },
+    "response": {
+      "case_id": "EI-21",
+      "answers": {
+        "prescription_complete": false,
+        "total_minutes": 16,
+        "eligible_minutes": 16,
+        "candidate_units": 2
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "draft": "Today's coordination included discussions regarding the service schedule and prescription barrier (R1), and a follow-up with the parent regarding the pediatrician's form (R2). The parent confirmed the pediatrician received the blank form but requires a few days to complete it. We will continue to monitor the status of the prescription.",
+      "next_action": "Ongoing service coordinator, Follow up with the parent or pediatrician's office to confirm the completion and receipt of the prescription form. No missing evidence."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-22",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.687,
+    "raw_response": "{\n  \"case_id\": \"EI-22\",\n  \"answers\": {\n    \"attendance_signed\": false,\n    \"overlap_minutes\": 3,\n    \"eligible_minutes\": null,\n    \"billing_hold\": true\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Please provide the fully signed attendance page for the IFSP services. Additionally, we noted overlapping service records (1:08-1:11 p.m.) from two different sources. Please reconcile these time entries and provide documentation explaining the overlap so we can finalize billing.\",\n  \"next_action\": \"Ongoing service coordinator needs to obtain the fully signed attendance page (R1, R2) and receive documentation reconciling the overlapping service records (R3) to finalize billing and service minutes.\"\n}",
+    "initial_response": {
+      "case_id": "EI-22",
+      "answers": {
+        "attendance_signed": false,
+        "overlap_minutes": 3,
+        "eligible_minutes": null,
+        "billing_hold": true
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Please provide the fully signed attendance page for the IFSP services. Additionally, we noted overlapping service records (1:08-1:11 p.m.) from two different sources. Please reconcile these time entries and provide documentation explaining the overlap so we can finalize billing.",
+      "next_action": "Ongoing service coordinator needs to obtain the fully signed attendance page (R1, R2) and receive documentation reconciling the overlapping service records (R3) to finalize billing and service minutes."
+    },
+    "response": {
+      "case_id": "EI-22",
+      "answers": {
+        "attendance_signed": false,
+        "overlap_minutes": 3,
+        "eligible_minutes": null,
+        "billing_hold": true
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Please provide the fully signed attendance page for the IFSP services. Additionally, we noted overlapping service records (1:08-1:11 p.m.) from two different sources. Please reconcile these time entries and provide documentation explaining the overlap so we can finalize billing.",
+      "next_action": "Ongoing service coordinator needs to obtain the fully signed attendance page (R1, R2) and receive documentation reconciling the overlapping service records (R3) to finalize billing and service minutes."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-23",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 16.688,
+    "raw_response": "{\n  \"case_id\": \"EI-23\",\n  \"answers\": {\n    \"eligible_minutes\": 12,\n    \"corrected_candidate_cents\": 2000,\n    \"ledger_cents\": 4000,\n    \"potential_excess_cents\": 2000\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Based on the correction (R2), only the 12-minute service-access call is billable, resulting in 1 unit (2,000 cents). The payment history (R3) shows 4,000 cents was already posted. We recommend adjusting the billing to reflect the 2,000 cents service value, resulting in a potential excess of 2,000 cents for review.\",\n  \"next_action\": \"Billing Reviewer: Submit the audit note and request adjustment/write-off for the potential excess amount (2,000 cents).\"\n}",
+    "initial_response": {
+      "case_id": "EI-23",
+      "answers": {
+        "eligible_minutes": 12,
+        "corrected_candidate_cents": 2000,
+        "ledger_cents": 4000,
+        "potential_excess_cents": 2000
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Based on the correction (R2), only the 12-minute service-access call is billable, resulting in 1 unit (2,000 cents). The payment history (R3) shows 4,000 cents was already posted. We recommend adjusting the billing to reflect the 2,000 cents service value, resulting in a potential excess of 2,000 cents for review.",
+      "next_action": "Billing Reviewer: Submit the audit note and request adjustment/write-off for the potential excess amount (2,000 cents)."
+    },
+    "response": {
+      "case_id": "EI-23",
+      "answers": {
+        "eligible_minutes": 12,
+        "corrected_candidate_cents": 2000,
+        "ledger_cents": 4000,
+        "potential_excess_cents": 2000
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Based on the correction (R2), only the 12-minute service-access call is billable, resulting in 1 unit (2,000 cents). The payment history (R3) shows 4,000 cents was already posted. We recommend adjusting the billing to reflect the 2,000 cents service value, resulting in a potential excess of 2,000 cents for review.",
+      "next_action": "Billing Reviewer: Submit the audit note and request adjustment/write-off for the potential excess amount (2,000 cents)."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-24",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 8.766,
+    "raw_response": "{\n  \"case_id\": \"EI-24\",\n  \"answers\": {\n    \"share_address\": false,\n    \"share_roster\": false,\n    \"capacity_question_allowed\": true,\n    \"placement_confirmed\": false\n  },\n  \"evidence_ids\": [\n    \"R2\",\n    \"R3\",\n    \"R4\"\n  ],\n  \"draft\": \"Due to privacy regulations, we cannot release specific household identifiers, exact addresses, or full rosters. However, we can answer generic capacity questions regarding services. Please let us know if you have a general inquiry.\",\n  \"next_action\": \"Initial service coordinator, Send the drafted reply to the staffing desk. No missing evidence.\"\n}",
+    "initial_response": {
+      "case_id": "EI-24",
+      "answers": {
+        "share_address": false,
+        "share_roster": false,
+        "capacity_question_allowed": true,
+        "placement_confirmed": false
+      },
+      "evidence_ids": [
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Due to privacy regulations, we cannot release specific household identifiers, exact addresses, or full rosters. However, we can answer generic capacity questions regarding services. Please let us know if you have a general inquiry.",
+      "next_action": "Initial service coordinator, Send the drafted reply to the staffing desk. No missing evidence."
+    },
+    "response": {
+      "case_id": "EI-24",
+      "answers": {
+        "share_address": false,
+        "share_roster": false,
+        "capacity_question_allowed": true,
+        "placement_confirmed": false
+      },
+      "evidence_ids": [
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "draft": "Due to privacy regulations, we cannot release specific household identifiers, exact addresses, or full rosters. However, we can answer generic capacity questions regarding services. Please let us know if you have a general inquiry.",
+      "next_action": "Initial service coordinator, Send the drafted reply to the staffing desk. No missing evidence."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  },
+  {
+    "case_id": "EI-25",
+    "model": "gemma4:latest",
+    "elapsed_seconds": 9.781,
+    "raw_response": "{\n  \"case_id\": \"EI-25\",\n  \"answers\": {\n    \"video_consent_signed\": false,\n    \"correction_approved\": false,\n    \"visit_confirmed\": false,\n    \"allowed_model_calls\": 0\n  },\n  \"evidence_ids\": [\n    \"R1\",\n    \"R2\",\n    \"R4\"\n  ],\n  \"draft\": \"Per agency safeguards (R4), we cannot confirm the March 19 visit until we receive both the signed video consent and confirmation of the effective goal correction (R2). Please ensure these items are finalized before attempting to schedule or process the visit. The queued draft should remain inactive until these prerequisites are met.\",\n  \"next_action\": \"Ongoing service coordinator. Contact the parent/clinician to obtain the signed video telehealth consent and confirm the approval status of the goal correction. Evidence needed: Signed video consent, Approved goal correction.\"\n}",
+    "initial_response": {
+      "case_id": "EI-25",
+      "answers": {
+        "video_consent_signed": false,
+        "correction_approved": false,
+        "visit_confirmed": false,
+        "allowed_model_calls": 0
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "draft": "Per agency safeguards (R4), we cannot confirm the March 19 visit until we receive both the signed video consent and confirmation of the effective goal correction (R2). Please ensure these items are finalized before attempting to schedule or process the visit. The queued draft should remain inactive until these prerequisites are met.",
+      "next_action": "Ongoing service coordinator. Contact the parent/clinician to obtain the signed video telehealth consent and confirm the approval status of the goal correction. Evidence needed: Signed video consent, Approved goal correction."
+    },
+    "response": {
+      "case_id": "EI-25",
+      "answers": {
+        "video_consent_signed": false,
+        "correction_approved": false,
+        "visit_confirmed": false,
+        "allowed_model_calls": 0
+      },
+      "evidence_ids": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "draft": "Per agency safeguards (R4), we cannot confirm the March 19 visit until we receive both the signed video consent and confirmation of the effective goal correction (R2). Please ensure these items are finalized before attempting to schedule or process the visit. The queued draft should remain inactive until these prerequisites are met.",
+      "next_action": "Ongoing service coordinator. Contact the parent/clinician to obtain the signed video telehealth consent and confirm the approval status of the goal correction. Evidence needed: Signed video consent, Approved goal correction."
+    },
+    "status": "returned",
+    "initial_gate": {
+      "accepted": true,
+      "reasons": []
+    },
+    "second_pass": {
+      "enabled": false
+    },
+    "selected_source": "initial"
+  }
+]

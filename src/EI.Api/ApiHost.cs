@@ -174,6 +174,15 @@ public static class ApiHost
         var revenue = new ScopedRevenueRepository(
             connectionString, agency);
 
+        if (configuration.GetValue<bool>("BrowserAuth:Enabled"))
+        {
+            builder.Services.AddHostedService<EmergencyExpiryWorker>(
+                services => new EmergencyExpiryWorker(
+                    events,
+                    services.GetRequiredService<
+                        ILogger<EmergencyExpiryWorker>>()));
+        }
+
         var app = builder.Build();
 
         app.Lifetime.ApplicationStopped.Register(
@@ -283,6 +292,18 @@ public static class ApiHost
 
                         return Results.Ok(result);
                     }));
+
+        app.MapGet(
+            "/cases/{id}/transition/readiness",
+            (HttpContext http, string id, string transitionId) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context => Results.Ok(
+                        await TransitionAgent.ReadReadinessAsync(
+                            events, context, id, transitionId,
+                            http.RequestAborted))));
 
         app.MapPost(
             "/cases/{id}/plan",

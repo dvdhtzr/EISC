@@ -119,6 +119,11 @@ internal static class BrowserApplicationHost
         [
             "/",
             "/queue",
+            "/coverage",
+            "/delegated-reports",
+            "/cases/{caseId}/delegated-reports",
+            "/emergency",
+            "/admin/emergency",
             "/cases/{caseId}/coordinator",
             "/cases/{caseId}/evaluation",
             "/billing/lines/{lineId}",
