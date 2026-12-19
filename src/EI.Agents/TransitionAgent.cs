@@ -71,4 +71,20 @@ public sealed class TransitionAgent : CaseStageAgent
                         identity, input, token),
                 ct);
     }
+
+    public static Task<TransitionReadinessResult> ReadReadinessAsync(
+        ScopedEventRepository repository,
+        CallContext context,
+        string caseId,
+        string transitionId,
+        CancellationToken ct = default)
+    {
+        var identity = context.Require(ToolPurpose.Coordination);
+        return AuthorizationReviewWorkflow.ExecuteAsync<
+            (string CaseId, string TransitionId), TransitionReadinessResult>(
+                "ReadTransitionReadiness",
+                (caseId, transitionId),
+                (input, token) => repository.ReadTransitionReadinessAsync(
+                    identity, input.CaseId, input.TransitionId, token), ct);
+    }
 }

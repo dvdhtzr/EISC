@@ -411,6 +411,29 @@ internal static partial class Program
             noConsent.Status == HttpStatusCode.Conflict,
             "Packet transfer accepted without consent.");
 
+        // Independently exercise the new database guard against a direct runtime
+        // receipt insertion using the actual registered transfer source.
+        await using (var transferProbe = new NpgsqlConnection(Connection("eisc_m2_probe",
+            RequiredEnvironment("EISC_M2_DB_PASSWORD"))))
+        {
+            await transferProbe.OpenAsync();
+            await Execute(transferProbe,"SELECT set_config('eisc.agency_id','AGY-A',false)");
+            try
+            {
+                await Execute(transferProbe,"""
+                    INSERT INTO case_completion_action(agency_id,id,case_id,stream_id,operation,service_id,
+                        evidence_id,event_id,actor_id,request_hash,result_json,created_by,created_at)
+                    VALUES ('AGY-A',repeat('a',64),'M4-HANDOFF-CASE','packet:M4-HANDOFF-SERVICE',
+                        'record_packet_transfer','M4-HANDOFF-SERVICE','M4-PACKET-EVIDENCE','M4-PACKET',
+                        'OSC-001',repeat('b',64),'{}','OSC-001',clock_timestamp());
+                    """);
+                throw new InvalidOperationException("Direct transfer receipt bypassed current authority.");
+            }
+            catch (PostgresException ex) when (ex.SqlState=="23514" &&
+                ex.MessageText=="Current verified decision authority required for transfer") { }
+        }
+        Console.WriteLine("M5_R34B3A_TRANSFER_AUTHORITY_GUARD_PASS");
+
         // Register a new synthetic consent using the
         // same evidence schema qualified by the earlier
         // plan/consent checkpoint.
@@ -467,6 +490,16 @@ internal static partial class Program
             WHERE e.case_id = 'DEMO-001'
               AND e.kind = 'consent'
             LIMIT 1;
+            """);
+
+        await RegisterRevenueBlob(admin,store,"M4-HANDOFF-AUTHORITY-BLOB",
+            new { synthetic = true, caseId = handoff, purpose = "cpse_transition" });
+        await Execute(admin,"""
+            INSERT INTO decision_authority_review(agency_id,case_id,person_id,service_id,purpose,version,
+                relationship,decision,effective_from,reviewer_id,blob_id,finding)
+            VALUES ('AGY-A','M4-HANDOFF-CASE','PRN-001','M4-HANDOFF-SERVICE','cpse_transition',1,
+                'parent','authorized','2026-09-01T00:00:00Z','M3-REVIEWER',
+                'M4-HANDOFF-AUTHORITY-BLOB','Synthetic independently reviewed authority');
             """);
 
         var consent = await ApiPostAsync(

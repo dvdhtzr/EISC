@@ -541,4 +541,21 @@ VALUES
      encode(sha256(convert_to('DEMO-001 synthetic seed','UTF8')),'hex'),
      'SYNTHETIC-SEED','2026-10-28T13:00:00Z');
 
+-- M5 timing acceptance only. Neither record is production policy.
+INSERT INTO policy_rule
+    (agency_id,id,jurisdiction,activity,source_doc_id,
+     section,effective_from,rule_json,version,
+     created_by,created_at)
+VALUES
+    ('AGY-A','SYNTHETIC-NYC-START-14','NYC',
+     'nyc_service_start','SYNTHETIC-NOT-AUTHORITATIVE',
+     'M5 service-start fixture','2026-01-01',
+     '{"calendar_days":14,"anchor_is_day_one":false}',
+     1,'SYNTHETIC-SEED','2026-09-01T12:00:00Z'),
+    ('AGY-A','SYNTHETIC-NYS-START-30','NYS',
+     'state_service_start','SYNTHETIC-NOT-AUTHORITATIVE',
+     'M5 service-start fixture','2026-01-01',
+     '{"calendar_days":30,"anchor_is_day_one":false}',
+     1,'SYNTHETIC-SEED','2026-09-01T12:00:00Z');
+
 COMMIT;

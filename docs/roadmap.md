@@ -11,7 +11,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | **Accepted and closed (#8)** |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | **Accepted and closed (#10)** |
-| M5 | React UI on real data | `claude/m5-ui` | Authorized after final M4 closeout CI |
+| M5 | Complete deterministic operational workflows | `claude/m5-ui` | Expanded scope approved; implementation and final acceptance pending |
 | M6 | Signed offline corpus and AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
@@ -433,7 +433,40 @@ authorized.
 - Every write endpoint requires `Idempotency-Key` and `If-Match`; replay returns the stored response.
 - End-to-end: seed DEMO-001 → `POST /cases/DEMO-001/events` (E01) → task appears; T04 passes via API, not just fixtures.
 
-## M5 — React UI on real data
+## M5 — Complete deterministic operational workflows
+
+**Implementation status (2026-12-13):** Local baseline
+verification passed at the accepted M4 main commit.
+The coordinated [M5 implementation plan](M5_IMPLEMENTATION_PLAN.md)
+defines the product experience, secure browser foundation,
+operational workflows and consolidated qualification.
+M5 is not yet accepted. Original acceptance criteria,
+M4 regression gates and the M6 AI boundary remain unchanged.
+The original 28-page product brief was recovered and reviewed
+in full, including the original screen designs and exceptions.
+Its interactive walkthrough remains an acceptance dependency.
+
+**Expanded M5 scope approved (2026-12-14):**
+
+Complete the deterministic operational product described in
+Cleveland Oakes's original product design before beginning M6.
+
+The approved expansion includes referral and intake exceptions,
+supervision and reassignment, staffing and ongoing monitoring,
+manual PAPONE documentation, evaluation and screening,
+IFSP amendments and recurring reviews, transition and closure,
+and complete deterministic billing and reconciliation.
+
+See [M5 deterministic completion plan](M5_DETERMINISTIC_COMPLETION_PLAN.md)
+for work packages, evidence boundaries and acceptance criteria.
+
+Existing milestone acceptance criteria remain mandatory.
+The expansion does not authorize external system integrations,
+real clinical approvals, actual financial execution, production
+data processing or AI enablement.
+
+M6, M7 and M8 retain their previously approved responsibilities.
+
 
 **Branch:** `claude/m5-ui`
 
@@ -530,3 +563,91 @@ Every PR must satisfy:
 3. Every new endpoint has an `audit_event` emit and an idempotency test.
 4. Every new model-calling path records `prompt_version`, `model_digest`, `schema_version`.
 5. `docs/roadmap.md` status table updated; PR description links the brief page(s) it implements.
+
+### R3.1 package qualification checkpoint
+
+R3.1 qualified on 2026-12-14.
+
+Accepted application and harness tree:
+4e9838d347c4d985245d2dcefa04cd33d86eaa52
+
+See `docs/M5_R3_1_PACKAGE_ACCEPTANCE.md`.
+
+Both independent live acceptance phases passed.
+17 authenticated browser journeys and 183 assertions passed.
+All retained final M5 gates remain mandatory.
+
+R3.2 package accepted 2026-12-15. See `docs/M5_R3_2_PACKAGE_ACCEPTANCE.md`.
+Proceed with R3.3 manual PAPONE documentation.
+M5 remains open. AI remains OFF.
+
+## R3.3 package qualification checkpoint
+
+R3.3 qualified on 2026-12-15.
+
+Qualified application and acceptance tree:
+80b47f3e04df6e141ff68cda6f01b4e6d28bf533
+
+See docs/M5_R3_3_PACKAGE_ACCEPTANCE.md.
+
+18 authenticated browser journeys and 232 assertions
+passed with all previous assertions retained.
+Independent signing and staffing review passed.
+Audit integrity verified; zero outbound browser requests.
+
+Next implementation package:
+M5-R3.4 - Intake, supervision and coverage.
+
+Cross-package financial-release and final compliance
+requirements remain mandatory. No production signing
+system is approved. AI remains OFF. M5 remains open.
+
+## M5 formal closeout candidate
+
+As of the retained reconciliation dated 2026-12-18, M0-M4 and M5 R3.1
+through R3.7 are recorded as complete. The terminal R3.7 evidence is:
+
+`C:\Users\dvdht\AppData\Local\EISC-M5Acceptance\M5-R37-Live-R8-20261218-172906`
+
+The required persisted R3.1-R3.7 acceptance markers and
+`M2_LIVE_ACCEPTANCE_PASS` were found. Historical FAIL and STOP records remain
+preserved as superseded attempts and are not deleted or overwritten.
+
+M5 R3.8, R4, R5, M6, and later roadmap items remain intentionally unstarted.
+AI remains OFF. No production authority is authorized.
+
+**M5 formal status: PENDING EXPLICIT USER AUTHORIZATION — NOT FORMALLY CLOSED.**
+
+Do not merge, push, trigger hosted CI, deploy, or represent M5 as formally
+closed until the user explicitly authorizes that final action.
+
+## M5 formal closure authorization recorded
+
+Formal M5 closure was explicitly authorized by the user on
+2026-12-18T20:09:48.0335126-05:00.
+
+M5 is formally closed for the authorized scope:
+
+- M0-M4.
+- M5 R3.1 through R3.7.
+- Retained M5 acceptance and regression evidence.
+- The reconciled terminal R3.7 evidence:
+  C:\Users\dvdht\AppData\Local\EISC-M5Acceptance\M5-R37-Live-R8-20261218-172906
+
+M5 R3.8, R4, R5, M6, and later roadmap items remain intentionally unstarted.
+
+This closure does not authorize production execution, deployment, external
+submission, hosted CI, or any automatic clinical, eligibility, placement,
+transfer, billing, signature, or service effect. AI remains OFF. Tenant
+isolation, RLS, append-only history, privilege boundaries, and all human-review
+requirements remain in force.
+
+No source files or retained evidence were changed by this closure action.
+
+## M5-R3.8 implementation candidate
+
+The first deterministic revenue-operations vertical slice is recorded in
+docs/M5_R3_8_REVENUE_OPERATIONS.md. It adds explicit activity and unit
+basis boundaries, evidence-gated claim states, remittance reconciliation,
+immutable reversal/correction handling and uncertain manual-transfer
+reconciliation. It remains unqualified pending local testing.

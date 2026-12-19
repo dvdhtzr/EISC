@@ -1,4 +1,68 @@
+## R3.3 package qualification checkpoint
+
+R3.3 qualified on 2026-12-15.
+
+Qualified application and acceptance tree:
+80b47f3e04df6e141ff68cda6f01b4e6d28bf533
+
+See docs/M5_R3_3_PACKAGE_ACCEPTANCE.md.
+
+18 authenticated browser journeys and 232 assertions
+passed with all previous assertions retained.
+Independent signing and staffing review passed.
+Audit integrity verified; zero outbound browser requests.
+
+Next implementation package:
+M5-R3.4 - Intake, supervision and coverage.
+
+Cross-package financial-release and final compliance
+requirements remain mandatory. No production signing
+system is approved. AI remains OFF. M5 remains open.
+
+The checkpoint above supersedes historical next-package instructions below.
+
 # EISC Handoff Prompt
+
+## Current M5 implementation checkpoint
+
+M0-M4 are formally accepted and closed.
+
+M5 remains open on `claude/m5-ui`.
+
+The original 28-page brief has been recovered and reviewed.
+Initial M5 automated qualification passed. The user has
+approved expanding M5 to complete the original deterministic
+product workflows before AI development.
+
+Read in this order:
+
+1. docs/spec.md
+2. docs/roadmap.md
+3. docs/M5_DETERMINISTIC_COMPLETION_PLAN.md
+4. docs/M5_IMPLEMENTATION_PLAN.md
+5. docs/M4_FINAL_COMPLIANCE_REVIEW.md
+
+The deterministic completion plan supersedes the stale
+next-work-package directions in the historical prompt below.
+Retain its architectural constraints and acceptance gates.
+
+Qualified pre-expansion tree:
+4d8c31aee0fa3ff5b400e21ada1b53b6bc81ed2c
+
+Latest qualified package:
+M5-R3.2 - Staffing, delivery and ongoing monitoring.
+
+Qualified scenario tree:
+3151c3a1353f77cb4bc2c2efb38500cdab248b6e
+
+Read docs/M5_R3_1_PACKAGE_ACCEPTANCE.md and docs/M5_R3_2_PACKAGE_ACCEPTANCE.md.
+
+Next implementation package:
+M5-R3.3 - Manual PAPONE documentation.
+
+No milestone acceptance is implied by this scope amendment.
+AI remains OFF. All prior acceptance gates remain in force.
+
 
 > Paste the fenced block below into a fresh Claude Code (or any coding-agent) session attached to this repository. It is self-contained: the agent orients from the repo's own docs, picks up the next milestone from the roadmap, and keeps working within the constraints the user already set.
 >
@@ -136,14 +200,16 @@ Next authorized feature branch: claude/m5-ui.
 Next task  <-- update this block at the end of every PR -->
 ===========================================================
 
-Milestone: M5 - React UI on real data.
+Milestone: M5 - Complete deterministic operational workflows.
 Authorized branch: claude/m5-ui.
 
 AUTHORITATIVE REQUIREMENTS
 
 - docs/spec.md, especially sections 5, 7, 8, 9 and 11.
 - docs/roadmap.md, M5 scope and acceptance criteria.
-- Original brief pp. 25-28, if available.
+- Original 28-page brief, reviewed in full.
+- docs/M5_DETERMINISTIC_COMPLETION_PLAN.md.
+  This governs remaining implementation sequencing.
 - Accepted M4 implementation and compliance review.
 - Existing React route skeletons and actual API contracts.
 
@@ -429,3 +495,50 @@ How to ask the user
 - When the user picks a tradeoff, add it to `docs/roadmap.md` and link the
   PR in the entry.
 ```
+
+## M5 formal closeout candidate
+
+As of the retained reconciliation dated 2026-12-18, M0-M4 and M5 R3.1
+through R3.7 are recorded as complete. The terminal R3.7 evidence is:
+
+`C:\Users\dvdht\AppData\Local\EISC-M5Acceptance\M5-R37-Live-R8-20261218-172906`
+
+The required persisted R3.1-R3.7 acceptance markers and
+`M2_LIVE_ACCEPTANCE_PASS` were found. Historical FAIL and STOP records remain
+preserved as superseded attempts and are not deleted or overwritten.
+
+M5 R3.8, R4, R5, M6, and later roadmap items remain intentionally unstarted.
+AI remains OFF. No production authority is authorized.
+
+**M5 formal status: PENDING EXPLICIT USER AUTHORIZATION — NOT FORMALLY CLOSED.**
+
+Do not merge, push, trigger hosted CI, deploy, or represent M5 as formally
+closed until the user explicitly authorizes that final action.
+
+## M5 formal closure authorization recorded
+
+Formal M5 closure was explicitly authorized by the user on
+2026-12-18T20:09:48.0335126-05:00.
+
+M5 is formally closed for the authorized scope:
+
+- M0-M4.
+- M5 R3.1 through R3.7.
+- Retained M5 acceptance and regression evidence.
+- The reconciled terminal R3.7 evidence:
+  C:\Users\dvdht\AppData\Local\EISC-M5Acceptance\M5-R37-Live-R8-20261218-172906
+
+M5 R3.8, R4, R5, M6, and later roadmap items remain intentionally unstarted.
+
+This closure does not authorize production execution, deployment, external
+submission, hosted CI, or any automatic clinical, eligibility, placement,
+transfer, billing, signature, or service effect. AI remains OFF. Tenant
+isolation, RLS, append-only history, privilege boundaries, and all human-review
+requirements remain in force.
+
+No source files or retained evidence were changed by this closure action.
+
+R3.8 implementation has begun with a focused deterministic revenue-operations
+vertical slice documented in docs/M5_R3_8_REVENUE_OPERATIONS.md. Treat it as
+an unqualified candidate until the focused tests and persisted R3.8 markers
+pass. Preserve the M3 calculation and all retained M5 evidence.

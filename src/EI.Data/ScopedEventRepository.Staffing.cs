@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using EI.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace EI.Data;
@@ -75,11 +76,16 @@ public sealed partial class ScopedEventRepository
             latest, requiresReview);
     }
 
-    public async Task<StaffingActionResult>
+    public Task<StaffingActionResult>
         ExecuteStaffingActionAsync(
             RepositoryIdentity identity,
             StaffingActionCommand command,
-            CancellationToken ct = default)
+            CancellationToken ct = default) =>
+        ExecuteStaffingActionCoreAsync(identity,command,null,ct);
+
+    private async Task<StaffingActionResult> ExecuteStaffingActionCoreAsync(
+        RepositoryIdentity identity,StaffingActionCommand command,
+        StaffingReportBody? report,CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -156,11 +162,10 @@ public sealed partial class ScopedEventRepository
             command.IdempotencyKey
         });
 
-        var requestHash = Hash(new
-        {
-            identity,
-            command
-        });
+        // Preserve historical certificate-API request hashes exactly.
+        var requestHash = report is null
+            ? Hash(new { identity, command })
+            : Hash(new { identity, command, report });
 
         var previousHash = await db.Database
             .SqlQuery<string>(
@@ -264,8 +269,53 @@ public sealed partial class ScopedEventRepository
                 """).SingleAsync(ct);
 
         if (confirmedVisit)
+        {
+            // The historical first visit is retained.
+            // New staffing after it requires a separately
+            // recorded unresolved delivery disruption.
+            var continuity=await ReadStaffingDeliveryAsync(
+                db,command.CaseId,service.Id,now,ct);
+
+            if (report is null ||
+                continuity.RequiresReview ||
+                !continuity.Replacement.Required ||
+                await ReadVerifiedFirstVisitIdAsync(
+                    db,service,now,ct) is null)
+                throw new InvalidOperationException(
+                    "Verified service requires explicit replacement evidence.");
+
+            if (command.Operation=="open_replacement_search")
+            {
+                if (continuity.Replacement.SearchOpen)
+                    throw new InvalidOperationException(
+                        "Replacement search already recorded for this disruption.");
+            }
+            else if (command.Operation is not (
+                    "record_offer" or "record_family_choice") ||
+                    !continuity.Replacement.SearchOpen)
+                throw new InvalidOperationException(
+                    "Open evidence-backed replacement search required.");
+        }
+
+        ReportedStaffingOffer? structuredOffer=null;
+        if (report is not null)
+        {
+            var added=await AddStaffingReportAsync(db,identity,command,
+                report,service,previous,requiredKind,now,ct);
+            structuredOffer=added.Offer;
+            // The database supplies authoritative known time for the new source.
+            now=added.Source.StKnownAt;
+        }
+        else if (await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+                SELECT 1 FROM staffing_action
+                WHERE case_id={command.CaseId}
+                  AND service_id={command.ServiceId}
+                  AND offer_json IS NOT NULL
+            ) AS "Value"
+            """).SingleAsync(ct))
             throw new InvalidOperationException(
-                "Service already has a confirmed first visit.");
+                "Use the structured staffing workflow for new reports.");
 
         var evidence = await db.Events
             .AsNoTracking()
@@ -340,7 +390,9 @@ public sealed partial class ScopedEventRepository
                 if (previous?.State is not (
                     "searching" or
                     "replacement_searching" or
-                    "offer_reported"))
+                    "offer_reported") &&
+                    !(report is not null &&
+                      previous?.State is "choice_reported" or "offer_declined"))
                     throw new InvalidOperationException(
                         "Open search required.");
 
@@ -362,12 +414,25 @@ public sealed partial class ScopedEventRepository
                 break;
 
             case "record_family_choice":
-                if (previous?.State != "offer_reported" ||
-                    previous.ProviderId is null)
-                    throw new InvalidOperationException(
-                        "Current reported offer required.");
+                if (report is not null)
+                {
+                    var responseOffer=await ReadStructuredOfferAsync(
+                        db,command.CaseId,command.ServiceId,
+                        report.OfferRevision ?? 0,ct);
 
-                providerId = previous.ProviderId;
+                    providerId=responseOffer?.ProviderId
+                        ?? throw new InvalidOperationException(
+                            "Exact response offer required.");
+                }
+                else
+                {
+                    if (previous?.State != "offer_reported" ||
+                        previous.ProviderId is null)
+                        throw new InvalidOperationException(
+                            "Current reported offer required.");
+
+                    providerId=previous.ProviderId;
+                }
 
                 if (evidence.ParticipantId is null ||
                     !await db.People.AsNoTracking()
@@ -402,7 +467,7 @@ public sealed partial class ScopedEventRepository
                 break;
 
             case "open_replacement_search":
-                if (previous?.State is not (
+                if (!confirmedVisit && previous?.State is not (
                     "offer_reported" or
                     "choice_reported" or
                     "offer_declined"))
@@ -446,7 +511,7 @@ public sealed partial class ScopedEventRepository
                 revision,operation,state,provider_id,
                 evidence_event_id,actor_id,
                 request_hash,result_json,
-                created_by,created_at)
+                created_by,created_at,offer_json,response_offer_revision)
             VALUES (
                 {identity.AgencyId},{receiptId},
                 {command.CaseId},{command.ServiceId},
@@ -455,7 +520,9 @@ public sealed partial class ScopedEventRepository
                 {evidence.Id},{identity.ActorId},
                 {requestHash},
                 CAST({resultJson} AS jsonb),
-                {identity.ActorId},{now})
+                {identity.ActorId},{now},
+                CAST(NULLIF({(structuredOffer is null ? "" : JsonSerializer.Serialize(structuredOffer))},'') AS jsonb),
+                NULLIF({report?.OfferRevision ?? 0},0))
             """,
             ct);
 

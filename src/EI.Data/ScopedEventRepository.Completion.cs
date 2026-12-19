@@ -38,6 +38,11 @@ public sealed record ClosureHistoryResult(
     DateTimeOffset? ClosedAt,
     bool ClosureRequiresReview);
 
+public sealed record TransitionReadinessResult(
+    string CaseId,
+    string TransitionId,
+    string Json);
+
 public sealed partial class ScopedEventRepository
 {
     private sealed record CompletionBinding(
@@ -470,6 +475,9 @@ public sealed partial class ScopedEventRepository
                         "Exact current consent required.");
 
                 var consent = matches[0];
+                if (await ReadConsentAuthorityStatusAsync(db,identity,consent,"coordinator",ct)
+                    != "authority_current")
+                    throw new InvalidOperationException("Current verified decision authority required for transfer.");
 
                 var verified =
                     await db.Database.SqlQuery<bool>(
@@ -605,6 +613,14 @@ public sealed partial class ScopedEventRepository
                     throw new InvalidOperationException(
                         "Open operational tasks prevent closure.");
 
+                var readiness = await db.Database.SqlQuery<bool>($"""
+                    SELECT (eisc_read_transition_readiness(
+                        {identity.ActorId},{command.CaseId},NULL)->>'ready')::boolean AS "Value"
+                    """).SingleAsync(ct);
+                if (!readiness)
+                    throw new InvalidOperationException(
+                        "R3.7 transition readiness holds prevent closure.");
+
                 if (!facts.Any(f =>
                     f.Id == "closure_approved"))
                     throw new InvalidOperationException(
@@ -690,6 +706,30 @@ public sealed partial class ScopedEventRepository
         await tx.CommitAsync(ct);
 
         return result;
+    }
+
+    public async Task<TransitionReadinessResult>
+        ReadTransitionReadinessAsync(
+            RepositoryIdentity identity,
+            string caseId,
+            string transitionId,
+            CancellationToken ct = default)
+    {
+        await using var db = Open(identity);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var now = await InitializeAsync(db, ct);
+        await AuthorizeAsync(db, identity, caseId, now, ct);
+        if (!await HasDocumentScopeAsync(db, identity, caseId, "transition", now, ct))
+            throw new UnauthorizedAccessException("Transition assignment required.");
+        var json = await db.Database.SqlQuery<string>($"""
+            SELECT eisc_read_transition_readiness(
+                {identity.ActorId},{caseId},{transitionId})::text AS "Value"
+            """).SingleAsync(ct);
+        AddAudit(db, identity, "read_transition_readiness", "case", caseId,
+            Hash(new { caseId, transitionId }), now);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(caseId, transitionId, json);
     }
 
     public async Task<ClosureHistoryResult>

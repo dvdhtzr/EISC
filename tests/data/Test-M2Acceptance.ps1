@@ -203,6 +203,30 @@ Run 'dotnet' @(
     '--output',$Publish
 ) | Out-Host
 
+function Invoke-IsolatedAcceptance {
+    param(
+        [bool]$WorkspaceOnly,
+        [string]$PhaseEvidenceDirectory
+    )
+
+    $EvidenceDirectory = $PhaseEvidenceDirectory
+
+    [void][IO.Directory]::CreateDirectory(
+        $EvidenceDirectory
+    )
+
+    $ModeValue = if ($WorkspaceOnly) { '1' } else { '0' }
+
+    $PhaseName = if ($WorkspaceOnly) {
+        'M5 WORKSPACE HTTP'
+    }
+    else {
+        'ORDINARY REGRESSION'
+    }
+
+    Write-Host "`n=== ISOLATED PHASE: $PhaseName ===" `
+        -ForegroundColor Cyan
+
 $Suffix = [guid]::NewGuid().ToString('N').Substring(0,12)
 
 $Db = "eisc-m2-db-$Suffix"
@@ -446,6 +470,10 @@ GRANT eisc_runtime TO eisc_m2_probe;
                 'nsenter','-t',$PidValue,'-n','--',
                 'runuser','-u',$User,'--',
                 'env',
+                '-u','EISC_M5_BROWSER_EXCHANGE',
+                '-u','EISC_M5_WEB_ROOT',
+                "EISC_M5_AUTH_ONLY=$ModeValue",
+                'DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true',
                 "EISC_M2_DB_PASSWORD=$Password",
                 "EISC_M2_BLOB_KEY=$BlobKey",
                 "EISC_M2_BLOB_SECRET=$BlobSecret",
@@ -475,6 +503,8 @@ GRANT eisc_runtime TO eisc_m2_probe;
                 '-e',"EISC_M2_BLOB_KEY=$BlobKey",
                 '-e',"EISC_M2_BLOB_SECRET=$BlobSecret",
                 '-e','DOTNET_CLI_TELEMETRY_OPTOUT=1',
+                '-e',"EISC_M5_AUTH_ONLY=$ModeValue",
+                '-e','DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true',
                 $RunnerImage,
                 'dotnet','/app/EI.Tests.Persistence.dll'
             )
@@ -486,7 +516,7 @@ GRANT eisc_runtime TO eisc_m2_probe;
             Join-Path $EvidenceDirectory 'live-adapters.txt'
         ) | Out-Host
 
-    foreach ($Marker in @(
+    $ordinaryMarkers = @(
         'M2_SEED_FACTS_PASS',
         'M2_MINIO_ROUNDTRIP_PASS',
         'M2_SCOPED_REPOSITORY_PASS',
@@ -551,14 +581,109 @@ GRANT eisc_runtime TO eisc_m2_probe;
         'M4_CLOSED_CASE_STAGE_REPLAY_PASS',
         'M4_WORKFLOW_RECOVERY_LIMIT_PASS',
         'M4_ADMINISTRATIVE_JSON_GUARD_PASS',
+        'M5_OPERATOR_PROVISIONING_PASS',
+        'M5_ACCOUNT_LIFECYCLE_INVALIDATION_PASS',
+        'M5_CREDENTIAL_REENROLLMENT_PASS',
+        'M5_BROWSER_AUTH_PERSISTENCE_PASS',
+        'M5_HTTPS_BROWSER_IDENTITY_PASS',
+        'M5_HTTPS_BROWSER_CSRF_LOGOUT_PASS',
+        'M5_BROWSER_HTTP_ACCEPTANCE_PASS',
+        'M5_R31C2_CONDITIONAL_REQUIREMENTS_PASS',
+        'M5_R35E_ALL_DOMAINS_EXPLICITLY_REVIEWED_PASS',
+        'M5_R35E_SUCCESSOR_INVALIDATION_AND_HOLD_PASS',
+        'M5_R35F_SOURCE_FINDINGS_REPLAY_AND_INVALIDATION_PASS',
+        'M5_R35G_HUMAN_TEAM_CONCLUSION_REPLAY_PASS',
+        'M5_R35H_MANUAL_PACKET_RECEIPT_BOUNDARY_PASS',
+        'M5_R36_IFSP_AMENDMENTS_AND_RECURRING_REVIEWS_PASS',
+        'M5_R37_TRANSITION_AND_CLOSURE_FOUNDATION_PASS',
+        'M5_R37_TRANSITION_READINESS_AND_CLOSURE_GUARDS_PASS',
+        'M5_R37_TRANSITION_AND_CLOSURE_PASS',
+        'M5_PACKET_DOCUMENT_LIFECYCLE_PASS',
+        'M5_EMERGENCY_ADMISSION_SECURITY_PASS',
+        'M5_EMERGENCY_RESTRICTED_READ_AUDIT_PASS',
+        'M5_EMERGENCY_TENANT_HISTORY_GUARD_PASS',
+        'M5_EMERGENCY_REVOCATION_PASS',
+        'M5_EMERGENCY_AUTOMATIC_EXPIRY_PASS',
+        'M5_EMERGENCY_ACCOUNT_INVALIDATION_PASS',
+        'M5_EMERGENCY_ACCESS_ACCEPTANCE_PASS',
+        'M5_EMERGENCY_HOST_RESTART_PASS',         'M5_EMERGENCY_RECIPIENT_ROLE_LIFECYCLE_PASS',         'M5_EMERGENCY_RECIPIENT_CREDENTIAL_LIFECYCLE_PASS',         'M5_EMERGENCY_ISSUER_ROLE_LIFECYCLE_PASS',         'M5_EMERGENCY_ISSUER_CREDENTIAL_LIFECYCLE_PASS',         'M5_EMERGENCY_ISSUER_DISABLE_LIFECYCLE_PASS',         'M5_EMERGENCY_LIFECYCLE_ACCEPTANCE_PASS',
+        'M5_REAL_QUEUE_PROJECTION_PASS',
+        'M5_REAL_QUEUE_AUTHORIZATION_PASS',
         'M2_LIVE_ADAPTERS_PASS'
-    )) {
-        if (-not ($Output -join "`n").Contains($Marker)) {
+    )
+
+    $workspaceMarkers = @(
+        'M2_SEED_FACTS_PASS',
+        'M5_OPERATOR_PROVISIONING_PASS',
+        'M5_ACCOUNT_LIFECYCLE_INVALIDATION_PASS',
+        'M5_CREDENTIAL_REENROLLMENT_PASS',
+        'M5_BROWSER_AUTH_PERSISTENCE_PASS',
+        'M5_HTTPS_BROWSER_IDENTITY_PASS',
+        'M5_REAL_QUEUE_PROJECTION_PASS',
+        'M5_REAL_QUEUE_AUTHORIZATION_PASS',
+        'M5_COORDINATOR_CASE_SCOPE_PASS',
+        'M5_COORDINATOR_INDEPENDENT_STAFFING_PASS',
+        'M5_R32A_STAFFING_AUTHORITY_PASS',
+        'M5_R32B_STAFFING_REPORTS_PASS',
+        'M5_R32B3_CONCURRENT_OFFERS_PASS',
+        'M5_R32C1_DELIVERY_REPORTS_PASS',
+        'M5_R32C2_CONTINUITY_PASS',
+        'M5_R32D1_TIMING_REPORTS_PASS',
+        'M5_R32D2_INDEPENDENT_REVIEW_PASS',
+        'M5_R32D2_REVIEW_PROJECTION_PASS',
+        'M5_R32D3_MONTHLY_MONITORING_PASS',
+        'M5_R32D4_OUTREACH_PASS',
+        'M5_R32E_OPERATIONAL_ATTENTION_PASS',
+        'M5_R32F_DISPOSITION_PROJECTION_PASS',
+        'M5_COORDINATOR_CONTACT_FOLLOWUP_PASS',
+        'M5_COORDINATOR_TASK_LIFECYCLE_PASS',
+        'M5_COORDINATOR_MUTATION_SAFETY_PASS',
+        'M5_EVALUATION_AUTHORIZATION_PASS',
+        'M5_EVALUATION_BLOCKER_PASS',
+        'M5_EVALUATION_CONSENT_SCOPE_PASS',
+        'M5_EVALUATION_MUTATION_ISOLATION_PASS',
+        'M5_EVALUATION_VERIFIED_EVIDENCE_PASS',
+        'M5_MDE_CHECKLIST_PERSISTED_PASS',
+        'M5_R31A_RESPONSIBILITY_PASS',
+        'M5_R31B1_DURABLE_RESPONSIBILITY_PASS',
+        'M5_R31B2_HTTP_RESPONSIBILITY_PASS',
+        'M5_R31C1_EXPLICIT_COMPLETION_PASS',
+        'M5_BILLING_AUTHORIZATION_PASS',
+        'M5_BILLING_T04_PROJECTION_PASS',
+        'M5_BILLING_T06_CORRECTION_PASS',
+        'M5_BILLING_T09_REPLAY_PASS',
+        'M5_BILLING_T05_HOLD_PASS',
+        'M5_DRAFTING_AUTHORIZATION_PASS',
+        'M5_DRAFTING_DISABLED_NO_WORK_PASS',
+        'M5_RECOVERY_ISOLATION_PASS',
+        'M5_RECOVERY_IMMUTABILITY_PASS',
+        'M5_RECOVERY_DURABLE_REPLAY_PASS',
+        'M5_RECOVERY_CONCURRENT_EXECUTION_PASS',
+        'M5_RECOVERY_SETTLEMENT_SAFETY_PASS',
+        'M5_HTTPS_BROWSER_CSRF_LOGOUT_PASS',
+        'M5_EMERGENCY_ACCESS_ACCEPTANCE_PASS',
+        'M5_BROWSER_HTTP_ACCEPTANCE_PASS'
+    )
+
+    $requiredMarkers = if ($WorkspaceOnly) {
+        $workspaceMarkers
+    }
+    else {
+        $ordinaryMarkers
+    }
+
+    foreach ($Marker in $requiredMarkers) {
+        if ($Marker -cnotin @(
+            $Output | ForEach-Object {
+                ([string]$_).Trim()
+            }
+        )) {
             throw "Live acceptance marker missing: $Marker"
         }
     }
 
-    Write-Host "`n=== EXECUTE DATABASE PROPERTY TESTS ==="
+    if (-not $WorkspaceOnly) {
+        Write-Host "`n=== EXECUTE DATABASE PROPERTY TESTS ==="
 
 
 
@@ -569,6 +694,134 @@ GRANT eisc_runtime TO eisc_m2_probe;
     PsqlFile 'tests/data/M2TenantAcceptance.sql' `
         'tenant-fuzz' `
         'M2_TENANT_FUZZ_PASS: 1000/1000'
+    }
+}
+finally {
+    if ($CreatedBlobs) {
+        & docker rm -f $Blobs | Out-Host
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning 'Temporary MinIO cleanup failed.'
+        }
+    }
+
+    if ($CreatedDb) {
+        & docker rm -f $Db | Out-Host
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning 'Temporary PostgreSQL cleanup failed.'
+        }
+    }
+}
+}
+
+$workspaceEvidence = Join-Path $EvidenceDirectory 'workspace'
+
+try {
+    Invoke-IsolatedAcceptance $true $workspaceEvidence
+}
+finally {
+    # Preserve workspace diagnostics at the canonical artifact
+    # root, including on a workspace qualification failure.
+    if (Test-Path -LiteralPath $workspaceEvidence) {
+        Get-ChildItem -LiteralPath $workspaceEvidence -File |
+            Where-Object {
+                $_.Extension -in @('.txt','.json','.trace')
+            } |
+            ForEach-Object {
+                $name = 'workspace-' + $_.Name
+
+                if ($_.Extension -eq '.trace') {
+                    $name += '.txt'
+                }
+
+                Copy-Item -LiteralPath $_.FullName `
+                    -Destination (
+                        Join-Path $EvidenceDirectory $name
+                    ) -Force
+            }
+    }
+}
+
+Write-Host 'M5_R31_WORKSPACE_HTTP_PHASE_PASS' `
+    -ForegroundColor Green
+
+# Do not reuse workspace data for the ordinary regression.
+Invoke-IsolatedAcceptance $false $EvidenceDirectory
+
+Write-Host 'M5_R31_ORDINARY_REGRESSION_PHASE_PASS' `
+    -ForegroundColor Green
+
+# Preserve both real runner outputs. No marker synthesis.
+$ordinaryLog = Join-Path $EvidenceDirectory 'live-adapters.txt'
+$workspaceLog = Join-Path $workspaceEvidence 'live-adapters.txt'
+
+if (-not (Test-Path -LiteralPath $ordinaryLog) -or
+    -not (Test-Path -LiteralPath $workspaceLog)) {
+    throw 'Both isolated runner outputs are required.'
+}
+
+Copy-Item -LiteralPath $ordinaryLog `
+    -Destination (
+        Join-Path $EvidenceDirectory 'ordinary-live-adapters.txt'
+    )
+
+Add-Content -LiteralPath $ordinaryLog `
+    -Value "`n=== INDEPENDENT M5 WORKSPACE EXECUTION ===" `
+    -Encoding UTF8
+
+Get-Content -LiteralPath $workspaceLog |
+    Add-Content -LiteralPath $ordinaryLog -Encoding UTF8
+
+# Both phase traces were individually checked by the
+# original strict detector. Retain a combined canonical
+# trace as well so the existing CI artifact remains complete.
+
+if ($TraceLinux) {
+    $ordinaryTrace = Join-Path $EvidenceDirectory 'network.trace'
+    $workspaceTrace = Join-Path $workspaceEvidence 'network.trace'
+
+    foreach ($traceFile in @($ordinaryTrace,$workspaceTrace)) {
+        if (-not (Test-Path -LiteralPath $traceFile) -or
+            (Get-Item -LiteralPath $traceFile).Length -eq 0) {
+            throw 'Missing or empty isolated phase socket trace.'
+        }
+    }
+
+    Copy-Item -LiteralPath $ordinaryTrace `
+        -Destination (
+            Join-Path $EvidenceDirectory 'ordinary-network.trace.txt'
+        )
+
+    $targetStream = [IO.File]::Open(
+        $ordinaryTrace,[IO.FileMode]::Append
+    )
+
+    try {
+        $targetStream.WriteByte(10)
+
+        $sourceStream = [IO.File]::OpenRead(
+            $workspaceTrace
+        )
+
+        try {
+            $sourceStream.CopyTo($targetStream)
+        }
+        finally {
+            $sourceStream.Dispose()
+        }
+    }
+    finally {
+        $targetStream.Dispose()
+    }
+
+    Run 'python3' @(
+        'tests/air-gap/check_trace.py',$ordinaryTrace
+    ) | Out-Host
+}
+
+Write-Host 'M5_R31_SPLIT_ACCEPTANCE_PASS' `
+    -ForegroundColor Green
 
     [ordered]@{
         FreshPostgreSqlMigration = $true
@@ -640,6 +893,12 @@ GRANT eisc_runtime TO eisc_m2_probe;
         HistoryPairsPassed = 10000
         TenantProbesPassed = 1000
         NetworkMode = 'none'
+        WorkspaceHttpAcceptance = $true
+        OrdinaryRegressionAcceptance = $true
+        IndependentSyntheticFixtures = $true
+        EvaluationResponsibilityAcceptance = $true
+        EvaluationCompletionAcceptance = $true
+        ConditionalPacketAcceptance = $true
         LinuxSocketTraceVerified = [bool]$TraceLinux
     } |
         ConvertTo-Json |
@@ -653,21 +912,3 @@ GRANT eisc_runtime TO eisc_m2_probe;
         -ForegroundColor Green
 
     Write-Host "Evidence: $EvidenceDirectory"
-}
-finally {
-    if ($CreatedBlobs) {
-        & docker rm -f $Blobs | Out-Host
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning 'Temporary MinIO cleanup failed.'
-        }
-    }
-
-    if ($CreatedDb) {
-        & docker rm -f $Db | Out-Host
-
-        if ($LASTEXITCODE -ne 0) {
-            Write-Warning 'Temporary PostgreSQL cleanup failed.'
-        }
-    }
-}

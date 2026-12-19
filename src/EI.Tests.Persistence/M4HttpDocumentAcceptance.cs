@@ -412,12 +412,24 @@ internal static partial class Program
         var historical = await ReadDocumentHistoryAsync(
             coordinator, cutoff);
 
+        // Compare every historical consent fact, excluding only the explicitly
+        // live authority disposition. Historical views must not imply permission.
+        static string ConsentFacts(JsonElement snapshot) => JsonSerializer.Serialize(
+            snapshot.GetProperty("consents").EnumerateArray().Select(c =>
+                c.EnumerateObject().Where(p => p.Name != "currentAuthorityStatus")
+                    .ToDictionary(p => p.Name,p => p.Value)));
+
         Check(
             historical.GetProperty("plans").GetRawText() ==
                 before.GetProperty("plans").GetRawText() &&
-            historical.GetProperty("consents").GetRawText() ==
-                before.GetProperty("consents").GetRawText(),
+            ConsentFacts(historical) == ConsentFacts(before),
             "Document versioning changed historical state.");
+
+        var historicalConsent = historical.GetProperty("consents").EnumerateArray()
+            .Single(c => c.GetProperty("id").GetString() == "CONSENT-SPCH");
+        Check(priorConsent.GetProperty("currentAuthorityStatus").GetString() == "review_required" &&
+            historicalConsent.GetProperty("currentAuthorityStatus").GetString() == "superseded",
+            "Historical consent did not retain a current, non-authorizing disposition.");
 
         var current = await ReadDocumentHistoryAsync(
             coordinator, await RevenueNow(admin));
@@ -440,6 +452,10 @@ internal static partial class Program
             currentConsent.GetProperty("revokedAt").ValueKind !=
                 JsonValueKind.Null,
             "Current plan or service-specific consent incorrect.");
+
+        Check(currentConsent.GetProperty("currentAuthorityStatus").GetString() == "withdrawn",
+            "Current withdrawn consent was not identified.");
+        Console.WriteLine("M5_R34B3A_HISTORICAL_FACTS_LIVE_AUTHORITY_PASS");
 
         Check(
             Equals(serviceBefore, await Scalar(admin, """

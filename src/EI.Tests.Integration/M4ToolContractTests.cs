@@ -49,7 +49,7 @@ public sealed class M4ToolContractTests
         var expectedPath = Path.Combine(
             AppContext.BaseDirectory,
             "Schemas",
-            "m4-tools.v1.json");
+            M4ToolContracts.Version + ".json");
 
         Assert.True(
             File.Exists(expectedPath),

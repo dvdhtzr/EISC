@@ -671,6 +671,10 @@ namespace EI.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("kind");
 
+                    b.Property<string>("PaponeJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("papone_json");
+
                     b.Property<string>("ParticipantId")
                         .HasColumnType("text")
                         .HasColumnName("participant_id");

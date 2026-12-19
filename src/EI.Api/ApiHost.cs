@@ -14,7 +14,7 @@ namespace EI.Api;
 
 public static class ApiHost
 {
-    private sealed class RequestRejected(
+    internal sealed class RequestRejected(
         int statusCode,
         string code) : Exception(code)
     {
@@ -174,6 +174,15 @@ public static class ApiHost
         var revenue = new ScopedRevenueRepository(
             connectionString, agency);
 
+        if (configuration.GetValue<bool>("BrowserAuth:Enabled"))
+        {
+            builder.Services.AddHostedService<EmergencyExpiryWorker>(
+                services => new EmergencyExpiryWorker(
+                    events,
+                    services.GetRequiredService<
+                        ILogger<EmergencyExpiryWorker>>()));
+        }
+
         var app = builder.Build();
 
         app.Lifetime.ApplicationStopped.Register(
@@ -192,6 +201,9 @@ public static class ApiHost
 
             await next(http);
         });
+
+        BrowserAuthenticationEndpoints.EnableIfConfigured(
+            app, configuration, connectionString, agency);
 
         app.MapGet("/health", () => Results.Ok(new
         {
@@ -280,6 +292,18 @@ public static class ApiHost
 
                         return Results.Ok(result);
                     }));
+
+        app.MapGet(
+            "/cases/{id}/transition/readiness",
+            (HttpContext http, string id, string transitionId) =>
+                AuthorizedAsync(
+                    http,
+                    authenticator,
+                    ToolPurpose.Coordination,
+                    async context => Results.Ok(
+                        await TransitionAgent.ReadReadinessAsync(
+                            events, context, id, transitionId,
+                            http.RequestAborted))));
 
         app.MapPost(
             "/cases/{id}/plan",
@@ -918,7 +942,7 @@ public static class ApiHost
         return revision;
     }
 
-    private static WriteIdentity ReadWriteIdentity(
+    internal static WriteIdentity ReadWriteIdentity(
         HttpContext http)
     {
         var keys =
@@ -987,6 +1011,9 @@ public static class ApiHost
 
             if (certificate is null)
                 return Results.Unauthorized();
+
+            if (BrowserRequestBoundary.HasCredentials(http))
+                return Results.StatusCode(403);
 
             var context =
                 await authenticator.AuthenticateAsync(

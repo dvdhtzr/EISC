@@ -49,7 +49,7 @@ DECLARE
         'revenue_revision','revenue_request',
         'revenue_payment','revenue_unit_consumption',
         'draft_job','draft_decision','task_close_receipt',
-        'case_document_evidence','case_document_receipt','case_stage_evidence','staffing_action','stage_task_request',
+        'case_document_evidence','case_document_receipt','case_stage_evidence','staffing_action','staffing_preference','staffing_delivery_report','staffing_timing_report','staffing_report_review','monthly_monitoring','staffing_outreach','stage_task_request',
         'referral_admission_evidence','referral_admission_receipt','review_transition_action',
         'authorization_change_approval','authorization_change_receipt','case_completion_action',
         'workflow_job','workflow_attempt','workflow_result','administrative_boundary_receipt'

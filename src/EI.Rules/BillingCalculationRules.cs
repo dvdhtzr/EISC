@@ -85,7 +85,10 @@ public static class BillingCalculationRules
         PolicyRule rate,
         IEnumerable<VerifiedIntervalEvidence> verification,
         IEnumerable<BillingAllocation> allocations,
-        IEnumerable<BillingDuplicateResolution> duplicateResolutions)
+        IEnumerable<BillingDuplicateResolution> duplicateResolutions,
+        string activity = "service_coordination",
+        string? policyActivity = null,
+        string? rateActivity = null)
     {
         ArgumentNullException.ThrowIfNull(agency);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -94,6 +97,10 @@ public static class BillingCalculationRules
         ArgumentNullException.ThrowIfNull(verification);
         ArgumentNullException.ThrowIfNull(allocations);
         ArgumentNullException.ThrowIfNull(duplicateResolutions);
+        ArgumentException.ThrowIfNullOrWhiteSpace(activity);
+
+        policyActivity ??= activity + "_billing";
+        rateActivity ??= activity + "_rate";
 
         var c = snapshot.Case;
         var evidence = verification.ToArray();
@@ -129,7 +136,7 @@ public static class BillingCalculationRules
                 c.Id,
                 c.ChildId,
                 localDay,
-                "service_coordination",
+                activity,
                 agency.IanaTimeZone,
                 knownAsOf.ToUniversalTime(),
                 snapshot,
@@ -151,8 +158,8 @@ public static class BillingCalculationRules
                 holds.Count == 0 ? units : null,
                 holds.Count == 0 ? amount : null);
 
-        if (policy.Activity != "service_coordination_billing" ||
-            rate.Activity != "service_coordination_rate" ||
+        if (policy.Activity != policyActivity ||
+            rate.Activity != rateActivity ||
             policy.Jurisdiction != rate.Jurisdiction ||
             !policy.AppliesOn(localDay) ||
             !rate.AppliesOn(localDay) ||

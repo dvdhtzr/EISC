@@ -71,6 +71,8 @@ public sealed partial class EiscDbContext : DbContext
         events.Property(x => x.ConfirmedFacts)
             .HasColumnType("jsonb");
 
+        events.Property(x => x.PaponeJson).HasColumnType("jsonb");
+
         events.HasOne<CaseRow>()
             .WithMany()
             .HasForeignKey(x => new

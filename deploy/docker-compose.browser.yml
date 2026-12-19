@@ -1,0 +1,17 @@
+# Optional browser authentication configuration.
+# Existing networks and loopback publishing are unchanged.
+
+services:
+  web:
+    environment:
+      BrowserAuth__Enabled: "true"
+      BrowserAuth__DataMode: ${EISC_BROWSER_DATA_MODE:-unclassified}
+      BrowserAuth__Origin: ${EISC_BROWSER_ORIGIN:?set EISC_BROWSER_ORIGIN}
+      BrowserAuth__KeyPath: /run/eisc-auth/totp.key
+    volumes:
+      - type: bind
+        source: ${EISC_BROWSER_KEY_FILE:?set EISC_BROWSER_KEY_FILE}
+        target: /run/eisc-auth/totp.key
+        read_only: true
+        bind:
+          create_host_path: false

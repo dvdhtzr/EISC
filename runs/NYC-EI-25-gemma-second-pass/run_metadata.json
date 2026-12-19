@@ -1,0 +1,11 @@
+{
+  "suite_id": "NYC-EI-25-v1",
+  "started_at": "2026-12-19T20:52:30.775534+00:00",
+  "model": "gemma4:latest",
+  "endpoint": "http://127.0.0.1:11434",
+  "temperature": 0,
+  "answer_key_excluded_from_model_context": true,
+  "external_actions": "disabled by prompt; runner performs only local model HTTP calls",
+  "completed_at": "2026-12-19T20:59:46.240709+00:00",
+  "case_count": 25
+}

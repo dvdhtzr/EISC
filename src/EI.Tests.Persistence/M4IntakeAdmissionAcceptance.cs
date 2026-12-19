@@ -51,6 +51,10 @@ internal static partial class Program
                 'OSC-001','M3-REVIEWER','2026-09-05',
                 'M4-REFERRAL-ADMISSION-BLOB',
                 'M3-REVIEWER',clock_timestamp());
+            INSERT INTO referral_identity_review(agency_id,evidence_id,version,reviewer_id,blob_id,
+                decision,reviewed_name,reviewed_birth_date,ei_number,finding)
+            VALUES ('AGY-A','M4-APPROVED-REFERRAL',1,'M3-REVIEWER','M4-REFERRAL-ADMISSION-BLOB',
+                'verified','Synthetic Admitted Child','2024-05-15','SYNTHETIC-M4-001','Synthetic verified identity');
             """);
 
         var before = await Count(
@@ -192,6 +196,13 @@ internal static partial class Program
         Check(
             noStaffing.StatusCode == HttpStatusCode.Forbidden,
             "Initial intake granted staffing authorization.");
+
+        Check(await True(admin, """
+            SELECT count(*)=4 FROM task t JOIN "case" c
+              ON c.agency_id=t.agency_id AND c.id=t.case_id
+            WHERE c.id='M4-ADMITTED-CASE' AND t.created_at=c.created_at
+              AND t.status='open' AND t.owner_id='OSC-001'
+            """), "Referral clock was not committed atomically with admission.");
 
         var schedule = await ApiPostAsync(
             coordinator,

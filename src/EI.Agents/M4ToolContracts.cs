@@ -15,7 +15,9 @@ namespace EI.Agents;
 /// </summary>
 public static class M4ToolContracts
 {
-    public const string Version = "m4-tools.v1";
+    // v2 records the reviewed M5 documentation and consent metadata expansion.
+    // The original v1 lock and unchanged v1 instruction assets remain historical evidence.
+    public const string Version = "m4-tools.v2";
 
     private sealed record Entry(
         string Id,

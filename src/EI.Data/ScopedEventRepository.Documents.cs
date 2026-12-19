@@ -40,7 +40,8 @@ public sealed record ConsentHistoryItem(
     string SignerId,
     DateTimeOffset SignedAt,
     DateTimeOffset? RevokedAt,
-    string EvidenceBlobId);
+    string EvidenceBlobId,
+    string CurrentAuthorityStatus);
 
 public sealed partial class ScopedEventRepository
 {
@@ -261,6 +262,7 @@ public sealed partial class ScopedEventRepository
 
         string recordId;
         int version;
+        int? authorityVersion = null;
 
         if (kind == "plan")
         {
@@ -330,11 +332,25 @@ public sealed partial class ScopedEventRepository
                          s.CaseId == command.CaseId,
                     ct);
 
+            var requiresAuthority = await db.Database.SqlQuery<bool>($"""
+                SELECT eisc_requires_decision_authority({command.CaseId}) AS "Value"
+                """).SingleAsync(ct);
+
+            if (requiresAuthority && p.RevokedAt is null)
+            {
+                authorityVersion = await db.Database.SqlQuery<int>($"""
+                    SELECT coalesce(eisc_decision_authority_version({command.CaseId},{p.SignerId},
+                        {p.ServiceId},{p.Purpose},{p.SignedAt},{now},{identity.ActorId}),0) AS "Value"
+                    """).SingleAsync(ct);
+                if (authorityVersion == 0)
+                    throw new InvalidOperationException("Verified decision authority required.");
+            }
+
             var signer = await db.People
                 .AsNoTracking()
                 .AnyAsync(
                     x => x.Id == p.SignerId &&
-                         x.Kind == "parent" &&
+                         (requiresAuthority ? x.Kind != "child" : x.Kind == "parent") &&
                          x.VerifiedIdentity,
                     ct);
 
@@ -406,7 +422,7 @@ public sealed partial class ScopedEventRepository
             INSERT INTO case_document_receipt (
                 agency_id,id,case_id,evidence_id,
                 actor_id,request_hash,result_json,
-                created_by,created_at)
+                created_by,created_at,decision_authority_version)
             VALUES (
                 {identity.AgencyId},
                 {receiptId},
@@ -416,7 +432,7 @@ public sealed partial class ScopedEventRepository
                 {requestHash},
                 CAST({resultJson} AS jsonb),
                 {identity.ActorId},
-                {now})
+                {now},{authorityVersion})
             """,
             ct);
 
@@ -533,22 +549,30 @@ public sealed partial class ScopedEventRepository
                 c.CreatedAt <= asOf)
             .ToListAsync(ct);
 
-        return rows
-            .GroupBy(c => c.Id, StringComparer.Ordinal)
-            .Select(g => g.MaxBy(c => c.Version)!)
-            .OrderBy(c => c.Id, StringComparer.Ordinal)
-            .Select(c => new ConsentHistoryItem(
-                c.Id,
-                c.Version,
-                c.ServiceId,
-                c.Purpose,
-                c.Recipients,
-                c.Fields,
-                c.Channel,
-                c.SignerId,
-                c.SignedAt,
-                c.RevokedAt,
-                c.EvidenceBlobId))
-            .ToArray();
+        return await ProjectConsentsAsync(db,identity,rows,"coordinator",ct);
+    }
+
+    private static Task<string> ReadConsentAuthorityStatusAsync(EiscDbContext db,
+        RepositoryIdentity identity,ConsentRow consent,string role,CancellationToken ct) =>
+        db.Database.SqlQuery<string>($"""
+            SELECT eisc_consent_authority_status({consent.CaseId},{consent.Id},
+                {consent.Version},{identity.ActorId},{role}) AS "Value"
+            """).SingleAsync(ct);
+
+    private static async Task<ConsentHistoryItem[]> ProjectConsentsAsync(EiscDbContext db,
+        RepositoryIdentity identity,IEnumerable<ConsentRow> rows,string role,CancellationToken ct)
+    {
+        var result = new List<ConsentHistoryItem>();
+        foreach (var c in rows.GroupBy(c => c.Id,StringComparer.Ordinal)
+            .Select(g => g.MaxBy(c => c.Version)!).OrderBy(c => c.Id,StringComparer.Ordinal))
+        {
+            // Even a historical read carries the current authority disposition.
+            // This is not permission to transfer or to create a new consent.
+            var status = await ReadConsentAuthorityStatusAsync(db,identity,c,role,ct);
+            result.Add(new ConsentHistoryItem(c.Id,c.Version,c.ServiceId,c.Purpose,
+                c.Recipients,c.Fields,c.Channel,c.SignerId,c.SignedAt,c.RevokedAt,
+                c.EvidenceBlobId,status));
+        }
+        return result.ToArray();
     }
 }
