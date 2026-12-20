@@ -72,11 +72,17 @@ public static class ApiHost
         var certificateMap =
             new CertificateIdentityMap(bindings);
 
+        var serverKeyStorageFlags =
+            OperatingSystem.IsWindows()
+                ? X509KeyStorageFlags.UserKeySet |
+                  X509KeyStorageFlags.PersistKeySet
+                : X509KeyStorageFlags.EphemeralKeySet;
+
         var serverCertificate =
             X509CertificateLoader.LoadPkcs12FromFile(
                 serverPath,
                 serverPassword,
-                X509KeyStorageFlags.EphemeralKeySet);
+                serverKeyStorageFlags);
 
         if (!serverCertificate.HasPrivateKey)
         {

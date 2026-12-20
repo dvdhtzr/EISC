@@ -1,6 +1,6 @@
 ﻿# M5 Formal Closeout Candidate
 
-Status: **FORMALLY CLOSED — USER AUTHORIZATION RECEIVED**
+Status: **R3.8 LOCALLY QUALIFIED — FINAL M5 CLOSEOUT PENDING**
 
 Prepared from the retained M5 evidence reconciliation performed on
 2026-12-18. This document records the closeout position; it does not itself
@@ -31,12 +31,15 @@ The following scope is recorded as complete and retained:
 - M5 R3.6: IFSP amendments and recurring reviews complete.
 - M5 R3.7: transition and closure complete.
 
-The following scope remains intentionally unstarted:
+The following scope remains open:
 
-- M5 R3.8.
 - M5 R4.
 - M5 R5.
 - M6 and later roadmap items.
+
+M5 R3.8 local qualification passed: focused tests 54/54, retained M5
+regression, split acceptance, live persistence, browser/API, billing,
+recovery, staffing, evaluation, emergency-access and AI-OFF checks passed.
 
 ## Persisted acceptance reconciliation
 
@@ -105,7 +108,7 @@ All workflow outcomes remain human-reviewed and explicitly authorized.
 
 This package is ready for final user review.
 
-Formal M5 closure remains **pending explicit user authorization**. After that
-authorization, a separate closeout action may record the formal closure without
-altering retained evidence or source behavior.
+Formal M5 closure remains pending completion of R4/R5 evidence. User
+authorization to push has been received, but no production execution,
+deployment, hosted CI or AI enablement is authorized by this record.
 

@@ -650,4 +650,17 @@ The first deterministic revenue-operations vertical slice is recorded in
 docs/M5_R3_8_REVENUE_OPERATIONS.md. It adds explicit activity and unit
 basis boundaries, evidence-gated claim states, remittance reconciliation,
 immutable reversal/correction handling and uncertain manual-transfer
-reconciliation. It remains unqualified pending local testing.
+reconciliation. The candidate was locally qualified on 2026-12-20; final M5
+closeout remains pending R4/R5 evidence.
+
+## M5-R3.8 local qualification reconciliation
+
+Local qualification completed on 2026-12-20. The focused R3.8 suite passed
+54/54 tests. The full isolated acceptance harness passed the retained M2
+live acceptance, ordinary M5 regression phase, split acceptance phase,
+live PostgreSQL/MinIO checks, authenticated browser/API workflows, billing,
+recovery, staffing, evaluation, emergency-access and AI-OFF checks.
+
+R3.8 is locally qualified for the synthetic, deterministic scope. M5 R4
+interactive demonstration and M5 R5 final consolidated qualification remain
+open until their evidence is separately recorded. AI remains OFF.

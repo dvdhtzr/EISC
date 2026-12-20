@@ -1,6 +1,6 @@
 # M5-R3.8 Deterministic Revenue Operations
 
-Status: **IMPLEMENTATION CANDIDATE — LOCAL QUALIFICATION PENDING**
+Status: **LOCAL QUALIFICATION PASSED — FORMAL M5 CLOSEOUT PENDING**
 
 This package advances the first R3.8 vertical slice without changing the
 qualified M3 service-coordination calculation or its immutable history.
@@ -32,9 +32,17 @@ qualified M3 service-coordination calculation or its immutable history.
 
 ## Required qualification
 
-The Windows checkout must run the focused unit tests and the retained M0-M5
-regression gates before this package can be called qualified. The following
-markers are required from the focused slice:
+Local qualification completed on 2026-12-20. The focused R3.8 test suite
+passed 54/54 tests. The full isolated acceptance harness also passed the
+retained M2 live acceptance, ordinary M5 regression, split acceptance,
+live persistence, browser/API, billing, recovery, staffing, evaluation,
+AI-OFF and security-boundary checks.
+
+The qualification was performed against synthetic data only. No external
+claim submission, payment, notification, production deployment or AI call
+was performed.
+
+The qualification markers required from the focused slice are:
 
 - `M5_R38_ACTIVITY_BOUNDARY_PASS`
 - `M5_R38_EVIDENCE_GATE_PASS`
@@ -42,5 +50,5 @@ markers are required from the focused slice:
 - `M5_R38_REVERSAL_HISTORY_PASS`
 - `M5_R38_UNCERTAIN_TRANSFER_PASS`
 
-The package remains an implementation candidate until those results are
-persisted and reconciled with the existing retained evidence.
+The focused tests and retained regression evidence are reconciled locally;
+the package remains subject to final M5 R4/R5 closeout review.
