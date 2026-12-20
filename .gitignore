@@ -63,4 +63,5 @@ web/dist/
 tests/browser/node_modules/
 deploy/certs/
 deploy/local-runtime/
+deploy/windows-native/runtime/
 **/.vs/
