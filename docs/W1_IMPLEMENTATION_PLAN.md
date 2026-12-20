@@ -1,6 +1,6 @@
 # W1 Windows-Only Platform Migration — Implementation Plan
 
-Status: **IMPLEMENTATION STARTED — W1.1 PLATFORM BOUNDARY**
+Status: **IMPLEMENTATION STARTED — W1.2 WINDOWS AIR-GAP HARNESS**
 
 ## W1.1 — Windows qualification boundary
 

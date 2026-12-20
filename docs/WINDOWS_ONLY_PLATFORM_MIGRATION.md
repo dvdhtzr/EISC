@@ -1,6 +1,6 @@
 # Windows-Only Platform Migration
 
-Status: **IMPLEMENTATION STARTED — W1.1 BOUNDARY**
+Status: **IMPLEMENTATION STARTED — W1.2 WINDOWS AIR-GAP HARNESS**
 
 The deployment and qualification target is now Windows-only everywhere. Linux
 containers, Linux shell harnesses, Linux network namespaces and Linux-specific

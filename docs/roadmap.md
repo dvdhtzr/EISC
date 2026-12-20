@@ -15,7 +15,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M6 | Signed offline corpus and AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
-| W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Implementation started: W1.1 boundary |
+| W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Implementation started: W1.2 air-gap harness |
 
 ## Acceptance-test coverage by milestone
 
