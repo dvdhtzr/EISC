@@ -26,25 +26,30 @@ if (-not (Test-Path -LiteralPath $MigrationPath)) {
 
 $env:PGPASSWORD = $AdminPassword
 try {
-    $bootstrap = @'
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'runtime_user') THEN
-    EXECUTE format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', :'runtime_user', :'runtime_password');
-  ELSE
-    EXECUTE format('ALTER ROLE %I WITH LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', :'runtime_user', :'runtime_password');
-  END IF;
-END
-$$;
-'@
-    & $psql -h 127.0.0.1 -U $AdminUser -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $Database;" 2>$null
+    if ([string]::IsNullOrWhiteSpace($AdminPassword)) { throw 'PostgreSQL administrator password was empty.' }
+    if ([string]::IsNullOrWhiteSpace($RuntimePassword)) { throw 'EISC runtime database password was empty.' }
+    $sqlPassword = ([string]$RuntimePassword).Replace("'", "''")
+    $databaseExists = & $psql -h 127.0.0.1 -U $AdminUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$Database';"
     if ($LASTEXITCODE -ne 0) {
-        & $psql -h 127.0.0.1 -U $AdminUser -d postgres -v ON_ERROR_STOP=1 -c "SELECT 1 FROM pg_database WHERE datname = '$Database';" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Unable to create or find database $Database" }
+        throw "Unable to query PostgreSQL for database $Database"
     }
-    $bootstrap | & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -v "runtime_user=$RuntimeUser" -v "runtime_password=$RuntimePassword"
+    if ($databaseExists -notcontains '1') {
+        & $psql -h 127.0.0.1 -U $AdminUser -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $Database;"
+        if ($LASTEXITCODE -ne 0) { throw "Unable to create database $Database" }
+    }
+    $roleExists = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$RuntimeUser';"
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to query PostgreSQL roles.' }
+    if ($roleExists -contains '1') {
+        & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "ALTER ROLE $RuntimeUser WITH LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '$sqlPassword';"
+    } else {
+        & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "CREATE ROLE $RuntimeUser LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '$sqlPassword';"
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Runtime role provisioning failed.' }
-    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -f $MigrationPath
+    $migrationSql = [IO.File]::ReadAllText($MigrationPath)
+    if ($migrationSql.Length -gt 0 -and $migrationSql[0] -eq [char]0xFEFF) {
+        $migrationSql = $migrationSql.Substring(1)
+    }
+    $migrationSql | & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1
     if ($LASTEXITCODE -ne 0) { throw 'EISC database migration failed.' }
 }
 finally {
