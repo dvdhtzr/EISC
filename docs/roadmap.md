@@ -15,6 +15,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M6 | Signed offline corpus and AI drafting against local Ollama | `claude/m6-drafting` | Not started |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
+| W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Roadmap change approved; not started |
 
 ## Acceptance-test coverage by milestone
 
@@ -664,3 +665,14 @@ recovery, staffing, evaluation, emergency-access and AI-OFF checks.
 R3.8 is locally qualified for the synthetic, deterministic scope. M5 R4
 interactive demonstration and M5 R5 final consolidated qualification remain
 open until their evidence is separately recorded. AI remains OFF.
+
+## W1 — Windows-only platform migration
+
+The platform target is now Windows-only everywhere. This is a roadmap change
+approved after the local M5 qualification and before implementation. Linux
+containers, Linux shell harnesses, Linux network namespaces, Linux-specific CI
+jobs and Linux-only documentation must be replaced before final release.
+
+See [WINDOWS_ONLY_PLATFORM_MIGRATION.md](WINDOWS_ONLY_PLATFORM_MIGRATION.md)
+for scope, sequencing and exit criteria. Existing Linux-backed qualification
+remains historical until Windows-native replacement gates pass.

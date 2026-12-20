@@ -80,6 +80,11 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env config
 
 ## Air-gap guarantee
 
+The target deployment platform is Windows-only. The current retained air-gap
+evidence includes Linux-backed qualification infrastructure and is historical
+until the approved Windows-only platform migration is complete. See
+[`docs/WINDOWS_ONLY_PLATFORM_MIGRATION.md`](docs/WINDOWS_ONLY_PLATFORM_MIGRATION.md).
+
 The running appliance never calls the public internet. It is enforced three ways:
 
 1. All five services use a single `internal: true` Docker network. No service
