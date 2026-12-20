@@ -40,3 +40,9 @@ production dependencies.
 
 Native PostgreSQL and blob-storage choices must be implemented and qualified
 before the Docker-backed persistence harness can be replaced.
+
+The first native blob-store implementation is now present in
+`EI.Blobs.WindowsFileBlobStore` and is registered by `EI.Api` through
+`Blobs:RootPath`. Runtime migration still requires native PostgreSQL
+provisioning and end-to-end replacement of the existing MinIO-based acceptance
+fixtures.

@@ -6,5 +6,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
+    <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
   </ItemGroup>
 </Project>

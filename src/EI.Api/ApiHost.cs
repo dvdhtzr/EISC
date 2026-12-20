@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EI.Agents;
+using EI.Blobs;
 using EI.Data;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
@@ -46,6 +47,11 @@ public static class ApiHost
 
         var agency = Required(
             configuration, "Agency:Id");
+
+        var blobRoot = configuration["Blobs:RootPath"];
+        if (!string.IsNullOrWhiteSpace(blobRoot))
+            builder.Services.AddSingleton(
+                new WindowsFileBlobStore(blobRoot));
 
         var serverPath = Required(
             configuration, "Api:ServerCertificatePath");
