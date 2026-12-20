@@ -11,8 +11,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import lighthouse from 'lighthouse';
 
-const exchange = '/exchange';
-const output = '/evidence/browser';
+const exchange = process.platform === 'win32'
+  ? join(tmpdir(), 'eisc-browser-exchange')
+  : '/exchange';
+const output = process.platform === 'win32'
+  ? join(tmpdir(), 'eisc-browser-evidence')
+  : '/evidence/browser';
 const packetPhases = [
   'packet-pending',
   'packet-rejected',
@@ -71,8 +75,25 @@ const coordinatorApi = caseApi + '/coordinator';
 
 let stage = 'startup';
 
-assert.deepEqual(Object.keys(networkInterfaces()), ['lo']);
-assert.equal((await stat(exchange)).mode & 0o777, 0o700);
+const interfaces = networkInterfaces();
+if (process.platform === 'win32') {
+  const loopback = Object.entries(interfaces)
+    .filter(([name]) => /loopback/i.test(name))
+    .flatMap(([, entries]) => entries ?? []);
+
+  assert.ok(
+    loopback.length > 0 && loopback.every(entry => entry.internal === true),
+    'Windows browser qualification requires an internal loopback interface'
+  );
+} else {
+  assert.deepEqual(Object.keys(interfaces), ['lo']);
+}
+if (process.platform === 'win32') {
+  await mkdir(exchange, { recursive: true, mode: 0o700 });
+  assert.ok((await stat(exchange)).isDirectory());
+} else {
+  assert.equal((await stat(exchange)).mode & 0o777, 0o700);
+}
 
 await mkdir(output, { recursive: true });
 

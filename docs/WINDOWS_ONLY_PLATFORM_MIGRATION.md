@@ -1,6 +1,6 @@
 # Windows-Only Platform Migration
 
-Status: **ROADMAP CHANGE APPROVED — IMPLEMENTATION NOT STARTED**
+Status: **IMPLEMENTATION STARTED — W1.1 BOUNDARY**
 
 The deployment and qualification target is now Windows-only everywhere. Linux
 containers, Linux shell harnesses, Linux network namespaces and Linux-specific
