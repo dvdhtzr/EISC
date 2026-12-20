@@ -1,10 +1,15 @@
 # Windows-Only Platform Migration
 
-Status: **IMPLEMENTATION STARTED — W1.2 WINDOWS AIR-GAP HARNESS**
+Status: **REPLANNED — NATIVE WINDOWS DEPLOYMENT REQUIRED**
 
 The deployment and qualification target is now Windows-only everywhere. Linux
 containers, Linux shell harnesses, Linux network namespaces and Linux-specific
 CI assumptions are not part of the target platform.
+
+Because the target machine is Windows 10 Home, Docker Windows containers are
+unavailable. Docker Linux containers violate the Windows-only requirement, so
+the implementation path is now a native Windows rewrite. See
+[WINDOWS_NATIVE_REWRITE_PLAN.md](WINDOWS_NATIVE_REWRITE_PLAN.md).
 
 ## Scope
 

@@ -16,6 +16,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
 | W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Implementation started: W1.2 air-gap harness |
+| WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | Approved direction; not started |
 
 ## Acceptance-test coverage by milestone
 
@@ -676,3 +677,10 @@ jobs and Linux-only documentation must be replaced before final release.
 See [WINDOWS_ONLY_PLATFORM_MIGRATION.md](WINDOWS_ONLY_PLATFORM_MIGRATION.md)
 for scope, sequencing and exit criteria. Existing Linux-backed qualification
 remains historical until Windows-native replacement gates pass.
+
+## WN — Native Windows deployment rewrite
+
+Because the target machine is Windows 10 Home, Docker Windows containers are
+not available and Docker Linux containers violate the Windows-only requirement.
+The implementation path is therefore a native Windows rewrite. See
+[WINDOWS_NATIVE_REWRITE_PLAN.md](WINDOWS_NATIVE_REWRITE_PLAN.md).
