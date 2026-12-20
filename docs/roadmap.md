@@ -16,7 +16,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
 | W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Implementation started: W1.2 air-gap harness |
-| WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | Approved direction; not started |
+| WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | WN2 provisioning entry point implemented; native PostgreSQL prerequisite remains |
 
 ## Acceptance-test coverage by milestone
 
