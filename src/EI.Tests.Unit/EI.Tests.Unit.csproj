@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
     <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
     <ProjectReference Include="..\EI.Rules\EI.Rules.csproj" />
     <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />

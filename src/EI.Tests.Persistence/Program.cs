@@ -149,6 +149,7 @@ internal static partial class Program
                 await VerifyBlobsAsync(admin);
             await VerifyRepositoryAsync(admin, password);
             await VerifyT02Async(admin);
+            await VerifyM7NativeExportAsync(admin);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
         }

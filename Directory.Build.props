@@ -1,0 +1,6 @@
+<Project>
+  <!-- EISC has no SDK workloads; keep restore independent of optional workload packs. -->
+  <PropertyGroup>
+    <MSBuildEnableWorkloadResolver>false</MSBuildEnableWorkloadResolver>
+  </PropertyGroup>
+</Project>

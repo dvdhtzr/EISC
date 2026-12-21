@@ -49,9 +49,12 @@ public static class ApiHost
             configuration, "Agency:Id");
 
         var blobRoot = configuration["Blobs:RootPath"];
+        WindowsFileBlobStore? blobStore = null;
         if (!string.IsNullOrWhiteSpace(blobRoot))
-            builder.Services.AddSingleton(
-                new WindowsFileBlobStore(blobRoot));
+        {
+            blobStore = new WindowsFileBlobStore(blobRoot);
+            builder.Services.AddSingleton(blobStore);
+        }
 
         var serverPath = Required(
             configuration, "Api:ServerCertificatePath");
@@ -182,6 +185,10 @@ public static class ApiHost
 
         var events = new ScopedEventRepository(
             connectionString, agency);
+
+        var auditExports = blobStore is null
+            ? null
+            : new AuditExportWriter(connectionString, blobStore);
 
         var revenue = new ScopedRevenueRepository(
             connectionString, agency);
@@ -842,9 +849,21 @@ public static class ApiHost
                                 write.ExpectedVersion),
                             http.RequestAborted);
 
-                        return Results.Json(
-                            result,
-                            statusCode: result.StatusCode);
+                            if (result.StatusCode == 501 &&
+                                result.AuditChainValid == true &&
+                                auditExports is not null)
+                            {
+                                var exported = await auditExports.WriteAsync(
+                                    context.AgencyId,
+                                    context.ActorId,
+                                    body.CaseId,
+                                    write.IdempotencyKey,
+                                    result.KnownAt,
+                                    http.RequestAborted);
+                                return Results.Json(exported, statusCode: 200);
+                            }
+
+                            return Results.Json(result, statusCode: result.StatusCode);
                     }));
 
         app.MapPost(

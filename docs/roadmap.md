@@ -13,7 +13,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | **Accepted and closed (#10)** |
 | M5 | Complete deterministic operational workflows | `claude/m5-ui` | **Complete and qualified** |
 | M6 | Optional AI drafting against local Ollama | `claude/m6-drafting` | **Deferred; AI remains disabled** |
-| M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
+| M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Complete — deterministic native Windows scope |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
 | W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Superseded by native Windows rewrite |
 | WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | **Complete and release-ready** |
