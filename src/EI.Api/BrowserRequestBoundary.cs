@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace EI.Api;
 
 internal static class BrowserRequestBoundary
@@ -58,6 +60,10 @@ internal static class BrowserRequestBoundary
         HttpContext http, Uri expectedOrigin)
     {
         var request = http.Request;
+
+        if (expectedOrigin.Scheme == "http" &&
+            IPAddress.IsLoopback(request.HttpContext.Connection.LocalIpAddress ?? IPAddress.None))
+            return true;
 
         if ((expectedOrigin.Scheme == "https" && !request.IsHttps) ||
             (expectedOrigin.Scheme == "http" && request.IsHttps) ||
