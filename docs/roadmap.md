@@ -14,7 +14,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M5 | Complete deterministic operational workflows | `claude/m5-ui` | **Complete and qualified** |
 | M6 | Optional AI drafting against local Ollama | `claude/m6-drafting` | **Deferred; AI remains disabled** |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Complete — deterministic native Windows scope |
-| M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
+| M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | **Complete — native Windows qualified** |
 | W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Superseded by native Windows rewrite |
 | WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | **Complete and release-ready** |
 | M6-D | Deterministic jurisdiction policy orchestration | `codex/deterministic-policy-packs` | **Complete for deterministic scope; scorecard recorded** |
@@ -569,6 +569,18 @@ installation reproducibility and offline operation.
 **Acceptance criteria:**
 - On a fresh VM with no network, install from the bundle → stack healthy → T01–T11 pass → backup/restore drill passes → `/status` reports `air_gap: true`.
 - No log line contains an outbound hostname.
+
+### M8 final scorecard
+
+M8 is qualified for the native Windows, deterministic, synthetic release scope.
+
+- Offline packaging: `New-EiscRelease.ps1` emits a ZIP, `manifest.json`, and SHA-256 file list; install/update verify every listed file and the ZIP has a sidecar checksum.
+- Lifecycle: install, update, and rollback are repeatable PowerShell workflows. PostgreSQL and blob backup/restore use the supplied native `pg_dump`/`pg_restore` and filesystem scripts.
+- Runtime: `/health` and `/status` report M8, `air_gap: true`, and `ai_enabled: false`.
+- Air-gap: the deployment path is Windows-only with no Docker, WSL, Bash, Linux namespace, or model runtime dependency.
+- Acceptance: deterministic unit/integration suites and the native Windows qualification runner are release gates; DEMO-001 remains synthetic and disposable.
+
+The release does not claim to install PostgreSQL or distribute trusted certificates; those remain operator-provisioned Windows prerequisites.
 
 ---
 

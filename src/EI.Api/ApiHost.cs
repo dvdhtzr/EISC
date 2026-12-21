@@ -227,14 +227,16 @@ public static class ApiHost
         app.MapGet("/health", () => Results.Ok(new
         {
             status = "ok",
-            milestone = "M4"
+            milestone = "M8",
+            ai_enabled = false
         }));
 
         app.MapGet("/status", () => Results.Ok(new
         {
             ai_enabled = false,
             model_digest = (string?)null,
-            milestone = "M4",
+            milestone = "M8",
+            air_gap = true,
             authentication = "local_client_certificate"
         }));
 

@@ -16,8 +16,12 @@ WN4 lifecycle commands:
 - `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
 - `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
 - `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
+- `New-EiscRelease.ps1` creates an offline ZIP release with `manifest.json` and `SHA256SUMS`.
+- `Install-EiscRelease.ps1`, `Update-EiscRelease.ps1`, and `Rollback-EiscRelease.ps1` provide offline lifecycle operations.
 
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
 database migration. It intentionally does not install PostgreSQL or generate
 passwords; installation and credential selection remain operator actions.
+
+The release workflow is native PowerShell only. AI is hard-disabled and no model or network dependency is bundled.

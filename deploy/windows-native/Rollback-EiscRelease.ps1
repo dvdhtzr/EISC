@@ -1,0 +1,2 @@
+[CmdletBinding()]param([Parameter(Mandatory=$true)][string]$BackupDirectory,[Parameter(Mandatory=$true)][string]$InstallDirectory)
+$ErrorActionPreference='Stop'; if(!(Test-Path $BackupDirectory)){throw 'Rollback backup not found.'}; Remove-Item $InstallDirectory -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item $BackupDirectory $InstallDirectory -Recurse -Force; Write-Output 'EISC_ROLLBACK_PASS'
