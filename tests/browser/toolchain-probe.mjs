@@ -153,11 +153,20 @@ try {
   }
 
   if (profile) {
-    await rm(profile, {
-      recursive: true,
-      force: true,
-      maxRetries: 5
-    });
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        await rm(profile, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 250
+        });
+        break;
+      } catch (error) {
+        if (error?.code !== 'EBUSY' || attempt === 9) throw error;
+        await delay(250);
+      }
+    }
   }
 
   await new Promise(resolve => server.close(resolve));

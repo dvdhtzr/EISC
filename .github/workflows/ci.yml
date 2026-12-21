@@ -16,7 +16,7 @@ env:
 jobs:
   build-dotnet:
     name: Build .NET
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -48,7 +48,7 @@ jobs:
 
   integration:
     name: Integration tests
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     needs: build-dotnet
     steps:
       - uses: actions/checkout@v4
@@ -57,43 +57,9 @@ jobs:
           dotnet-version: "9.0.x"
       - run: dotnet test src/EI.Tests.Integration/EI.Tests.Integration.csproj -c Release --logger trx
 
-  air-gap:
-    name: Air-gap test (no outbound)
-    runs-on: ubuntu-latest
-    needs: build-dotnet
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "9.0.x"
-      - name: Restore and build with network available
-        run: |
-          dotnet restore src/EI.sln
-          dotnet build src/EI.sln -c Release --no-restore
-      - name: Install air-gap validation tooling before isolation
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends strace iproute2 util-linux
-      - name: Run integration tests inside isolated network namespace
-        run: bash tests/air-gap/run.sh
-      - name: Run M2 live database and blob acceptance
-        shell: pwsh
-        run: ./tests/data/Test-M2Acceptance.ps1 -TraceLinux -EvidenceDirectory "${{ runner.temp }}/eisc-m2-acceptance"
-      - name: Preserve M2 acceptance evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: eisc-m2-acceptance
-          path: |
-            ${{ runner.temp }}/eisc-m2-acceptance/*.txt
-            ${{ runner.temp }}/eisc-m2-acceptance/*.json
-            ${{ runner.temp }}/eisc-m2-acceptance/*.sql
-            ${{ runner.temp }}/eisc-m2-acceptance/network.trace
-          if-no-files-found: warn
-
   build-web:
     name: Build web
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -106,12 +72,3 @@ jobs:
       - run: npm run build
         working-directory: web
 
-  compose-config:
-    name: Compose validates
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Validate compose topology and published ports
-        run: |
-          set -euo pipefail
-          docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config --format json | python3 tests/air-gap/check_compose.py

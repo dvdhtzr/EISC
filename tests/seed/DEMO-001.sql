@@ -65,7 +65,7 @@ VALUES
      'OSC-001','SYNTHETIC-SEED','2026-09-01T12:00:00Z');
 
 -- These addresses are calculated from the actual seed files.
--- The M2 acceptance harness must provision matching MinIO objects.
+-- The acceptance harness must provision matching native blob objects.
 INSERT INTO blob
     (agency_id,id,bucket,hash,length_bytes,
      content_type,created_by,created_at)

@@ -129,7 +129,7 @@ public class AcceptanceTests
     [Fact]
     public void T05_Day_On_Hold_Without_Verified_Interval() => M1AcceptanceScenarios.T05();
 
-    // T06 is executed against live PostgreSQL and MinIO by
+    // T06 is executed against live PostgreSQL and native file blobs by
     // EI.Tests.Persistence. The mandatory live acceptance
     // harness requires T06_PERSISTED_ACCEPTANCE_PASS.
 

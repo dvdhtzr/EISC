@@ -6,7 +6,7 @@ namespace EI.Blobs;
 /// <summary>
 /// Native Windows content-addressed blob storage. The directory is an
 /// operator-provisioned boundary; callers still receive integrity-verified
-/// bytes and bucket/address validation identical to the MinIO adapter.
+/// bytes and bucket/address validation used by the native runtime.
 /// </summary>
 public sealed class WindowsFileBlobStore
 {

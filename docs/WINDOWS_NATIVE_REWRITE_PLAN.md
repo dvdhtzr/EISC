@@ -45,4 +45,6 @@ The first native blob-store implementation is now present in
 `EI.Blobs.WindowsFileBlobStore` and is registered by `EI.Api` through
 `Blobs:RootPath`. Runtime migration still requires native PostgreSQL
 provisioning. The WN2 provisioning entry point is now
-`deploy/windows-native/Initialize-EiscPostgres.ps1`.
+`deploy/windows-native/Initialize-EiscPostgres.ps1`. WN6 native runtime,
+browser, air-gap and backup evidence has passed. WN7 removal of obsolete
+Docker/Linux deployment artifacts is in progress.

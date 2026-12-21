@@ -453,7 +453,7 @@ internal static partial class Program
             () => store.CreateReadLinkAsync(
                 testAddress with { Bucket = "backups" }));
 
-        Console.WriteLine("M2_MINIO_ROUNDTRIP_PASS");
+        Console.WriteLine("M2_NATIVE_BLOB_ROUNDTRIP_PASS");
     }
 
     private static AppendEventRequest Request(

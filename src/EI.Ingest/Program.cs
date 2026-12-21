@@ -79,7 +79,7 @@ internal static class Program
             Never supply credentials as command arguments.
 
             Use only the authorized isolated environment.
-            Do not use database owners or MinIO root credentials.
+            Do not use database owners or blob-store administrator credentials.
             Review copies require protected local storage.
 
             This tool does not submit a packet, close a task,
@@ -114,7 +114,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -233,7 +233,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -309,7 +309,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -390,7 +390,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -461,7 +461,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -531,7 +531,7 @@ internal static class Program
             };
 
             using var store=new LocalBlobStore(
-                new Uri(Ask("Local MinIO endpoint URL: "),UriKind.Absolute),
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
                 Secret("Restricted object-store access key: "),
                 Secret("Restricted object-store secret key: "));
 
@@ -679,7 +679,7 @@ internal static class Program
             };
 
             var endpoint=new Uri(
-                Ask("Local MinIO endpoint URL: "),
+                Ask("Local native blob endpoint URL: "),
                 UriKind.Absolute);
 
             using var store=new LocalBlobStore(

@@ -1,4 +1,4 @@
 namespace EI.Blobs;
 
-// MinIO adapter. Upload / fetch / hash / signed link. Implemented in M2.
+// Native file adapter. Upload / fetch / hash / local read link.
 public static class Marker { }

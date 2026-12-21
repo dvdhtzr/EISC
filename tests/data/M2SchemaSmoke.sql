@@ -51,7 +51,7 @@ VALUES
     ('AGY-A', 'PROBE-CASE', 'CHILD', '2026-09-01',
      'OSC', 'open', 'TEST', '2026-09-01T12:00:00Z');
 
--- Metadata-only fixture; no claim that a MinIO object exists.
+-- Metadata-only fixture; no claim that a native blob object exists.
 INSERT INTO blob
     (agency_id, id, bucket, hash, length_bytes,
      content_type, created_by, created_at)

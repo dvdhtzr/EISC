@@ -65,3 +65,5 @@ deploy/certs/
 deploy/local-runtime/
 deploy/windows-native/runtime/
 **/.vs/
+
+deploy/windows-native/backups/
