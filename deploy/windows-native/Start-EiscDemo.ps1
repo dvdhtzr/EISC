@@ -23,7 +23,10 @@ $serverPfx = Join-Path $RuntimeDirectory 'demo-server.pfx'
 $bindings = Join-Path $RuntimeDirectory 'demo-client-bindings.json'
 $clientPfx = Join-Path $RuntimeDirectory 'demo-client.pfx'
 $demoKey = Join-Path $RuntimeDirectory 'demo-browser.key'
-[IO.File]::WriteAllBytes($demoKey, [Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$demoKeyBytes = New-Object byte[] 32
+$demoRng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $demoRng.GetBytes($demoKeyBytes) } finally { $demoRng.Dispose() }
+[IO.File]::WriteAllBytes($demoKey, $demoKeyBytes)
 
 $server = New-SelfSignedCertificate -Subject 'CN=127.0.0.1' -DnsName '127.0.0.1','localhost' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.1')
 $client = New-SelfSignedCertificate -Subject 'CN=EISC demo browser' -DnsName 'EISC demo browser' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.2')
