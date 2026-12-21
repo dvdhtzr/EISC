@@ -11,6 +11,10 @@ interface Props {
 }
 
 export default function RecoveryBoundary(props: Props) {
+  if (props.session.dataMode === 'synthetic') {
+    return <>{props.children}</>;
+  }
+
   if (!props.session.roles.some(role =>
     role === 'coordinator' || role === 'biller' || role === 'evaluator')) {
     return <>{props.children}</>;
