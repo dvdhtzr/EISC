@@ -22,6 +22,8 @@ $serverPassword = [Guid]::NewGuid().ToString('N')
 $serverPfx = Join-Path $RuntimeDirectory 'demo-server.pfx'
 $bindings = Join-Path $RuntimeDirectory 'demo-client-bindings.json'
 $clientPfx = Join-Path $RuntimeDirectory 'demo-client.pfx'
+$demoKey = Join-Path $RuntimeDirectory 'demo-browser.key'
+[IO.File]::WriteAllBytes($demoKey, [Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 
 $server = New-SelfSignedCertificate -Subject 'CN=127.0.0.1' -DnsName '127.0.0.1','localhost' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.1')
 $client = New-SelfSignedCertificate -Subject 'CN=EISC demo browser' -DnsName 'EISC demo browser' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.2')
@@ -42,6 +44,8 @@ $arguments = @('run','--project',$apiProject,'--no-launch-profile','--no-build',
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
     '--DemoMode=true', '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
     '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs",
+    '--BrowserAuth:Enabled=true', "--BrowserAuth:Origin=http://127.0.0.1:$ApiPort",
+    "--BrowserAuth:KeyPath=$demoKey", '--BrowserAuth:DataMode=synthetic',
     "--BrowserAuth:WebRoot=$webRoot")
 $apiLog = Join-Path $RuntimeDirectory 'demo-api.log'
 $apiError = Join-Path $RuntimeDirectory 'demo-api-error.log'
