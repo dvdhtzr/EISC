@@ -39,7 +39,9 @@ internal static class BrowserRequestBoundary
                 configuration["BrowserAuth:Origin"],
                 UriKind.Absolute,
                 out var origin)
-            || origin.Scheme != "https"
+            || (origin.Scheme != "https" &&
+                !(configuration.GetValue<bool>("DemoMode") &&
+                  origin.Scheme == "http"))
             || origin.AbsolutePath != "/"
             || origin.Query.Length != 0
             || origin.Fragment.Length != 0
@@ -57,7 +59,8 @@ internal static class BrowserRequestBoundary
     {
         var request = http.Request;
 
-        if (!request.IsHttps ||
+        if ((expectedOrigin.Scheme == "https" && !request.IsHttps) ||
+            (expectedOrigin.Scheme == "http" && request.IsHttps) ||
             !string.Equals(
                 request.Host.Value,
                 expectedOrigin.Authority,
