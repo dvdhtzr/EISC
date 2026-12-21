@@ -17,7 +17,7 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
 | W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Superseded by native Windows rewrite |
 | WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | **Complete and release-ready** |
-| M6-D | Deterministic jurisdiction policy orchestration | `codex/deterministic-policy-packs` | **In progress: policy adapters implemented** |
+| M6-D | Deterministic jurisdiction policy orchestration | `codex/deterministic-policy-packs` | **Complete for deterministic scope; scorecard recorded** |
 
 ## Acceptance-test coverage by milestone
 

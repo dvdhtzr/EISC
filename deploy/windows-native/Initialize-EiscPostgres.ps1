@@ -9,6 +9,7 @@ param(
     [string]$RuntimeGroup = 'eisc_runtime',
     [string]$AgencyId = 'EISC-LOCAL',
     [string]$WorkerActorId = 'LOCAL-WORKER-001',
+    [switch]$SkipWorkerIdentity,
     [string]$MigrationPath = (Join-Path $PSScriptRoot '..\local-runtime\database-migrations.sql')
 )
 
@@ -48,6 +49,15 @@ try {
         & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "CREATE ROLE $RuntimeUser LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '$sqlPassword';"
     }
     if ($LASTEXITCODE -ne 0) { throw 'Runtime role provisioning failed.' }
+    $migrationTable = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = '__EFMigrationsHistory';"
+    if ($LASTEXITCODE -ne 0 -or $migrationTable -notcontains '1') {
+        $migrationSql = [IO.File]::ReadAllText($MigrationPath)
+        if ($migrationSql.Length -gt 0 -and $migrationSql[0] -eq [char]0xFEFF) {
+            $migrationSql = $migrationSql.Substring(1)
+        }
+        $migrationSql | & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1
+        if ($LASTEXITCODE -ne 0) { throw 'EISC database migration failed.' }
+    }
     $groupExists = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$RuntimeGroup';"
     if ($LASTEXITCODE -ne 0) { throw 'Unable to query PostgreSQL runtime group.' }
     if ($groupExists -notcontains '1') {
@@ -62,10 +72,12 @@ try {
     if (-not (Test-Path -LiteralPath $grantPath)) { throw "Runtime grant file was not found: $grantPath" }
     & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -f $grantPath
     if ($LASTEXITCODE -ne 0) { throw 'Runtime grant provisioning failed.' }
-    $workerPersonId = "$WorkerActorId-PERSON"
-    $workerSql = "INSERT INTO agency (id, agency_id, name, iana_tz, singleton, created_by, created_at) VALUES ('$AgencyId', '$AgencyId', 'EISC local agency', 'America/New_York', true, 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (id) DO NOTHING; INSERT INTO person (agency_id, id, kind, verified_identity, display_name, created_by, created_at) VALUES ('$AgencyId', '$workerPersonId', 'staff', true, 'EISC workflow worker', 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING; INSERT INTO user_account (agency_id, id, person_id, username, roles, disabled_at, created_by, created_at) VALUES ('$AgencyId', '$WorkerActorId', '$workerPersonId', 'eisc-native-worker', ARRAY['workflow_worker'], clock_timestamp(), 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING;"
-    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c $workerSql
-    if ($LASTEXITCODE -ne 0) { throw 'Worker system identity provisioning failed.' }
+    if (-not $SkipWorkerIdentity) {
+        $workerPersonId = "$WorkerActorId-PERSON"
+        $workerSql = "INSERT INTO agency (id, agency_id, name, iana_tz, singleton, created_by, created_at) VALUES ('$AgencyId', '$AgencyId', 'EISC local agency', 'America/New_York', true, 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (id) DO NOTHING; INSERT INTO person (agency_id, id, kind, verified_identity, display_name, created_by, created_at) VALUES ('$AgencyId', '$workerPersonId', 'staff', true, 'EISC workflow worker', 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING; INSERT INTO user_account (agency_id, id, person_id, username, roles, disabled_at, created_by, created_at) VALUES ('$AgencyId', '$WorkerActorId', '$workerPersonId', 'eisc-native-worker', ARRAY['workflow_worker'], clock_timestamp(), 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING;"
+        & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c $workerSql
+        if ($LASTEXITCODE -ne 0) { throw 'Worker system identity provisioning failed.' }
+    }
     $migrationTable = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = '__EFMigrationsHistory';"
     if ($LASTEXITCODE -ne 0 -or $migrationTable -notcontains '1') {
         $migrationSql = [IO.File]::ReadAllText($MigrationPath)
