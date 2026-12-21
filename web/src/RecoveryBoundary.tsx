@@ -82,7 +82,8 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
       if (failure instanceof ApiError && failure.status === 401 &&
           session.dataMode !== 'synthetic') {
         onSessionExpired();
-      } else {
+      } else if (!(failure instanceof ApiError && failure.status === 401 &&
+                   session.dataMode === 'synthetic')) {
         setError(failure instanceof ApiError && failure.status === 403
           ? 'Recovery authorization is unavailable. Contact your agency administrator.'
           : 'Unable to establish recovery status. New submissions are blocked.');

@@ -267,8 +267,8 @@ internal static class BrowserAuthenticationEndpoints
                 {
                     return Results.Ok(new
                     {
-                        actorId = "DEMO-OPERATOR",
-                        agencyId = agency,
+                        actorId = "OSC-001",
+                        agencyId = "AGY-A",
                         roles = new[] { "coordinator", "supervisor", "biller" },
                         csrfToken = "demo-csrf",
                         aiEnabled = false,

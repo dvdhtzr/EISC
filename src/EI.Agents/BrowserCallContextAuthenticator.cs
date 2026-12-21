@@ -34,7 +34,7 @@ public sealed class BrowserCallContextAuthenticator(
         if (demoMode)
         {
             var demo = new CallContext(
-                "EISC-LOCAL", "DEMO-OPERATOR",
+                "AGY-A", "OSC-001",
                 ["coordinator", "supervisor", "biller"], purpose);
             _ = demo.Require(purpose);
             return demo;
