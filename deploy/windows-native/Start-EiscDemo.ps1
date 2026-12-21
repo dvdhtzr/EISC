@@ -1,0 +1,52 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$RuntimePassword,
+    [int]$ApiPort = 8443,
+    [string]$AgencyId = 'EISC-LOCAL',
+    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
+    [switch]$StartWebDevServer
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$apiProject = Join-Path $repo 'src\EI.Api\EI.Api.csproj'
+$webRoot = Join-Path $repo 'web\dist'
+if (-not (Test-Path (Join-Path $webRoot 'index.html'))) {
+    throw "Browser assets are missing. Run: cd web; npm ci; npm run build"
+}
+New-Item -ItemType Directory -Force -Path $RuntimeDirectory | Out-Null
+
+$serverPassword = [Guid]::NewGuid().ToString('N')
+$serverPfx = Join-Path $RuntimeDirectory 'demo-server.pfx'
+$bindings = Join-Path $RuntimeDirectory 'demo-client-bindings.json'
+$clientPfx = Join-Path $RuntimeDirectory 'demo-client.pfx'
+
+$server = New-SelfSignedCertificate -Subject 'CN=127.0.0.1' -DnsName '127.0.0.1','localhost' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.1')
+$client = New-SelfSignedCertificate -Subject 'CN=EISC demo browser' -DnsName 'EISC demo browser' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(7) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.2')
+try {
+    $secure = ConvertTo-SecureString $serverPassword -AsPlainText -Force
+    Export-PfxCertificate -Cert $server -FilePath $serverPfx -Password $secure | Out-Null
+    Export-PfxCertificate -Cert $client -FilePath $clientPfx -Password $secure | Out-Null
+    Import-PfxCertificate -FilePath $clientPfx -CertStoreLocation 'Cert:\CurrentUser\My' -Password $secure | Out-Null
+    $pin = [Convert]::ToHexString($client.GetCertHash()).ToLowerInvariant()
+    Set-Content $bindings (ConvertTo-Json @(@{ thumbprint=$pin; actorId='LOCAL-OPERATOR-001' }) -Depth 4) -Encoding utf8
+} finally {
+    Remove-Item "Cert:\CurrentUser\My\$($server.Thumbprint)" -Force -ErrorAction SilentlyContinue
+}
+
+& (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId
+$connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
+$arguments = @('run','--project',$apiProject,'--no-launch-profile','--',
+    "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
+    "--Api:ServerCertificatePath=$serverPfx", "--Api:ServerCertificatePassword=$serverPassword",
+    "--Api:ClientBindingsPath=$bindings", '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
+    '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs",
+    "--BrowserAuth:WebRoot=$webRoot")
+$apiLog = Join-Path $RuntimeDirectory 'demo-api.log'
+$apiError = Join-Path $RuntimeDirectory 'demo-api-error.log'
+$api = Start-Process dotnet -ArgumentList $arguments -WorkingDirectory $repo -RedirectStandardOutput $apiLog -RedirectStandardError $apiError -PassThru
+$api.Id | Set-Content (Join-Path $RuntimeDirectory 'api.pid') -Encoding ascii
+if ($StartWebDevServer) { Start-Process npm -ArgumentList @('run','dev','--','--host','127.0.0.1') -WorkingDirectory (Join-Path $repo 'web') | Out-Null }
+Write-Output "EISC_DEMO_STARTED API=https://127.0.0.1:$ApiPort/queue"
+Write-Output "EISC_DEMO_CLIENT_CERT_INSTALLED=$($client.Thumbprint)"
+Write-Output 'Open the API URL in Edge and select EISC demo browser if prompted.'

@@ -18,6 +18,7 @@ WN4 lifecycle commands:
 - `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
 - `New-EiscRelease.ps1` creates an offline ZIP release with `manifest.json` and `SHA256SUMS`.
 - `Install-EiscRelease.ps1`, `Update-EiscRelease.ps1`, and `Rollback-EiscRelease.ps1` provide offline lifecycle operations.
+- `Start-EiscDemo.ps1` starts a local synthetic demo with generated short-lived server/client certificates and the built browser workspace.
 
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
