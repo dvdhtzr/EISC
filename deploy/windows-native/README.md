@@ -7,6 +7,15 @@ Run `Test-WindowsNativePrerequisites.ps1` before provisioning. It verifies the
 .NET toolchain, native PostgreSQL client, checked-in migration and writable
 content-addressed blob root.
 
+WN4 lifecycle commands:
+
+- `Start-EiscApi.ps1` runs the API in the foreground.
+- `Start-EiscWorker.ps1` starts the deterministic worker with PID/log capture.
+- `Stop-EiscRuntime.ps1` stops a captured worker and any captured API process.
+- `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.
+- `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
+- `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
+
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
 database migration. It intentionally does not install PostgreSQL or generate

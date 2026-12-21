@@ -6,12 +6,15 @@ param(
     [string]$Database = 'eisc',
     [string]$AdminUser = 'postgres',
     [string]$RuntimeUser = 'eisc_app',
+    [string]$RuntimeGroup = 'eisc_runtime',
+    [string]$AgencyId = 'EISC-LOCAL',
+    [string]$WorkerActorId = 'LOCAL-WORKER-001',
     [string]$MigrationPath = (Join-Path $PSScriptRoot '..\local-runtime\database-migrations.sql')
 )
 
 $ErrorActionPreference = 'Stop'
 $identifierPattern = '^[a-z_][a-z0-9_]*$'
-foreach ($identifier in @($Database, $AdminUser, $RuntimeUser)) {
+foreach ($identifier in @($Database, $AdminUser, $RuntimeUser, $RuntimeGroup)) {
     if ($identifier -notmatch $identifierPattern) {
         throw "PostgreSQL identifier is not allowed: $identifier"
     }
@@ -45,12 +48,33 @@ try {
         & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "CREATE ROLE $RuntimeUser LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '$sqlPassword';"
     }
     if ($LASTEXITCODE -ne 0) { throw 'Runtime role provisioning failed.' }
-    $migrationSql = [IO.File]::ReadAllText($MigrationPath)
-    if ($migrationSql.Length -gt 0 -and $migrationSql[0] -eq [char]0xFEFF) {
-        $migrationSql = $migrationSql.Substring(1)
+    $groupExists = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$RuntimeGroup';"
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to query PostgreSQL runtime group.' }
+    if ($groupExists -notcontains '1') {
+        & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "CREATE ROLE $RuntimeGroup NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;"
+    } else {
+        & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "ALTER ROLE $RuntimeGroup NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;"
     }
-    $migrationSql | & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1
-    if ($LASTEXITCODE -ne 0) { throw 'EISC database migration failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime group provisioning failed.' }
+    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c "GRANT $RuntimeGroup TO $RuntimeUser;"
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime group membership provisioning failed.' }
+    $grantPath = Join-Path $PSScriptRoot '..\sql\provision-runtime-role.sql'
+    if (-not (Test-Path -LiteralPath $grantPath)) { throw "Runtime grant file was not found: $grantPath" }
+    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -f $grantPath
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime grant provisioning failed.' }
+    $workerPersonId = "$WorkerActorId-PERSON"
+    $workerSql = "INSERT INTO agency (id, agency_id, name, iana_tz, singleton, created_by, created_at) VALUES ('$AgencyId', '$AgencyId', 'EISC local agency', 'America/New_York', true, 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (id) DO NOTHING; INSERT INTO person (agency_id, id, kind, verified_identity, display_name, created_by, created_at) VALUES ('$AgencyId', '$workerPersonId', 'staff', true, 'EISC workflow worker', 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING; INSERT INTO user_account (agency_id, id, person_id, username, roles, disabled_at, created_by, created_at) VALUES ('$AgencyId', '$WorkerActorId', '$workerPersonId', 'eisc-native-worker', ARRAY['workflow_worker'], clock_timestamp(), 'WINDOWS-NATIVE', clock_timestamp()) ON CONFLICT (agency_id, id) DO NOTHING;"
+    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -c $workerSql
+    if ($LASTEXITCODE -ne 0) { throw 'Worker system identity provisioning failed.' }
+    $migrationTable = & $psql -h 127.0.0.1 -U $AdminUser -d $Database -tAc "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = '__EFMigrationsHistory';"
+    if ($LASTEXITCODE -ne 0 -or $migrationTable -notcontains '1') {
+        $migrationSql = [IO.File]::ReadAllText($MigrationPath)
+        if ($migrationSql.Length -gt 0 -and $migrationSql[0] -eq [char]0xFEFF) {
+            $migrationSql = $migrationSql.Substring(1)
+        }
+        $migrationSql | & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1
+        if ($LASTEXITCODE -ne 0) { throw 'EISC database migration failed.' }
+    }
 }
 finally {
     Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
