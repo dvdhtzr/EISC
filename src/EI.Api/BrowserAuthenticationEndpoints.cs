@@ -106,7 +106,9 @@ internal static class BrowserAuthenticationEndpoints
             new ScopedEventRepository(connectionString, agency));
 
         var browserContexts =
-            new BrowserCallContextAuthenticator(authentication);
+            new BrowserCallContextAuthenticator(
+                authentication,
+                configuration.GetValue<bool>("DemoMode"));
 
         var admission = new SemaphoreSlim(2, 2);
 
@@ -248,6 +250,19 @@ internal static class BrowserAuthenticationEndpoints
             "/api/auth/session",
             async (HttpContext http) =>
             {
+                if (configuration.GetValue<bool>("DemoMode"))
+                {
+                    return Results.Ok(new
+                    {
+                        actorId = "DEMO-OPERATOR",
+                        agencyId = agency,
+                        roles = new[] { "coordinator", "supervisor", "biller" },
+                        csrfToken = "demo-csrf",
+                        aiEnabled = false,
+                        dataMode
+                    });
+                }
+
                 var csrf = Csrf(http);
 
                 var account =

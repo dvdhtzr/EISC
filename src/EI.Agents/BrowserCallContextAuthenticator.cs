@@ -3,7 +3,8 @@ using EI.Data.Authentication;
 namespace EI.Agents;
 
 public sealed class BrowserCallContextAuthenticator(
-    BrowserAuthenticationRepository authentication)
+    BrowserAuthenticationRepository authentication,
+    bool demoMode = false)
 {
     public async Task<CallContext> AuthenticateAsync(
         string? sessionToken,
@@ -29,6 +30,15 @@ public sealed class BrowserCallContextAuthenticator(
         if (!Enum.IsDefined(purpose))
             throw new UnauthorizedAccessException(
                 "Unsupported execution purpose.");
+
+        if (demoMode)
+        {
+            var demo = new CallContext(
+                "EISC-LOCAL", "DEMO-OPERATOR",
+                ["coordinator", "supervisor", "biller"], purpose);
+            _ = demo.Require(purpose);
+            return demo;
+        }
 
         var account = await authentication.ValidateAsync(
             sessionToken, csrfToken, mutation,
