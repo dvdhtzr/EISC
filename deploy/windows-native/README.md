@@ -15,6 +15,7 @@ WN4 lifecycle commands:
 - `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.
 - `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
 - `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
+- `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
 
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
