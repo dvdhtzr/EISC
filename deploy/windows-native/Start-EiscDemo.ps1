@@ -15,6 +15,8 @@ if (-not (Test-Path (Join-Path $webRoot 'index.html'))) {
     throw "Browser assets are missing. Run: cd web; npm ci; npm run build"
 }
 New-Item -ItemType Directory -Force -Path $RuntimeDirectory | Out-Null
+dotnet build (Join-Path $repo 'src\EI.sln') -c Debug --nologo -v minimal
+if ($LASTEXITCODE -ne 0) { throw 'The EISC solution build failed; demo was not started.' }
 
 $serverPassword = [Guid]::NewGuid().ToString('N')
 $serverPfx = Join-Path $RuntimeDirectory 'demo-server.pfx'
@@ -34,9 +36,9 @@ try {
     Remove-Item "Cert:\CurrentUser\My\$($server.Thumbprint)" -Force -ErrorAction SilentlyContinue
 }
 
-& (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId
+& (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId -NoBuild
 $connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
-$arguments = @('run','--project',$apiProject,'--no-launch-profile','--',
+$arguments = @('run','--project',$apiProject,'--no-launch-profile','--no-build','--',
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
     "--Api:ServerCertificatePath=$serverPfx", "--Api:ServerCertificatePassword=$serverPassword",
     "--Api:ClientBindingsPath=$bindings", '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",

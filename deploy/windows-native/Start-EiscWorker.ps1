@@ -4,7 +4,8 @@ param(
     [string]$AgencyId = 'EISC-LOCAL',
     [string]$WorkerActorId = 'LOCAL-WORKER-001',
     [string]$WorkerProject = (Join-Path $PSScriptRoot '..\..\src\EI.Worker\EI.Worker.csproj'),
-    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime')
+    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
+    [switch]$NoBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,8 +20,9 @@ if ($existing -and (Get-Process -Id ([int]$existing) -ErrorAction SilentlyContin
     throw "EISC worker is already running with PID $existing."
 }
 
-$arguments = @(
-    'run', '--project', $WorkerProject, '--no-launch-profile', '--'
+$arguments = @('run', '--project', $WorkerProject, '--no-launch-profile')
+if ($NoBuild) { $arguments += '--no-build' }
+$arguments += @('--'
     "--ConnectionStrings:RuntimeDb=$connection"
     "--Agency:Id=$AgencyId"
     "--Worker:ActorId=$WorkerActorId"
