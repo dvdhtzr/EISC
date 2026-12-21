@@ -176,7 +176,7 @@ internal static class BrowserAuthenticationEndpoints
                     string.Equals(body.Username, "demo", StringComparison.Ordinal) &&
                     body.Password == "demo")
                 {
-                    return Results.Ok(new { challengeToken = "demo-challenge" });
+                    return Results.Ok(new { challengeToken = "demo-complete" });
                 }
 
                 if (!admission.Wait(0))

@@ -36,6 +36,13 @@ export default function Login({ onAuthenticated }: Props) {
           throw new Error('Missing challenge');
         }
 
+        if (result.challengeToken === 'demo-complete') {
+          const session = await readSession();
+          if (!session) throw new Error('Session unavailable');
+          onAuthenticated(session);
+          return;
+        }
+
         setChallenge(result.challengeToken);
       } else {
         await browserRequest('/api/auth/mfa', {
