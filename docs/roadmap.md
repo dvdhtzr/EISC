@@ -582,6 +582,10 @@ M8 is qualified for the native Windows, deterministic, synthetic release scope.
 
 The release does not claim to install PostgreSQL or distribute trusted certificates; those remain operator-provisioned Windows prerequisites.
 
+## Post-M8 product roadmap
+
+The next product-completion phase is defined in [POST_M8_PRODUCT_ROADMAP.md](POST_M8_PRODUCT_ROADMAP.md), with a reusable continuation prompt in [POST_M8_HANDOFF_PROMPT.md](POST_M8_HANDOFF_PROMPT.md). It covers M9-M16: persisted workspace completion, administration, disposable database lifecycle, real operational workflows, production-mode separation, and interactive acceptance.
+
 ---
 
 ## Cross-milestone definition of done
