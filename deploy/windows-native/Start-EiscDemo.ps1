@@ -31,7 +31,7 @@ try {
     Export-PfxCertificate -Cert $client -FilePath $clientPfx -Password $secure | Out-Null
     Import-PfxCertificate -FilePath $clientPfx -CertStoreLocation 'Cert:\CurrentUser\My' -Password $secure | Out-Null
     $pin = ([BitConverter]::ToString($client.GetCertHash()) -replace '-', '').ToLowerInvariant()
-    Set-Content $bindings (ConvertTo-Json @(@{ thumbprint=$pin; actorId='LOCAL-OPERATOR-001' }) -Depth 4) -Encoding utf8
+    Set-Content $bindings (ConvertTo-Json @(@{ sha256=$pin; actorId='LOCAL-OPERATOR-001' }) -Depth 4) -Encoding utf8
 } finally {
     Remove-Item "Cert:\CurrentUser\My\$($server.Thumbprint)" -Force -ErrorAction SilentlyContinue
 }
