@@ -70,7 +70,9 @@ internal static class BrowserApplicationHost
         }
 
         bool HostMatches(HttpContext http) =>
-            http.Request.IsHttps &&
+            (configuration.GetValue<bool>("DemoMode")
+                ? !http.Request.IsHttps
+                : http.Request.IsHttps) &&
             string.Equals(
                 http.Request.Host.Value,
                 origin.Authority,

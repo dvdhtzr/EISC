@@ -34,6 +34,7 @@ public static class ApiHost
             });
 
         var configuration = builder.Configuration;
+        var demoMode = configuration.GetValue<bool>("DemoMode");
 
         if (configuration.GetValue<bool>(
                 "Features:AiEnabled"))
@@ -56,23 +57,17 @@ public static class ApiHost
             builder.Services.AddSingleton(blobStore);
         }
 
-        var serverPath = Required(
-            configuration, "Api:ServerCertificatePath");
-
-        var serverPassword = Required(
-            configuration, "Api:ServerCertificatePassword");
-
-        var bindingsPath = Required(
-            configuration, "Api:ClientBindingsPath");
-
-        var bindings =
-            JsonSerializer.Deserialize<
+        var bindings = demoMode
+            ? new[] { new ClientCertificateBinding(
+                new string('0', 64), "DEMO-OPERATOR") }
+            : JsonSerializer.Deserialize<
                 ClientCertificateBinding[]>(
-                    File.ReadAllText(bindingsPath),
+                    File.ReadAllText(Required(
+                        configuration, "Api:ClientBindingsPath")),
                     new JsonSerializerOptions(
                         JsonSerializerDefaults.Web))
-            ?? throw new InvalidOperationException(
-                "Client certificate bindings are required.");
+                ?? throw new InvalidOperationException(
+                    "Client certificate bindings are required.");
 
         if (bindings.Length == 0)
             throw new InvalidOperationException(
@@ -87,13 +82,13 @@ public static class ApiHost
                   X509KeyStorageFlags.PersistKeySet
                 : X509KeyStorageFlags.EphemeralKeySet;
 
-        var serverCertificate =
+        X509Certificate2? serverCertificate = demoMode ? null :
             X509CertificateLoader.LoadPkcs12FromFile(
-                serverPath,
-                serverPassword,
+                Required(configuration, "Api:ServerCertificatePath"),
+                Required(configuration, "Api:ServerCertificatePassword"),
                 serverKeyStorageFlags);
 
-        if (!serverCertificate.HasPrivateKey)
+        if (!demoMode && !serverCertificate!.HasPrivateKey)
         {
             serverCertificate.Dispose();
 
@@ -123,6 +118,7 @@ public static class ApiHost
             {
                 listener.Protocols = HttpProtocols.Http1;
 
+                if (demoMode) return;
                 listener.UseHttps(https =>
                 {
                     https.ServerCertificate =
@@ -204,12 +200,13 @@ public static class ApiHost
 
         var app = builder.Build();
 
-        app.Lifetime.ApplicationStopped.Register(
-            serverCertificate.Dispose);
+        if (serverCertificate is not null)
+            app.Lifetime.ApplicationStopped.Register(
+                serverCertificate.Dispose);
 
         app.Use(async (http, next) =>
         {
-            if (!http.Request.IsHttps)
+            if (!http.Request.IsHttps && !demoMode)
             {
                 http.Response.StatusCode = 400;
                 return;

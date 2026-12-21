@@ -40,8 +40,7 @@ try {
 $connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
 $arguments = @('run','--project',$apiProject,'--no-launch-profile','--no-build','--',
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
-    "--Api:ServerCertificatePath=$serverPfx", "--Api:ServerCertificatePassword=$serverPassword",
-    "--Api:ClientBindingsPath=$bindings", '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
+    '--DemoMode=true', '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
     '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs",
     "--BrowserAuth:WebRoot=$webRoot")
 $apiLog = Join-Path $RuntimeDirectory 'demo-api.log'
@@ -51,6 +50,5 @@ $api.Id | Set-Content (Join-Path $RuntimeDirectory 'api.pid') -Encoding ascii
 Start-Sleep -Seconds 2
 if ($api.HasExited) { throw "EISC API exited during startup. See $apiError" }
 if ($StartWebDevServer) { Start-Process npm -ArgumentList @('run','dev','--','--host','127.0.0.1') -WorkingDirectory (Join-Path $repo 'web') | Out-Null }
-Write-Output "EISC_DEMO_STARTED API=https://127.0.0.1:$ApiPort/queue"
-Write-Output "EISC_DEMO_CLIENT_CERT_INSTALLED=$($client.Thumbprint)"
-Write-Output 'Open the API URL in Edge and select EISC demo browser if prompted.'
+Write-Output "EISC_DEMO_STARTED API=http://127.0.0.1:$ApiPort/queue"
+Write-Output 'No certificates or browser prompts are required in Demo Mode.'
