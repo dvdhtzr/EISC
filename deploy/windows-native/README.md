@@ -20,6 +20,8 @@ WN4 lifecycle commands:
 - `Install-EiscRelease.ps1`, `Update-EiscRelease.ps1`, and `Rollback-EiscRelease.ps1` provide offline lifecycle operations.
 - `Start-EiscDemo.ps1` starts a local synthetic demo with generated short-lived server/client certificates and the built browser workspace.
 
+Demo Mode credentials are `demo` / `demo`; they are accepted only on the explicit loopback synthetic demo path and have no production meaning.
+
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
 database migration. It intentionally does not install PostgreSQL or generate

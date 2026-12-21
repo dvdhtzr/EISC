@@ -172,6 +172,13 @@ internal static class BrowserAuthenticationEndpoints
             async (HttpContext http,
                    BrowserPasswordBody body) =>
             {
+                if (configuration.GetValue<bool>("DemoMode") &&
+                    string.Equals(body.Username, "demo", StringComparison.Ordinal) &&
+                    body.Password == "demo")
+                {
+                    return Results.Ok(new { challengeToken = "demo-challenge" });
+                }
+
                 if (!admission.Wait(0))
                     return Results.StatusCode(429);
 
@@ -201,6 +208,12 @@ internal static class BrowserAuthenticationEndpoints
             async (HttpContext http,
                    BrowserMfaBody body) =>
             {
+                if (configuration.GetValue<bool>("DemoMode") &&
+                    body.ChallengeToken == "demo-challenge")
+                {
+                    return Results.Ok(new { csrfToken = "demo-csrf" });
+                }
+
                 if (!admission.Wait(0))
                     return Results.StatusCode(429);
 
