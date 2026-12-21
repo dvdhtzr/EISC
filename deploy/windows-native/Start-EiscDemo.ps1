@@ -30,7 +30,7 @@ try {
     Export-PfxCertificate -Cert $server -FilePath $serverPfx -Password $secure | Out-Null
     Export-PfxCertificate -Cert $client -FilePath $clientPfx -Password $secure | Out-Null
     Import-PfxCertificate -FilePath $clientPfx -CertStoreLocation 'Cert:\CurrentUser\My' -Password $secure | Out-Null
-    $pin = ([BitConverter]::ToString($client.GetCertHash()) -replace '-', '').ToLowerInvariant()
+    $pin = ([BitConverter]::ToString($client.GetCertHash([Security.Cryptography.HashAlgorithmName]::SHA256)) -replace '-', '').ToLowerInvariant()
     Set-Content $bindings (ConvertTo-Json @(@{ sha256=$pin; actorId='LOCAL-OPERATOR-001' }) -Depth 4) -Encoding utf8
 } finally {
     Remove-Item "Cert:\CurrentUser\My\$($server.Thumbprint)" -Force -ErrorAction SilentlyContinue
@@ -48,6 +48,8 @@ $apiLog = Join-Path $RuntimeDirectory 'demo-api.log'
 $apiError = Join-Path $RuntimeDirectory 'demo-api-error.log'
 $api = Start-Process dotnet -ArgumentList $arguments -WorkingDirectory $repo -RedirectStandardOutput $apiLog -RedirectStandardError $apiError -PassThru
 $api.Id | Set-Content (Join-Path $RuntimeDirectory 'api.pid') -Encoding ascii
+Start-Sleep -Seconds 2
+if ($api.HasExited) { throw "EISC API exited during startup. See $apiError" }
 if ($StartWebDevServer) { Start-Process npm -ArgumentList @('run','dev','--','--host','127.0.0.1') -WorkingDirectory (Join-Path $repo 'web') | Out-Null }
 Write-Output "EISC_DEMO_STARTED API=https://127.0.0.1:$ApiPort/queue"
 Write-Output "EISC_DEMO_CLIENT_CERT_INSTALLED=$($client.Thumbprint)"
