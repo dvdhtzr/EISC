@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$RuntimePassword,
-    [int]$ApiPort = 8443,
+    [int]$ApiPort = 5080,
     [string]$AgencyId = 'EISC-LOCAL',
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
     [switch]$StartWebDevServer
