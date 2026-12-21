@@ -47,4 +47,5 @@ The first native blob-store implementation is now present in
 provisioning. The WN2 provisioning entry point is now
 `deploy/windows-native/Initialize-EiscPostgres.ps1`. WN6 native runtime,
 browser, air-gap and backup evidence has passed. WN7 removal of obsolete
-Docker/Linux deployment artifacts is in progress.
+Docker/Linux deployment artifacts is complete; the native Windows path is
+release-ready.

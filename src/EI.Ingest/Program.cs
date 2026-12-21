@@ -74,6 +74,7 @@ internal static class Program
               evaluation-source-review - record one immutable source-specific finding
               evaluation-team-conclusion - record one immutable human team conclusion
               evaluation-packet-receipt - record an explicit manual transfer or return receipt
+              corpus-verify-and-install - verify and install an offline signed corpus bundle
 
             Credentials are requested interactively.
             Never supply credentials as command arguments.
@@ -85,6 +86,36 @@ internal static class Program
             This tool does not submit a packet, close a task,
             transmit a document externally or process AI jobs.
             """);
+    }
+
+    private static async Task<int> CorpusInstallAsync()
+    {
+        var manifestPath = Ask("Manifest path: ");
+        var signaturePath = Ask("Signature path: ");
+        var publicKeyPath = Ask("ECDSA public key path: ");
+        var filesRoot = Ask("Corpus files root: ");
+        var blobRoot = Ask("Native blob root: ");
+
+        var manifest = await File.ReadAllBytesAsync(manifestPath);
+        var signature = await File.ReadAllBytesAsync(signaturePath);
+        var publicKey = await File.ReadAllBytesAsync(publicKeyPath);
+        using var document = System.Text.Json.JsonDocument.Parse(manifest);
+        var files = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
+        foreach (var entry in document.RootElement.GetProperty("files").EnumerateArray())
+        {
+            var relative = entry.GetProperty("path").GetString()
+                ?? throw new InvalidDataException("Corpus manifest path is missing.");
+            var full = Path.GetFullPath(Path.Combine(filesRoot, relative));
+            var root = Path.GetFullPath(filesRoot) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Corpus file escapes the bundle root.");
+            files.Add(relative, await File.ReadAllBytesAsync(full));
+        }
+
+        var result = await new OfflineCorpusInstaller(new WindowsFileBlobStore(blobRoot))
+            .InstallAsync(manifest, signature, publicKey, files);
+        Console.WriteLine($"M6_CORPUS_INSTALL_PASS bundle={result.BundleId} version={result.Version} files={result.Files.Length}");
+        return 0;
     }
 
     private static async Task<int> StaffingReviewAsync()
@@ -616,6 +647,8 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "corpus-verify-and-install")
+            return await CorpusInstallAsync();
         if (args.Length==1 && args[0] is ("coverage-candidates" or "coverage-inspect" or "coverage-propose" or "coverage-activate" or "coverage-reassign"))
             return await CoverageOperatorAsync(args[0]);
         if (args.Length==1 && args[0]=="referral-identity-review")

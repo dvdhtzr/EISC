@@ -4,6 +4,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="..\..\tests\acceptance\M6D_Synthetic_NYC_PolicyPack.json">
+      <Link>seed\M6D_Synthetic_NYC_PolicyPack.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
     <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
     <ProjectReference Include="..\EI.Ingest\EI.Ingest.csproj" />

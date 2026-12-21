@@ -1,0 +1,17 @@
+{
+  "jurisdiction": "NYC-NY",
+  "version": "synthetic-2026.1",
+  "effective_from": "2026-01-01",
+  "effective_to": null,
+  "source_bundle_id": "M6D-SYNTHETIC-POLICY-001",
+  "synthetic_only": true,
+  "rules": {
+    "intake.referral.day45": "referral_deadline_day45",
+    "evaluation.consent.scope": "explicit_scoped_verified_consent",
+    "evaluation.eligibility.evidence": "signed_verified_health_evidence",
+    "service.authorization.change": "approved_effective_authorization_change",
+    "billing.service.eligibility": "verified_service_billing_prerequisites",
+    "billing.revenue.calculation": "dated_rate_and_unit_calculation",
+    "transition.readiness": "transition_window_and_opt_out_rules"
+  }
+}

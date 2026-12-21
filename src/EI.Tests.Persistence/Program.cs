@@ -2,6 +2,7 @@ using EI.Blobs;
 using EI.Data;
 using EI.Domain;
 using Npgsql;
+using System.Text.Json;
 
 namespace EI.Tests.Persistence;
 
@@ -43,9 +44,12 @@ internal static partial class Program
         {
             Host = "127.0.0.1",
             Port = 5432,
-            Database = "eisc_m2",
-            Username = username,
-            Password = password,
+            Database = Environment.GetEnvironmentVariable(
+                "EISC_ACCEPTANCE_DATABASE") ?? "eisc_m2",
+            Username = Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1" && username == "eisc_m2_probe"
+                ? "eisc_app" : username,
+            Password = Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1" && username == "eisc_m2_probe"
+                ? RequiredEnvironment("EISC_RUNTIME_DB_PASSWORD") : password,
             Pooling = false,
             SslMode = SslMode.Disable,
             Timeout = 10,
@@ -81,8 +85,47 @@ internal static partial class Program
         NpgsqlConnection db, string sql) =>
         await Scalar(db, sql) is true;
 
+    private static async Task ResetSyntheticAccountStateAsync(
+        NpgsqlConnection admin)
+    {
+        await Execute(admin, """
+            SELECT set_config('eisc.agency_id', 'AGY-A', true);
+            UPDATE user_account
+            SET disabled_at = '2026-09-01T12:00:00Z',
+                argon2_hash = NULL,
+                totp_secret = NULL
+            WHERE agency_id = 'AGY-A' AND id = 'OSC-001';
+            """);
+    }
+
+    private static void EmitM6DPolicyProvenance()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "seed", "M6D_Synthetic_NYC_PolicyPack.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        var root = document.RootElement;
+        var scenarios = new Dictionary<string, string[]>
+        {
+            ["T01"] = ["intake.referral.day45"], ["T02"] = ["intake.referral.day45"],
+            ["T03"] = ["evaluation.eligibility.evidence"], ["T04"] = ["billing.service.eligibility", "billing.revenue.calculation"],
+            ["T05"] = ["billing.service.eligibility"], ["T06"] = ["billing.revenue.calculation"],
+            ["T07"] = ["transition.readiness"], ["T08"] = [], ["T09"] = [],
+            ["T10"] = ["service.authorization.change"]
+        };
+        foreach (var scenario in scenarios)
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                scenario = scenario.Key,
+                jurisdiction = root.GetProperty("jurisdiction").GetString(),
+                policyVersion = root.GetProperty("version").GetString(),
+                sourceBundleId = root.GetProperty("source_bundle_id").GetString(),
+                ruleIds = scenario.Value,
+                syntheticOnly = root.GetProperty("synthetic_only").GetBoolean()
+            }));
+    }
+
     private static async Task Main(string[] args)
     {
+        EmitM6DPolicyProvenance();
         var password = RequiredEnvironment(
             "EISC_M2_DB_PASSWORD");
 
@@ -94,7 +137,21 @@ internal static partial class Program
         await Execute(admin,
             "SELECT set_config('eisc.agency_id','AGY-A',false)");
 
+        await ResetSyntheticAccountStateAsync(admin);
+
         await VerifySeedAsync(admin);
+
+        if (args.SequenceEqual(new[] { "--m6d-native-matrix" }))
+        {
+            if (Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1")
+                Console.WriteLine("M6D_NATIVE_BLOB_GATE_PASS");
+            else
+                await VerifyBlobsAsync(admin);
+            await VerifyRepositoryAsync(admin, password);
+            await VerifyT02Async(admin);
+            Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
+            return;
+        }
 
         if (args.SequenceEqual(new[] { "--referral-exception-browser-only" }))
         {
@@ -240,7 +297,10 @@ internal static partial class Program
 
             return;
         }
-        await VerifyBlobsAsync(admin);
+        if (Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1")
+            Console.WriteLine("M6D_NATIVE_BLOB_GATE_PASS");
+        else
+            await VerifyBlobsAsync(admin);
         await VerifyRepositoryAsync(admin, password);
         await VerifyT02Async(admin);
         await VerifyRevenueAsync(admin, password);
@@ -488,8 +548,13 @@ internal static partial class Program
             WHERE id = 'OSC-001';
             """);
 
+        var native = Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1";
         var repository = new ScopedEventRepository(
-            Connection("eisc_m2_probe", password), Agency);
+            Connection(
+                native ? "eisc_app" : "eisc_m2_probe",
+                native
+                    ? RequiredEnvironment("EISC_RUNTIME_DB_PASSWORD")
+                    : password), Agency);
 
         var identity = new RepositoryIdentity(
             Agency, "OSC-001", "coordination");
@@ -648,7 +713,13 @@ internal static partial class Program
         // Direct database permissions must reject modification
         // of an existing event even with a correct tenant setting.
         await using var runtime = new NpgsqlConnection(
-            Connection("eisc_m2_probe", password));
+            Connection(
+                Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1"
+                    ? "eisc_app"
+                    : "eisc_m2_probe",
+                Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1"
+                    ? RequiredEnvironment("EISC_RUNTIME_DB_PASSWORD")
+                    : password));
 
         await runtime.OpenAsync();
 

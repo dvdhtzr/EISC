@@ -11,12 +11,13 @@ Companion to [`spec.md`](spec.md). Every milestone is one feature branch and one
 | M2 | Data layer, bi-temporal store, DEMO-001 seed | `claude/m2-data` | **Accepted and closed (#6)** |
 | M3 | Billing and revenue cycle | `claude/m3-billing` | **Accepted and closed (#8)** |
 | M4 | Microsoft Agent Framework wiring (no LLM) | `claude/m4-maf` | **Accepted and closed (#10)** |
-| M5 | Complete deterministic operational workflows | `claude/m5-ui` | Expanded scope approved; implementation and final acceptance pending |
-| M6 | Signed offline corpus and AI drafting against local Ollama | `claude/m6-drafting` | Not started |
+| M5 | Complete deterministic operational workflows | `claude/m5-ui` | **Complete and qualified** |
+| M6 | Optional AI drafting against local Ollama | `claude/m6-drafting` | **Deferred; AI remains disabled** |
 | M7 | Audit export, retention, parent inspection | `claude/m7-audit` | Not started |
 | M8 | Packaging, backup and air-gap release bundle | `claude/m8-release` | Not started |
-| W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Implementation started: W1.2 air-gap harness |
-| WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | WN6 qualified; WN7 Linux/Docker removal in progress |
+| W1 | Windows-only platform migration and requalification | `codex/windows-only-platform` | Superseded by native Windows rewrite |
+| WN | Native Windows deployment rewrite | `codex/windows-native-rewrite` | **Complete and release-ready** |
+| M6-D | Deterministic jurisdiction policy orchestration | `codex/deterministic-policy-packs` | **In progress: policy adapters implemented** |
 
 ## Acceptance-test coverage by milestone
 
@@ -442,8 +443,8 @@ verification passed at the accepted M4 main commit.
 The coordinated [M5 implementation plan](M5_IMPLEMENTATION_PLAN.md)
 defines the product experience, secure browser foundation,
 operational workflows and consolidated qualification.
-M5 is not yet accepted. Original acceptance criteria,
-M4 regression gates and the M6 AI boundary remain unchanged.
+M5 is accepted. Its deterministic workflows, browser walkthrough,
+regression gates and Windows-native qualification are complete.
 The original 28-page product brief was recovered and reviewed
 in full, including the original screen designs and exceptions.
 Its interactive walkthrough remains an acceptance dependency.
@@ -467,7 +468,9 @@ The expansion does not authorize external system integrations,
 real clinical approvals, actual financial execution, production
 data processing or AI enablement.
 
-M6, M7 and M8 retain their previously approved responsibilities.
+The original AI-focused M6 is deferred. M6-D is the active deterministic
+successor: policy packs, effective-date selection, explainable rule adapters
+and jurisdiction-neutral orchestration. M7 and M8 remain future milestones.
 
 
 **Branch:** `claude/m5-ui`
@@ -483,7 +486,7 @@ M6, M7 and M8 retain their previously approved responsibilities.
 - Lighthouse offline run shows no third-party requests.
 - Playwright smoke test records the four screens and fails on any outbound request.
 
-## M6 — AI drafting against local Ollama
+## M6 — Optional AI drafting against local Ollama (deferred)
 
 **Branch:** `claude/m6-drafting`
 
@@ -507,6 +510,19 @@ indexing qualification.
 Model-facing MAF function tools are required for the
 authorized drafting path. They must not acquire independent
 authority to write clinical or financial records.
+
+## M6-D — Deterministic jurisdiction policy orchestration
+
+M6-D replaces AI enablement as the active next step. It maps the Product
+Design and Review Guide workflows to versioned jurisdiction policy packs and
+existing deterministic calculators. Implemented adapters cover referral
+deadlines, consent, eligibility evidence, authorization changes, transition
+scheduling and billing claim intake. Each result carries rule, jurisdiction,
+policy-version and source-bundle provenance. AI remains disabled.
+
+Remaining work is scenario mapping and review-guide requalification. The
+roadmap documentation should be revisited after that evidence pass to record
+the final deterministic scorecard.
 
 **Scope:**
 - Ollama pulls pinned digests of `llama3.1:8b-instruct` and `nomic-embed-text` at install time (not runtime).
