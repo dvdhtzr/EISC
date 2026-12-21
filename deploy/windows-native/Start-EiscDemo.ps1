@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$apiProject = Join-Path $repo 'src\EI.Api\EI.Api.csproj'
+$apiDll = Join-Path $repo 'src\EI.Api\bin\Debug\net9.0\EI.Api.dll'
 $webRoot = Join-Path $repo 'web\dist'
 if (-not (Test-Path (Join-Path $webRoot 'index.html'))) {
     throw "Browser assets are missing. Run: cd web; npm ci; npm run build"
@@ -43,7 +43,7 @@ try {
 
 & (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId -NoBuild
 $connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
-$arguments = @('run','--project',$apiProject,'--no-launch-profile','--no-build','--',
+$arguments = @($apiDll,
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
     '--DemoMode=true', '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
     '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs",
