@@ -79,7 +79,8 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
     } catch (failure) {
       if (sequence !== latest.current) return;
 
-      if (failure instanceof ApiError && failure.status === 401) {
+      if (failure instanceof ApiError && failure.status === 401 &&
+          session.dataMode !== 'synthetic') {
         onSessionExpired();
       } else {
         setError(failure instanceof ApiError && failure.status === 403
