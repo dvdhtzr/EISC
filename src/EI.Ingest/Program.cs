@@ -60,6 +60,7 @@ internal static class Program
               decision-authority-review - independently inspect authority evidence
               intake-milestone-review - independently inspect an exact intake report
               intake-reconciliation - independently review corrected closed-milestone evidence
+              stage-evidence-review - independently register first-visit, health, opt-out, CPSE notification or EI closure evidence
               referral-exception-review - independently review exact referral exception evidence
               coverage-candidates - inspect exact case planning facts
               coverage-inspect - inspect an exact historical proposal
@@ -465,6 +466,97 @@ internal static class Program
         }
     }
 
+    private static async Task<int> StageEvidenceReviewAsync()
+    {
+        if (Console.IsInputRedirected || Console.IsOutputRedirected)
+            return 2;
+
+        try
+        {
+            if (Ask("Protected environment confirmed? Type YES: ")!="YES")
+                return 2;
+
+            var host=Ask("Local database host: ");
+
+            if (host is not ("db" or "localhost" or "127.0.0.1"))
+                throw new ArgumentException("Local database required.");
+
+            var settings=new NpgsqlConnectionStringBuilder
+            {
+                Host=host,
+                Port=int.Parse(Ask("Database port: ")),
+                Database=Ask("Database name: "),
+                Username=Ask("Dedicated independent reviewer login: "),
+                Password=Secret("Database password: "),
+                Pooling=false,
+                IncludeErrorDetail=false
+            };
+
+            using var store=new LocalBlobStore(
+                new Uri(Ask("Local native blob endpoint URL: "),UriKind.Absolute),
+                Secret("Restricted object-store access key: "),
+                Secret("Restricted object-store secret key: "));
+
+            var client=new PacketDocumentClient(
+                settings.ConnectionString,store);
+
+            var caseId=Ask("Case ID: ");
+
+            Console.WriteLine("""
+                Evidence classifications:
+                  verified_first_visit        - a completed first therapy visit
+                  signed_health_evidence      - signed health evidence was received
+                  written_opt_out             - the family's written CPSE notification opt-out
+                  verified_cpse_notification  - CPSE was actually notified
+                  verified_ei_closure         - EI closure was explicitly approved
+                """);
+
+            var kind=Ask("Classification: ");
+            var firstVisit=kind=="verified_first_visit";
+            var serviceId=firstVisit ? Ask("Exact service ID: ") : null;
+            var id=Ask("Request ID (blank for new): ");
+            if (id.Length==0) id=Guid.NewGuid().ToString("N");
+            var version=int.Parse(Ask("Expected previous review version (0 if none): "),System.Globalization.CultureInfo.InvariantCulture);
+            Console.WriteLine("Retain request ID: "+id);
+            var original=Ask("Protected original evidence: ");
+            var copy=Ask("New protected inspection copy: ");
+            var verified=false;
+            await client.ReviewStageEvidenceAsync(caseId,kind,serviceId,id,version,original,copy,(target,hash)=>
+            {
+                Console.WriteLine(target);
+                Console.WriteLine("Source SHA256: "+hash);
+                Console.WriteLine("Inspect the protected copy using an approved offline viewer. Confirm the child, the exact classification and the actual occurrence time from the document. Do not infer missing evidence. If a registration is already shown, VERIFY replaces it.");
+                static DateTimeOffset ParseSourceTime(string time)
+                {
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$"))
+                        throw new ArgumentException("Explicit source timestamp offset required.");
+                    return DateTimeOffset.Parse(time,System.Globalization.CultureInfo.InvariantCulture);
+                }
+                var decision=Ask("Type VERIFY or REJECT: ");
+                if (decision=="REJECT") return new StageEvidenceDecision("rejected",Ask("Independent finding: "));
+                if (decision!="VERIFY") throw new OperationCanceledException();
+                verified=true;
+                return new StageEvidenceDecision("verified",Ask("Independent finding (shown in the case history): "),
+                    ParseSourceTime(Ask(firstVisit ? "Actual visit start (ISO 8601 with offset): " : "Actual occurrence time (ISO 8601 with offset): ")),
+                    firstVisit ? ParseSourceTime(Ask("Actual visit end (ISO 8601 with offset): ")) : null);
+            });
+            Console.WriteLine("Independent evidence review recorded: "+id);
+            if (verified) Console.WriteLine("Evidence ID for the coordinator: "+PacketDocumentClient.StageEvidenceId(id));
+            Console.WriteLine("No task or case closed. The assigned coordinator completes that separately.");
+            return 0;
+        }
+        catch (PostgresException error)
+        {
+            Console.Error.WriteLine("Evidence review not confirmed. SQLSTATE: "+error.SqlState);
+            return 1;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine("Evidence review not confirmed: "+error.GetType().Name);
+            return 1;
+        }
+    }
+
     private static async Task<int> ReferralExceptionReviewAsync()
     {
         if (Console.IsInputRedirected || Console.IsOutputRedirected)
@@ -659,6 +751,8 @@ internal static class Program
             return await IntakeMilestoneReviewAsync(reconciliation:true);
         if (args.Length==1 && args[0]=="intake-milestone-review")
             return await IntakeMilestoneReviewAsync();
+        if (args.Length==1 && args[0]=="stage-evidence-review")
+            return await StageEvidenceReviewAsync();
         if (args.Length==1 && args[0]=="decision-authority-review")
             return await DecisionAuthorityReviewAsync();
         if (args.Length==1 && args[0]=="papone-signing-review")

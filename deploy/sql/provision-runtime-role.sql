@@ -311,6 +311,12 @@ GRANT EXECUTE ON FUNCTION eisc_intake_review_source(text,text,text),
     eisc_intake_review_decide(text,text,text,text,integer,text,text,bigint,text,text,text)
 TO eisc_packet_operator;
 
+-- Closure evidence: registered only through the independent operator functions.
+REVOKE ALL ON stage_evidence_review FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_stage_evidence_source(text,text,text),
+    eisc_stage_evidence_decide(text,text,text,text,integer,text,text,bigint,text,text,text,timestamptz,timestamptz)
+TO eisc_packet_operator;
+
 -- R3.4C2B3A: uniqueness claims are maintained only by the receipt trigger.
 REVOKE ALL ON task_close_event_claim FROM eisc_runtime,eisc_packet_operator;
 
