@@ -31,11 +31,10 @@ These statuses are the ones recorded in [docs/roadmap.md](docs/roadmap.md).
 "Complete" refers to synthetic, deterministic qualification. It is not approval
 for production data, real claims or real payments.
 
-**CI is currently failing on `main`.** In the
-[run for `120e1fd`](https://github.com/dvdhtzr/EISC/actions/runs/50829589800)
-the .NET build, web build, unit tests (306 passed) and integration tests
-succeeded, but the mutation gate in the unit job reported a 76.3158% kill rate
-against the required 80%.
+CI evidence for the current code: the
+[run for `6aee52b`](https://github.com/dvdhtzr/EISC/actions/runs/51145931447)
+passed all four Windows jobs, with 370 unit tests, 252 integration tests (2 skipped)
+and an 82.7012% mutation kill rate against the required 80%.
 
 M0 acceptance evidence: [PR #2](https://github.com/dvdhtzr/EISC/pull/2) and [all six passing CI jobs](https://github.com/dvdhtzr/EISC/actions/runs/48978775680).
 
@@ -197,10 +196,9 @@ These are recorded here rather than resolved by assumption:
   of the same file and [M5_FINAL_CLOSEOUT.md](docs/M5_FINAL_CLOSEOUT.md) say the R4
   demonstration and R5 final qualification are still pending. No separate R4 or R5
   evidence record is in `docs`.
-- **M8 gates.** The roadmap calls the unit and integration suites release gates and
-  requires green CI, but the mutation gate also failed in the
-  M8 closing commit's CI run (`8fbfd45`). The roadmap's required `air-gap` and
-  `compose-config` jobs no longer exist.
+- **M8 gates.** The roadmap requires green CI, but the mutation gate failed in the M8
+  closing commit's CI run (`8fbfd45`). It has passed on `main` since `6aee52b`. The
+  roadmap's required `air-gap` and `compose-config` jobs no longer exist.
 - **M7 and M8 scope.** The roadmap's original criteria include an indexed PDF export, a
   signed release archive and encrypted backups. The scorecards and scripts describe JSONL
   with a manifest, an unsigned ZIP with checksums, and plain database and blob backups.
