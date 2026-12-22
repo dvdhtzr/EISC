@@ -84,15 +84,26 @@ internal static partial class Program
             await using var probe=new NpgsqlConnection(Connection("eisc_m2_probe",password));
             await probe.OpenAsync();
             await Execute(probe,"SELECT set_config('eisc.agency_id','AGY-A',false)");
-            try
+            // The packet task needs its own review; any other task meets the consumed event.
+            await Execute(admin,$"""
+                INSERT INTO task(agency_id,id,case_id,kind,owner_id,due_at,deadline_basis,status,created_by,created_at)
+                VALUES ('AGY-A','R34-COMBINED-FOLLOWUP','{caseId}','coordinator_followup','OSC-001',
+                    clock_timestamp(),'Synthetic incompatible task','open','TEST',clock_timestamp());
+                """);
+            foreach (var (task,message) in new[] {
+                (ordinary,"Exact independent intake review required"),
+                ("R34-COMBINED-FOLLOWUP","Completion event slot already consumed") })
             {
-                await Execute(probe,$"""
-                    INSERT INTO task_close_receipt(agency_id,id,case_id,task_id,event_id,actor_id,request_hash,result_json,created_by,created_at)
-                    VALUES ('AGY-A',repeat('c',64),'{caseId}','{ordinary}','{eventId}','OSC-001',repeat('d',64),jsonb_build_object(),'OSC-001',clock_timestamp());
-                    """);
-                throw new InvalidOperationException("Shared event accepted for incompatible task.");
+                try
+                {
+                    await Execute(probe,$"""
+                        INSERT INTO task_close_receipt(agency_id,id,case_id,task_id,event_id,actor_id,request_hash,result_json,created_by,created_at)
+                        VALUES ('AGY-A',repeat('c',64),'{caseId}','{task}','{eventId}','OSC-001',repeat('d',64),jsonb_build_object(),'OSC-001',clock_timestamp());
+                        """);
+                    throw new InvalidOperationException("Shared event accepted for incompatible task.");
+                }
+                catch(PostgresException e) when(e.SqlState=="23514" && e.MessageText==message) { }
             }
-            catch(PostgresException e) when(e.SqlState=="23514" && e.MessageText=="Completion event slot already consumed") { }
             Check(await True(admin,$"""
                 SELECT NOT has_table_privilege('eisc_runtime','task_close_event_claim','INSERT')
                     AND NOT has_table_privilege('eisc_runtime','task_close_event_claim','UPDATE')

@@ -81,7 +81,10 @@ internal static partial class Program
         Check(await True(admin,"SELECT eisc_verify_audit_chain()"),"Intake completion audit invalid.");
         Console.WriteLine("M5_R34C2A_REVIEWED_COMPLETION_ORIGINAL_CLOCK_PASS");
         var closed = (await repository.ReadCoordinatorCaseAsync(identity,caseId)).IntakeCompletion!;
-        Check(closed.Length==2 && closed.All(x=>x.Status=="closed_historical" && x.ReadyEventIds.Length==0),
+        Check(closed.Count(x=>x.TaskId==contactTask || x.TaskId==appointmentTask)==2 &&
+            closed.Where(x=>x.TaskId==contactTask || x.TaskId==appointmentTask)
+                .All(x=>x.Status=="closed_historical" && x.ReadyEventIds.Length==0),
             "Closed task offered for another closure.");
+        await VerifyM5ReferralMilestonesAsync(admin,password,store,repository,identity);
     }
 }
