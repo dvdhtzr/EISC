@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { ApiError } from '../auth';
+import { ApiError, demoSetupMessage } from '../auth';
 import type { Session } from '../auth';
 import {
   PageHeading, Panel, Notice,
@@ -94,21 +94,6 @@ export default function Queue() {
     setSnapshot(null);
     setError('');
 
-    if (session.dataMode === 'synthetic') {
-      setSnapshot({
-        knownAt: '2026-10-26T13:00:00Z',
-        timeZone: 'America/New_York',
-        attention: [{ caseId: 'DEMO-001', serviceId: 'SVC-SPCH-001', kind: 'first_visit', priority: 'review', dueOn: '2026-10-28', recordedOwnerId: null, reviewOwnerId: null, reviewRoutingStatus: null }],
-        cases: [{ caseId: 'DEMO-001', childName: 'Maya Example', referralDate: '2026-09-01', status: 'open' }],
-        tasks: [
-          { taskId: 'TASK-SPCH-FIRST', caseId: 'DEMO-001', serviceId: 'SVC-SPCH-001', kind: 'confirm_first_visit', dueAt: '2026-10-28T17:00:00Z', deadlineBasis: 'first_visit', status: 'open', priority: 'review' },
-          { taskId: 'TASK-HEALTH', caseId: 'DEMO-001', serviceId: null, kind: 'obtain_signed_health_evidence', dueAt: '2026-10-30T17:00:00Z', deadlineBasis: 'missing_evidence', status: 'open', priority: 'due_soon' }
-        ]
-      });
-      setLoading(false);
-      return () => controller.abort();
-    }
-
     readQueue(controller.signal)
       .then(value => {
         if (!controller.signal.aborted) setSnapshot(value);
@@ -122,9 +107,10 @@ export default function Queue() {
         }
 
         setError(
-          failure instanceof ApiError && failure.status === 403
+          demoSetupMessage(failure)
+          || (failure instanceof ApiError && failure.status === 403
             ? 'You are not authorized to access this work queue.'
-            : 'Unable to load your assigned work from the local service.'
+            : 'Unable to load your assigned work from the local service.')
         );
       })
       .finally(() => {

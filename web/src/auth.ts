@@ -8,8 +8,37 @@ export interface Session {
 }
 
 export class ApiError extends Error {
-  constructor(public readonly status: number) {
+  constructor(
+    public readonly status: number,
+    public readonly code?: string
+  ) {
     super(`Request failed (${status})`);
+  }
+}
+
+// Returned only by a Demo Mode API whose local database is not ready.
+const demoSetupMessages: Record<string,string> = {
+  demo_seed_missing:
+    'The demo database does not contain the DEMO-001 seed. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.',
+  demo_account_inactive:
+    'DEMO-001 is seeded, but its synthetic coordinator is not activated. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.'
+};
+
+export function demoSetupMessage(failure: unknown): string | undefined {
+  return failure instanceof ApiError && failure.code
+    ? demoSetupMessages[failure.code] : undefined;
+}
+
+async function readErrorCode(
+  response: Response
+): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    const code = (body as { code?: unknown } | null)?.code;
+    return typeof code === 'string' ? code : undefined;
+  } catch {
+    // Many rejections deliberately have no response body.
+    return undefined;
   }
 }
 
@@ -59,7 +88,7 @@ async function sendBrowserRequest<T>(
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status);
+    throw new ApiError(response.status, await readErrorCode(response));
   }
 
   if (response.status === 204) {

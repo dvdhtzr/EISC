@@ -49,6 +49,13 @@ public static class ApiHost
         var agency = Required(
             configuration, "Agency:Id");
 
+        // The demo identity is fixed. Any other agency would only
+        // surface later as unexplained 403 responses.
+        if (demoMode && agency != DemoIdentity.AgencyId)
+            throw new InvalidOperationException(
+                "Demo Mode requires Agency:Id=" +
+                DemoIdentity.AgencyId + ".");
+
         var blobRoot = configuration["Blobs:RootPath"];
         WindowsFileBlobStore? blobStore = null;
         if (!string.IsNullOrWhiteSpace(blobRoot))

@@ -21,5 +21,17 @@ if (args.Length == 1 &&
     return;
 }
 
+if (args.Length == 1 && args[0] == "--prepare-demo-billing")
+{
+    // The connection string stays out of the process arguments.
+    await DemoBillingPreparation.RunAsync(
+        Environment.GetEnvironmentVariable("ConnectionStrings__RuntimeDb")
+        ?? throw new InvalidOperationException(
+            "Runtime database configuration is required."));
+
+    Console.WriteLine("DEMO_BILLING_PREPARED");
+    return;
+}
+
 var app = ApiHost.Build(args);
 await app.RunAsync();
