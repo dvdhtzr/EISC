@@ -132,7 +132,7 @@ public sealed partial class ScopedEventRepository
         var domainTableOwnedByRuntime = await db.Database.SqlQueryRaw<bool>(
             "SELECT NOT EXISTS (" +
             "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace " +
-            "WHERE n.nspname='public' AND c.relname IN ('evaluation_domain_evidence','evaluation_source_evidence','evaluation_team_conclusion','ifsp_amendment','recurring_review','transition_closure_evidence') " +
+            "WHERE n.nspname='public' AND c.relname IN ('evaluation_domain_evidence','evaluation_source_evidence','evaluation_team_conclusion','ifsp_amendment','recurring_review','transition_closure_evidence','audit_export_receipt') " +
             "AND pg_has_role(current_user,c.relowner,'MEMBER')) AS \"Value\"")
             .SingleAsync(ct);
 

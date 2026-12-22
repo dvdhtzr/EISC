@@ -29,18 +29,33 @@ public sealed class AuditExportWriter(string connectionString, WindowsFileBlobSt
     {
         await using var db = new NpgsqlConnection(connectionString);
         await db.OpenAsync(ct);
+        await using var tx = await db.BeginTransactionAsync(ct);
+        // Row-level security admits only the agency named for this transaction.
+        await using (var scope = new NpgsqlCommand(
+            "SELECT set_config('eisc.agency_id',@agency,true)", db, tx))
+        {
+            scope.Parameters.AddWithValue("agency", agencyId);
+            await scope.ExecuteNonQueryAsync(ct);
+        }
+
+        var requestHash = EI.Shared.ContentHash.Sha256(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { agencyId, actorId, caseId, idempotencyKey }));
         await using (var existing = new NpgsqlCommand("""
             SELECT id, jsonl_blob_sha256, manifest_blob_sha256, jsonl_sha256,
-                   manifest_sha256, retain_until, legal_hold, released
+                   manifest_sha256, retain_until, legal_hold, released, request_hash
             FROM audit_export_receipt
             WHERE agency_id=@agency AND idempotency_key=@key
-            """, db))
+            """, db, tx))
         {
             existing.Parameters.AddWithValue("agency", agencyId);
             existing.Parameters.AddWithValue("key", idempotencyKey);
             await using var reader = await existing.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))
+            {
+                if (reader.GetString(8) != requestHash)
+                    throw new InvalidOperationException("Conflicting audit export request.");
                 return ReadResponse(reader, caseId, "audit_export_replay");
+            }
         }
 
         var entries = new List<AuditExportEntry>();
@@ -50,7 +65,7 @@ public sealed class AuditExportWriter(string connectionString, WindowsFileBlobSt
             FROM audit_event
             WHERE agency_id=@agency AND target_kind='case' AND target_id=@case
             ORDER BY sequence
-            """, db))
+            """, db, tx))
         {
             command.Parameters.AddWithValue("agency", agencyId);
             command.Parameters.AddWithValue("case", caseId);
@@ -70,12 +85,9 @@ public sealed class AuditExportWriter(string connectionString, WindowsFileBlobSt
         AuditExportVerifier.Verify(packet);
         var jsonl = await blobs.PutAsync("exports", Encoding.UTF8.GetBytes(packet.Jsonl), "application/x-ndjson", ct);
         var manifest = await blobs.PutAsync("exports", packet.ManifestBytes, "application/json", ct);
-        var requestHash = EI.Shared.ContentHash.Sha256(
-            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { agencyId, actorId, caseId, idempotencyKey }));
         var id = EI.Shared.ContentHash.Sha256(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
             new { Contract = "eisc.audit-export-receipt.v1", agencyId, idempotencyKey }));
 
-        await using var tx = await db.BeginTransactionAsync(ct);
         await using var insert = new NpgsqlCommand("""
             INSERT INTO audit_export_receipt
               (agency_id,id,actor_id,case_id,idempotency_key,request_hash,
