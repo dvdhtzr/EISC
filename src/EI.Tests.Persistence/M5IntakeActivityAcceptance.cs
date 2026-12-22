@@ -106,5 +106,6 @@ internal static partial class Program
         Console.WriteLine("M5_R34C2A_REVOKED_SCOPE_PASS");
         await ObserveIntakeBrowserAsync("intake-reconciliation-revoked");
         await VerifyM5CombinedIntakeAsync(admin,password,store,repository,identity,request);
+        await VerifyM5StageEvidenceReviewAsync(admin,password,store,repository,identity);
     }
 }
