@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory = $true)] [string]$RuntimePassword,
     [string]$AgencyId = 'EISC-LOCAL',
+    [ValidatePattern('^[a-z_][a-z0-9_]*$')] [string]$Database = 'eisc',
     [string]$WorkerActorId = 'LOCAL-WORKER-001',
     [string]$WorkerProject = (Join-Path $PSScriptRoot '..\..\src\EI.Worker\EI.Worker.csproj'),
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
@@ -10,7 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $RuntimeDirectory | Out-Null
-$connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
+$connection = "Host=127.0.0.1;Port=5432;Database=$Database;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
 $logPath = Join-Path $RuntimeDirectory 'worker.log'
 $errorLogPath = Join-Path $RuntimeDirectory 'worker-error.log'
 $pidPath = Join-Path $RuntimeDirectory 'worker.pid'

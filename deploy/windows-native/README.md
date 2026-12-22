@@ -22,6 +22,11 @@ WN4 lifecycle commands:
 
 Demo Mode credentials are `demo` / `demo`; they are accepted only on the explicit loopback synthetic demo path and have no production meaning.
 
+With `DemoMode=true` the API refuses to start unless all of these are set explicitly:
+`Api:BindAddress=127.0.0.1`, a loopback HTTP `BrowserAuth:Origin`, and
+`BrowserAuth:DataMode=synthetic`. Extra `Kestrel:Endpoints` are also refused.
+`Start-EiscDemo.ps1` already supplies these values.
+
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in
 database migration. It intentionally does not install PostgreSQL or generate

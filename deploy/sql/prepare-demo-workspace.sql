@@ -1,0 +1,186 @@
+\set ON_ERROR_STOP on
+
+-- Demo Mode only. Extends the DEMO-001 seed so that the coordinator, billing
+-- and supervision screens have authorized synthetic work. Safe to run again: the
+-- initializer runs it before and after calculating the demo billing line.
+--
+-- DEMO-001.sql stays unchanged because the acceptance suites assert its exact
+-- facts. The credential values below are not valid Argon2id or TOTP material,
+-- so password sign-in to these accounts remains impossible.
+BEGIN;
+
+DO $$
+DECLARE
+    known_at timestamptz := clock_timestamp();
+BEGIN
+    IF current_database() !~ '^(eisc_demo(_[a-z0-9_]+)?|eisc_accept_[0-9a-f]+)$' THEN
+        RAISE EXCEPTION 'Demo preparation refused outside a disposable demo database';
+    END IF;
+
+    PERFORM set_config('eisc.agency_id', 'AGY-A', true);
+
+    -- One demo identity works all three queues.
+    UPDATE user_account
+    SET disabled_at = NULL,
+        argon2_hash = 'DEMO-MODE-NO-SIGN-IN',
+        totp_secret = 'DEMO-MODE-NO-SIGN-IN',
+        roles = ARRAY['coordinator','supervisor','biller']
+    WHERE agency_id = 'AGY-A'
+      AND id = 'OSC-001'
+      AND created_by = 'SYNTHETIC-SEED'
+      AND (disabled_at IS NOT NULL
+           OR NOT roles @> ARRAY['coordinator','supervisor','biller']);
+
+    IF NOT EXISTS (
+        SELECT 1 FROM user_account
+        WHERE agency_id = 'AGY-A' AND id = 'OSC-001'
+          AND created_by = 'SYNTHETIC-SEED' AND disabled_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'The DEMO-001 synthetic coordinator is not seeded';
+    END IF;
+
+    -- A reviewer may approve only a calculation that already exists, so this
+    -- takes effect on the first run after the billing line was calculated.
+    INSERT INTO revenue_evidence
+        (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
+         effective_at,created_at,created_by)
+    SELECT 'AGY-A','DEMO-ELIGIBILITY','DEMO-001','SVC-DEMO-SC',NULL,
+           'BLOB-DEMO-BILLING','eligibility',
+           '{"lineId":"DEMO-LINE-001","day":"2026-10-27","authorizationVersion":1,"eventIds":["DEMO-CALL-PARENT","DEMO-CALL-STAFFING"],"approved":true,"credentialsVerified":true,"duplicateClear":true,"timingClear":true}',
+           known_at,known_at,'DEMO-REVIEWER'
+    FROM revenue_line
+    WHERE agency_id = 'AGY-A' AND id = 'DEMO-LINE-001'
+    ON CONFLICT DO NOTHING;
+
+    IF EXISTS (SELECT 1 FROM user_account
+               WHERE agency_id = 'AGY-A' AND id = 'DEMO-REVIEWER') THEN
+        RETURN;
+    END IF;
+
+    -- Evidence must be reviewed by someone other than the person using it.
+    INSERT INTO person
+        (agency_id,id,kind,verified_identity,display_name,created_by,created_at)
+    VALUES
+        ('AGY-A','PERSON-DEMO-REVIEWER','staff',true,
+         'Synthetic Reviewer','DEMO-SEED',known_at);
+
+    INSERT INTO user_account
+        (agency_id,id,person_id,username,roles,argon2_hash,totp_secret,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-REVIEWER','PERSON-DEMO-REVIEWER','demo-reviewer',
+         ARRAY['supervisor'],'DEMO-MODE-NO-SIGN-IN','DEMO-MODE-NO-SIGN-IN',
+         'DEMO-SEED',known_at);
+
+    INSERT INTO assignment
+        (agency_id,id,case_id,agency_user_id,role,scope,"start",
+         approver_id,created_by,created_at)
+    SELECT 'AGY-A','DEMO-ASGN-' || upper(scope) || '-' || actor,'DEMO-001',
+           actor,role,scope,known_at,'DEMO-REVIEWER','DEMO-SEED',known_at
+    FROM (VALUES
+        ('OSC-001','coordinator','staffing'),
+        ('OSC-001','coordinator','evaluation'),
+        ('OSC-001','biller','billing'),
+        ('OSC-001','supervisor','coordination_assignment'),
+        ('DEMO-REVIEWER','supervisor','documents_review')
+    ) AS scopes(actor,role,scope);
+
+    -- Reviewed evidence for the two open seeded tasks and for billing.
+    INSERT INTO blob
+        (agency_id,id,bucket,hash,length_bytes,content_type,created_by,created_at)
+    SELECT 'AGY-A',id,'originals',
+           encode(sha256(convert_to(content,'UTF8')),'hex'),
+           octet_length(convert_to(content,'UTF8')),
+           'text/plain','DEMO-REVIEWER',known_at
+    FROM (VALUES
+        ('BLOB-DEMO-VISIT','Synthetic confirmation of the first speech visit.'),
+        ('BLOB-DEMO-HEALTH','Synthetic signed health evidence.'),
+        ('BLOB-DEMO-BILLING','Synthetic billing evidence review.')
+    ) AS documents(id,content);
+
+    INSERT INTO event
+        (agency_id,id,case_id,kind,author_id,channel,start_ts,end_ts,
+         confirmed_facts,source_blob_id,bt_effective_at,st_known_at,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-SPEECH-FIRST','DEMO-001','first_visit',
+         'DEMO-REVIEWER','written',
+         '2026-10-30T14:00:00Z','2026-10-30T14:30:00Z',
+         '[{"id":"SVC-SPCH-001","text":"Synthetic first speech visit took place October 30.","attributedTo":"synthetic reviewer"}]',
+         'BLOB-DEMO-VISIT','2026-10-30T14:00:00Z',known_at,
+         'DEMO-REVIEWER',known_at),
+        ('AGY-A','DEMO-HEALTH-RECEIVED','DEMO-001',
+         'signed_health_evidence_received',
+         'DEMO-REVIEWER','written',NULL,NULL,
+         '[{"id":"health-document","text":"Synthetic signed health evidence received.","attributedTo":"synthetic reviewer"}]',
+         'BLOB-DEMO-HEALTH','2026-10-30T15:00:00Z',known_at,
+         'DEMO-REVIEWER',known_at);
+
+    INSERT INTO case_stage_evidence
+        (agency_id,id,case_id,kind,blob_id,event_id,service_id,reviewer_id,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-VERIFIED-VISIT','DEMO-001','verified_first_visit',
+         'BLOB-DEMO-VISIT','DEMO-SPEECH-FIRST','SVC-SPCH-001',
+         'DEMO-REVIEWER','DEMO-REVIEWER',known_at),
+        ('AGY-A','DEMO-VERIFIED-HEALTH','DEMO-001','signed_health_evidence',
+         'BLOB-DEMO-HEALTH','DEMO-HEALTH-RECEIVED',NULL,
+         'DEMO-REVIEWER','DEMO-REVIEWER',known_at);
+
+    -- DEMO-001 already holds a paid claim for October 26, and that claim
+    -- keeps its authorization in review. The demo billing line therefore uses
+    -- its own service, authorization and day, with the T04 fixture's lengths.
+    INSERT INTO service
+        (agency_id,id,case_id,plan_id,plan_version,discipline,frequency,
+         duration_minutes,mode,location,status,created_by,created_at)
+    SELECT agency_id,'SVC-DEMO-SC',case_id,plan_id,plan_version,discipline,
+           frequency,duration_minutes,mode,location,status,'DEMO-SEED',known_at
+    FROM service
+    WHERE agency_id = 'AGY-A' AND id = 'SVC-SC-001';
+
+    INSERT INTO "authorization"
+        (agency_id,id,version,service_id,start_date,end_date,balance_units,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','AUTH-DEMO-SC',1,'SVC-DEMO-SC','2026-10-12','2027-01-31',40,
+         'DEMO-SEED',known_at);
+
+    UPDATE service
+    SET authorization_id = 'AUTH-DEMO-SC', authorization_version = 1
+    WHERE agency_id = 'AGY-A' AND id = 'SVC-DEMO-SC';
+
+    INSERT INTO event
+        (agency_id,id,case_id,kind,author_id,channel,start_ts,end_ts,
+         confirmed_facts,source_blob_id,bt_effective_at,st_known_at,
+         created_by,created_at)
+    SELECT 'AGY-A',id,'DEMO-001',kind,'OSC-001','live_phone',
+           start_ts,end_ts,facts::jsonb,'BLOB-DEMO-BILLING',start_ts,known_at,
+           'DEMO-SEED',known_at
+    FROM (VALUES
+        ('DEMO-CALL-PARENT','service_coordination',
+         timestamptz '2026-10-27T13:02:00Z',timestamptz '2026-10-27T13:11:00Z',
+         '[{"id":"F1","text":"Synthetic call back to the parent.","attributedTo":"osc"}]'),
+        ('DEMO-CALL-STAFFING','staffing_call',
+         timestamptz '2026-10-27T13:16:00Z',timestamptz '2026-10-27T13:23:00Z',
+         '[{"id":"F1","text":"Synthetic staffing follow-up.","attributedTo":"osc"}]')
+    ) AS calls(id,kind,start_ts,end_ts,facts);
+
+    INSERT INTO revenue_evidence
+        (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
+         effective_at,created_at,created_by)
+    SELECT 'AGY-A',e.id || '-' || upper(source.kind),
+           'DEMO-001','SVC-DEMO-SC',e.id,'BLOB-DEMO-BILLING',source.kind,
+           CASE source.kind
+               WHEN 'interval' THEN jsonb_build_object(
+                   'start',e.start_ts,'end',e.end_ts)
+               ELSE '{"numerator":1,"denominator":1}'::jsonb
+           END,
+           known_at,known_at,'DEMO-REVIEWER'
+    FROM event e
+    CROSS JOIN (VALUES ('interval'),('allocation')) AS source(kind)
+    WHERE e.agency_id = 'AGY-A'
+      AND e.id IN ('DEMO-CALL-PARENT','DEMO-CALL-STAFFING');
+END;
+$$;
+
+COMMIT;

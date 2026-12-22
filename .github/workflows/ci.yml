@@ -1,9 +1,9 @@
 name: CI
 
+# Started by hand only. The same checks run locally with tests/Invoke-LocalCi.ps1;
+# keep the two in line.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

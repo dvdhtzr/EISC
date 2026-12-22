@@ -102,13 +102,16 @@ internal static class BrowserAuthenticationEndpoints
             CryptographicOperations.ZeroMemory(key);
         }
 
+        var demoSession = configuration.GetValue<bool>("DemoMode")
+            ? new DemoSession()
+            : null;
+
         var coordinator = new CoordinatorWorkspace(
             new ScopedEventRepository(connectionString, agency));
 
         var browserContexts =
             new BrowserCallContextAuthenticator(
-                authentication,
-                configuration.GetValue<bool>("DemoMode"));
+                authentication, demoSession);
 
         var admission = new SemaphoreSlim(2, 2);
 
@@ -119,6 +122,9 @@ internal static class BrowserAuthenticationEndpoints
         });
 
         BrowserRequestBoundary.Install(app, origin);
+
+        if (demoSession is not null)
+            DemoSeedExplanation.Install(app, connectionString);
 
         CoordinatorBrowserEndpoints.Install(
             app, browserContexts, coordinator);
@@ -140,7 +146,7 @@ internal static class BrowserAuthenticationEndpoints
             app,browserContexts,billingWorkspace,recovery);
 
         MutationRecoveryEndpoints.Install(
-            app,authentication,browserContexts,
+            app,browserContexts,
             recovery,coordinator,billingWorkspace);
 
         DraftingBrowserEndpoints.Install(
@@ -172,10 +178,11 @@ internal static class BrowserAuthenticationEndpoints
             async (HttpContext http,
                    BrowserPasswordBody body) =>
             {
-                if (configuration.GetValue<bool>("DemoMode") &&
+                if (demoSession is not null &&
                     string.Equals(body.Username, "demo", StringComparison.Ordinal) &&
                     body.Password == "demo")
                 {
+                    demoSession.SignIn();
                     return Results.Ok(new { challengeToken = "demo-complete" });
                 }
 
@@ -208,12 +215,6 @@ internal static class BrowserAuthenticationEndpoints
             async (HttpContext http,
                    BrowserMfaBody body) =>
             {
-                if (configuration.GetValue<bool>("DemoMode") &&
-                    body.ChallengeToken == "demo-challenge")
-                {
-                    return Results.Ok(new { csrfToken = "demo-csrf" });
-                }
-
                 if (!admission.Wait(0))
                     return Results.StatusCode(429);
 
@@ -263,14 +264,19 @@ internal static class BrowserAuthenticationEndpoints
             "/api/auth/session",
             async (HttpContext http) =>
             {
-                if (configuration.GetValue<bool>("DemoMode"))
+                if (demoSession is not null)
                 {
+                    var demoCsrf = demoSession.CsrfToken;
+
+                    if (demoCsrf is null)
+                        return Denied();
+
                     return Results.Ok(new
                     {
-                        actorId = "OSC-001",
-                        agencyId = "AGY-A",
-                        roles = new[] { "coordinator", "supervisor", "biller" },
-                        csrfToken = "demo-csrf",
+                        actorId = DemoIdentity.ActorId,
+                        agencyId = DemoIdentity.AgencyId,
+                        roles = DemoIdentity.Roles,
+                        csrfToken = demoCsrf,
                         aiEnabled = false,
                         dataMode
                     });
@@ -333,6 +339,12 @@ internal static class BrowserAuthenticationEndpoints
             "/api/auth/logout",
             async (HttpContext http) =>
             {
+                if (demoSession is not null)
+                    return demoSession.SignOut(
+                        BrowserRequestBoundary.ReadCsrfHeader(http))
+                        ? Results.NoContent()
+                        : Results.StatusCode(403);
+
                 if (!await authentication.LogoutAsync(
                     Session(http),
                     BrowserRequestBoundary.ReadCsrfHeader(http),

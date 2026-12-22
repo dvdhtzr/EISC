@@ -36,6 +36,9 @@ public static class ApiHost
         var configuration = builder.Configuration;
         var demoMode = configuration.GetValue<bool>("DemoMode");
 
+        if (demoMode)
+            DemoModeBoundary.RequireLocalSynthetic(configuration);
+
         if (configuration.GetValue<bool>(
                 "Features:AiEnabled"))
             throw new InvalidOperationException(
@@ -48,6 +51,13 @@ public static class ApiHost
 
         var agency = Required(
             configuration, "Agency:Id");
+
+        // The demo identity is fixed. Any other agency would only
+        // surface later as unexplained 403 responses.
+        if (demoMode && agency != DemoIdentity.AgencyId)
+            throw new InvalidOperationException(
+                "Demo Mode requires Agency:Id=" +
+                DemoIdentity.AgencyId + ".");
 
         var blobRoot = configuration["Blobs:RootPath"];
         WindowsFileBlobStore? blobStore = null;

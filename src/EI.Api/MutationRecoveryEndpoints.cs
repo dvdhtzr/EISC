@@ -3,7 +3,6 @@ using System.Text.Json;
 using EI.Agents;
 using EI.Data;
 using EI.Rules;
-using EI.Data.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -251,7 +250,6 @@ internal static class MutationRecoveryEndpoints
 
     internal static void Install(
         WebApplication app,
-        BrowserAuthenticationRepository authentication,
         BrowserCallContextAuthenticator contexts,
         ScopedEventRepository repository,
         CoordinatorWorkspace coordinator,BillingWorkspace billing)
@@ -296,13 +294,13 @@ internal static class MutationRecoveryEndpoints
 
                 var ct = http.RequestAborted;
 
-                var account = await authentication.ValidateAsync(
+                var account = await contexts.ValidateAccountAsync(
                     token,csrf,mutation,ct);
 
                 if (account is null)
                 {
                     var current = mutation
-                        ? await authentication.ValidateAsync(
+                        ? await contexts.ValidateAccountAsync(
                             token,null,false,ct)
                         : null;
 
