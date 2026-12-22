@@ -16,6 +16,19 @@ export class ApiError extends Error {
   }
 }
 
+// Returned only by a Demo Mode API whose local database is not ready.
+const demoSetupMessages: Record<string,string> = {
+  demo_seed_missing:
+    'The demo database does not contain the DEMO-001 seed. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.',
+  demo_account_inactive:
+    'DEMO-001 is seeded, but its synthetic coordinator is not activated. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.'
+};
+
+export function demoSetupMessage(failure: unknown): string | undefined {
+  return failure instanceof ApiError && failure.code
+    ? demoSetupMessages[failure.code] : undefined;
+}
+
 async function readErrorCode(
   response: Response
 ): Promise<string | undefined> {

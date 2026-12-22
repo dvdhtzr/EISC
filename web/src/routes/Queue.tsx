@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { ApiError } from '../auth';
+import { ApiError, demoSetupMessage } from '../auth';
 import type { Session } from '../auth';
 import {
   PageHeading, Panel, Notice,
@@ -31,14 +31,6 @@ const attentionLabels: Record<string,string> = {
   staffing_source_review: 'Review staffing source evidence',
   timing_policy_review: 'Review start-clock policy or exception',
   timing_evidence_review: 'Review service-start timing evidence'
-};
-
-// Returned only by a Demo Mode API whose local database is not ready.
-const demoSetupMessages: Record<string,string> = {
-  demo_seed_missing:
-    'The demo database does not contain the DEMO-001 seed. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.',
-  demo_account_inactive:
-    'DEMO-001 is seeded, but its synthetic coordinator is not activated. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.'
 };
 
 const attentionPriority: Record<QueueAttention['priority'],string> = {
@@ -115,8 +107,7 @@ export default function Queue() {
         }
 
         setError(
-          (failure instanceof ApiError && failure.code
-            && demoSetupMessages[failure.code])
+          demoSetupMessage(failure)
           || (failure instanceof ApiError && failure.status === 403
             ? 'You are not authorized to access this work queue.'
             : 'Unable to load your assigned work from the local service.')

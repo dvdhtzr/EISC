@@ -147,17 +147,17 @@ internal static partial class Program
                 Console.WriteLine("M6D_NATIVE_BLOB_GATE_PASS");
             else
                 await VerifyBlobsAsync(admin);
-            await VerifyM9DemoQueueAsync(admin, password);
             await VerifyRepositoryAsync(admin, password);
             await VerifyT02Async(admin);
             await VerifyM7NativeExportAsync(admin);
+            await VerifyM9DemoModeAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
         }
 
-        if (args.SequenceEqual(new[] { "--demo-queue-only" }))
+        if (args.SequenceEqual(new[] { "--demo-mode-only" }))
         {
-            await VerifyM9DemoQueueAsync(admin, password);
+            await VerifyM9DemoModeAsync(admin, password);
             return;
         }
 

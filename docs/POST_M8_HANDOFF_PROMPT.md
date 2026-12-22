@@ -15,7 +15,7 @@ The repository is on `main`. M0-M8 are complete and pushed. The current post-M8 
 - No Docker, WSL, Bash, Linux namespaces, Linux socket tracing, or Linux-only CI.
 - PostgreSQL and native Windows blob storage are the runtime persistence boundary.
 - Demo Mode now runs on loopback HTTP and is intended only for synthetic visual orientation.
-- Demo Mode has explicit `demo/demo` credentials and automatic synthetic identity behavior. These are not production authentication. The coordinator queue reads DEMO-001 from the separate `eisc_demo` database, which `deploy/windows-native/Initialize-EiscDemoDatabase.ps1` creates and seeds; run it once before `Start-EiscDemo.ps1`.
+- Demo Mode has explicit `demo/demo` credentials and automatic synthetic identity behavior. These are not production authentication. The coordinator queue reads DEMO-001 from the separate `eisc_demo` database, which `deploy/windows-native/Initialize-EiscDemoDatabase.ps1` creates and seeds; run it once before `Start-EiscDemo.ps1`. Saves use the ordinary recovery flow, sign-out ends the demo session until `demo/demo` signs in again, and the API accepts only requests from its own page.
 
 ## New objective
 

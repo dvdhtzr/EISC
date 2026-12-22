@@ -4,8 +4,20 @@ namespace EI.Agents;
 
 public sealed class BrowserCallContextAuthenticator(
     BrowserAuthenticationRepository authentication,
-    bool demoMode = false)
+    DemoSession? demoSession = null)
 {
+    public Task<BrowserAccount?> ValidateAccountAsync(
+        string? sessionToken,
+        string? csrfToken,
+        bool mutation,
+        CancellationToken cancellationToken = default) =>
+        demoSession is not null
+            ? Task.FromResult(
+                demoSession.Validate(csrfToken, mutation))
+            : authentication.ValidateAsync(
+                sessionToken, csrfToken, mutation,
+                cancellationToken);
+
     public async Task<CallContext> AuthenticateAsync(
         string? sessionToken,
         string? csrfToken,
@@ -31,16 +43,7 @@ public sealed class BrowserCallContextAuthenticator(
             throw new UnauthorizedAccessException(
                 "Unsupported execution purpose.");
 
-        if (demoMode)
-        {
-            var demo = new CallContext(
-                DemoIdentity.AgencyId, DemoIdentity.ActorId,
-                DemoIdentity.Roles, purpose);
-            _ = demo.Require(purpose);
-            return demo;
-        }
-
-        var account = await authentication.ValidateAsync(
+        var account = await ValidateAccountAsync(
             sessionToken, csrfToken, mutation,
             cancellationToken);
 

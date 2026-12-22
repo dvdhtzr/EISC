@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ApiError, browserRequest, recoveryPath,
+import { ApiError, browserRequest, demoSetupMessage, recoveryPath,
   recoveryChanged, recoveryAcknowledged, isDelegatedReportPath, isDelegatedHandoffPath, isDelegatedFollowupPath } from './auth';
 import type { Session, RecoveryEntry, RecoverySnapshot } from './auth';
 
@@ -11,10 +11,6 @@ interface Props {
 }
 
 export default function RecoveryBoundary(props: Props) {
-  if (props.session.dataMode === 'synthetic') {
-    return <>{props.children}</>;
-  }
-
   if (!props.session.roles.some(role =>
     role === 'coordinator' || role === 'biller' || role === 'evaluator')) {
     return <>{props.children}</>;
@@ -83,11 +79,13 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
     } catch (failure) {
       if (sequence !== latest.current) return;
 
-      if (failure instanceof ApiError && failure.status === 401 &&
-          session.dataMode !== 'synthetic') {
+      if (failure instanceof ApiError && failure.status === 401) {
         onSessionExpired();
-      } else if (!(failure instanceof ApiError && failure.status === 401 &&
-                   session.dataMode === 'synthetic')) {
+      } else if (demoSetupMessage(failure)) {
+        // Nothing can be saved yet. Let the page explain the setup step.
+        setEntry(null);
+        setError('');
+      } else {
         setError(failure instanceof ApiError && failure.status === 403
           ? 'Recovery authorization is unavailable. Contact your agency administrator.'
           : 'Unable to establish recovery status. New submissions are blocked.');
