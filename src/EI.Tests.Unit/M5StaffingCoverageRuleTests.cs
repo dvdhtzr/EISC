@@ -188,4 +188,198 @@ public sealed class M5StaffingCoverageRuleTests
 
         Assert.Empty(active);
     }
+
+    [Fact]
+    public void Uncertain_authority_or_preferences_require_review()
+    {
+        var offers=new StaffingCoverageCandidate[] {
+            new(Offer("A",DayOfWeek.Monday,15),true)
+        };
+
+        foreach (var result in new[] {
+            StaffingCoverageRules.Calculate(
+                Need() with { AuthorityCurrent=false },
+                Preferences(),offers,Date,Now),
+            StaffingCoverageRules.Calculate(
+                Need() with { WeeklyVisits=0 },
+                Preferences(),offers,Date,Now),
+            StaffingCoverageRules.Calculate(
+                Need(),Preferences() with { CaseId="OTHER" },
+                offers,Date,Now),
+            StaffingCoverageRules.Calculate(
+                Need(),Preferences() with { ServiceId="OTHER" },
+                offers,Date,Now)
+        })
+        {
+            Assert.Equal("review_required",result.Status);
+            Assert.Null(result.PotentialVisits);
+            Assert.Null(result.RemainingSelectedVisits);
+            Assert.False(result.CompetingSlots);
+        }
+    }
+
+    [Fact]
+    public void Status_distinguishes_none_partial_and_full_capacity()
+    {
+        StaffingCoverage With(params ReportedStaffingOffer[] offers) =>
+            StaffingCoverageRules.Calculate(
+                Need(),Preferences(),
+                offers.Select(o=>new StaffingCoverageCandidate(o,false)),
+                Date,Now);
+
+        var none=With();
+        var partial=With(Offer("A",DayOfWeek.Monday,15));
+        var full=With(
+            Offer("A",DayOfWeek.Monday,15),
+            Offer("B",DayOfWeek.Wednesday,15));
+
+        Assert.Equal("no_matching_capacity",none.Status);
+        Assert.Equal(0,none.PotentialVisits);
+        Assert.Equal(2,none.RemainingPotentialVisits);
+        Assert.Null(none.CommonAvailableFrom);
+
+        Assert.Equal("partial_potential",partial.Status);
+        Assert.Equal(1,partial.RemainingPotentialVisits);
+
+        Assert.Equal("full_potential",full.Status);
+        Assert.Equal(0,full.UnidentifiedPractitionerOffers);
+    }
+
+    [Fact]
+    public void Potential_is_capped_at_weekly_need_without_competition()
+    {
+        var result=StaffingCoverageRules.Calculate(
+            Need(),Preferences(),
+            [
+                new(Offer("A",DayOfWeek.Monday,15),false),
+                new(Offer("B",DayOfWeek.Wednesday,15),false),
+                new(Offer("C",DayOfWeek.Friday,15),false)
+            ],Date,Now);
+
+        Assert.Equal(2,result.PotentialVisits);
+        Assert.Equal(0,result.RemainingPotentialVisits);
+        Assert.False(result.CompetingSlots);
+    }
+
+    [Fact]
+    public void Adjacent_slots_do_not_compete()
+    {
+        var result=StaffingCoverageRules.Calculate(
+            Need(),Preferences(),
+            [
+                new(Offer("A",DayOfWeek.Monday,15,30),false),
+                new(Offer("B",DayOfWeek.Monday,15),false)
+            ],Date,Now);
+
+        Assert.Equal(2,result.PotentialVisits);
+        Assert.False(result.CompetingSlots);
+    }
+
+    [Fact]
+    public void Overlap_is_resolved_to_the_most_compatible_visits()
+    {
+        // The middle slot overlaps both others; choosing the
+        // earliest finish keeps the two compatible visits.
+        var result=StaffingCoverageRules.Calculate(
+            Need(),Preferences(),
+            [
+                new(Offer("MIDDLE",DayOfWeek.Monday,15,15),false),
+                new(Offer("LAST",DayOfWeek.Monday,15,30),false),
+                new(Offer("FIRST",DayOfWeek.Monday,15),false)
+            ],Date,Now);
+
+        Assert.Equal(2,result.PotentialVisits);
+        Assert.True(result.CompetingSlots);
+    }
+
+    [Fact]
+    public void Common_start_is_never_before_the_business_date()
+    {
+        var early=Offer("A",DayOfWeek.Monday,15) with {
+            AvailableFrom=Date.AddDays(-1)
+        };
+
+        Assert.Equal(Date,StaffingCoverageRules.Calculate(
+            Need(),Preferences(),[new(early,false)],
+            Date,Now).CommonAvailableFrom);
+
+        Assert.Equal(Date.AddDays(3),StaffingCoverageRules.Calculate(
+            Need(),Preferences(),
+            [
+                new(early,false),
+                new(Offer("B",DayOfWeek.Friday,15) with {
+                    AvailableFrom=Date.AddDays(3)
+                },false)
+            ],Date,Now).CommonAvailableFrom);
+    }
+
+    [Theory]
+    [InlineData("open_search")]
+    [InlineData("unrecognized")]
+    public void New_or_unknown_operation_clears_prior_capacity(
+        string operation)
+    {
+        Assert.Empty(StaffingCoverageRules.ActiveOffers(
+            [
+                new(1,"record_offer","offer_reported","A",null,true),
+                new(2,operation,"searching",null,null,false)
+            ]));
+    }
+
+    [Fact]
+    public void Offer_without_provider_clears_prior_capacity()
+    {
+        Assert.Empty(StaffingCoverageRules.ActiveOffers(
+            [
+                new(1,"record_offer","offer_reported","A",null,true),
+                new(2,"record_offer","offer_reported",null,null,true)
+            ]));
+    }
+
+    [Fact]
+    public void Revisions_are_applied_in_recorded_order()
+    {
+        var active=StaffingCoverageRules.ActiveOffers(
+            [
+                new(2,"record_family_choice","choice_reported","A",1,false),
+                new(1,"record_offer","offer_reported","A",null,true)
+            ]);
+
+        Assert.Equal("selected",active[1]);
+    }
+
+    public static TheoryData<StaffingLedgerRevision> UnrelatedResponses =>
+        new()
+        {
+            // Unknown provider, wrong revision, unknown state,
+            // no provider, and an unlinked nonconsecutive response.
+            new(2,"record_family_choice","choice_reported","B",1,false),
+            new(2,"record_family_choice","choice_reported","A",9,false),
+            new(2,"record_family_choice","unrecognized","A",1,false),
+            new(2,"record_family_choice","choice_reported",null,1,false),
+            new(3,"record_family_choice","choice_reported","A",null,false)
+        };
+
+    [Theory]
+    [MemberData(nameof(UnrelatedResponses))]
+    public void Unrelated_family_response_fails_closed(
+        StaffingLedgerRevision response)
+    {
+        Assert.Empty(StaffingCoverageRules.ActiveOffers(
+            [
+                new(1,"record_offer","offer_reported","A",null,true),
+                response
+            ]));
+    }
+
+    [Fact]
+    public void Second_response_to_the_same_offer_fails_closed()
+    {
+        Assert.Empty(StaffingCoverageRules.ActiveOffers(
+            [
+                new(1,"record_offer","offer_reported","A",null,true),
+                new(2,"record_family_choice","choice_reported","A",1,false),
+                new(3,"record_family_choice","offer_declined","A",1,false)
+            ]));
+    }
 }
