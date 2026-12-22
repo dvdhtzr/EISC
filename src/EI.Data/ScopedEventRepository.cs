@@ -435,6 +435,7 @@ public sealed partial class ScopedEventRepository
             throw new InvalidOperationException(
                 "Expected event version does not match.");
 
+        RejectUnlinkedIntervalCorrection(request);
         PaponeNote? priorNote = null;
         if (request.PreviousEventId is { } predecessor)
         {

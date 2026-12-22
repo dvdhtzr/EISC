@@ -196,6 +196,35 @@ internal static partial class Program
             correction with { PreviousEventId=corrected.Event.Id,End=end.AddMinutes(1) },"PAPONE-DURATION",corrected.Event.Id));
         await Reject<InvalidOperationException>(() => repository.AppendAsync(identity,
             correction with { PreviousEventId=corrected.Event.Id,Papone=null },"PAPONE-ERASE",corrected.Event.Id));
+        // An interval changes only with a stated reason, in a new linked version.
+        ConfirmedFact Reason(string text,string by="osc") => new("interval_correction",text,by);
+        var shorter = correction with { PreviousEventId=corrected.Event.Id,End=end.AddMinutes(-1),
+            Facts=[..facts,Reason("Call log shows the call ended one minute earlier")] };
+        foreach (var (key,invalid) in new (string,AppendEventRequest)[] {
+            ("SPEAKER",shorter with { Facts=[..facts,Reason("Parent said so","parent")] }),
+            ("TWICE",shorter with { Facts=[..shorter.Facts,Reason("Second reason")] }),
+            ("FACTS",shorter with { Facts=[facts[0],shorter.Facts[2]] }),
+            ("UNCHANGED",shorter with { End=end }),
+            ("OTHER-DAY",shorter with { Start=start.AddDays(-2),End=end.AddDays(-2) }) })
+            await Reject<InvalidOperationException>(() => repository.AppendAsync(
+                identity,invalid,"PAPONE-INTERVAL-"+key,corrected.Event.Id));
+        await Reject<ArgumentException>(() => repository.AppendAsync(
+            identity,shorter with { End=null },"PAPONE-INTERVAL-MISSING",corrected.Event.Id));
+        await Reject<ArgumentException>(() => repository.AppendAsync(
+            identity,shorter with { PreviousEventId=null },"PAPONE-INTERVAL-UNLINKED","new"));
+        var retimed = await repository.AppendAsync(identity,shorter,"PAPONE-INTERVAL",corrected.Event.Id);
+        var again = await repository.AppendAsync(identity,shorter with { PreviousEventId=retimed.Event.Id,
+            Papone=correction.Papone! with { Outcome="Narrative clarified later" } },"PAPONE-INTERVAL-NOTE",retimed.Event.Id);
+        var versions = await repository.ReadAsOfAsync(identity,CaseId,DateTimeOffset.UtcNow);
+        Check(retimed.Event.End==end.AddMinutes(-1) && retimed.Event.Start==start &&
+              retimed.Event.Papone is { SignatureStatus:"unsigned" } &&
+              again.Event.End==end.AddMinutes(-1) && again.Event.ConfirmedFacts.Any(f=>f.Id=="interval_correction") &&
+              versions.Count(e=>e.Id==again.Event.Id)==1 &&
+              !versions.Any(e=>e.Id==retimed.Event.Id || e.Id==corrected.Event.Id) &&
+              await True(admin,$"SELECT end_ts-start_ts=interval '9 minutes' FROM event WHERE id='{corrected.Event.Id}'") &&
+              await Count(admin,"SELECT count(*) FROM task")==tasks+2,
+            "Interval correction lost the original interval or its reason.");
+        Console.WriteLine("M5_R33_INTERVAL_CORRECTION_PASS");
         var snapshot = await repository.ReadCoordinatorCaseAsync(identity,CaseId);
         Check(snapshot.PaponeHistory.Any(e=>e.Id==result.Event.Id && e.Papone?.Content==content),
             "Superseded note absent from authorized history.");
