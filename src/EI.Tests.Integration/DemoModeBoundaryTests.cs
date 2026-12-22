@@ -132,6 +132,13 @@ public sealed class DemoModeBoundaryTests : IDisposable
                 BaseAddress = address
             };
 
+            // Port 0 differs from the configured origin, so send
+            // the headers a browser at that origin would send.
+            client.DefaultRequestHeaders.Host =
+                new Uri(origin).Authority;
+            client.DefaultRequestHeaders.Add(
+                "X-EISC-Request", "browser");
+
             using var session = JsonDocument.Parse(
                 await client.GetStringAsync("/api/auth/session"));
 
