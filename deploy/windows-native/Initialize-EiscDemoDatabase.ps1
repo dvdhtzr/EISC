@@ -3,8 +3,9 @@
 Creates the separate synthetic database that Demo Mode reads, and seeds DEMO-001.
 
 .DESCRIPTION
-Safe to run again: an already seeded demo database is kept as it is. Nothing is
-dropped, and the ordinary 'eisc' database is never opened.
+Safe to run again: existing demo data is kept, and anything a newer version adds
+is filled in. Nothing is dropped, and the ordinary 'eisc' database is never
+opened. Requires the .NET SDK.
 
 .PARAMETER RuntimePassword
 Password of the shared eisc_app login. PostgreSQL logins are server-wide, so use
@@ -44,11 +45,25 @@ try {
     } elseif ($agency -ne 'AGY-A') {
         throw "Database $Database belongs to agency $agency, not the synthetic AGY-A. Use another -Database name."
     }
-    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -q -f (Join-Path $repo 'deploy\sql\activate-demo-coordinator.sql')
-    if ($LASTEXITCODE -ne 0) { throw 'Demo coordinator activation failed.' }
+    # The application, not the seed, calculates the billing line. Its reviewed
+    # eligibility can only be recorded afterwards, by the second preparation.
+    $prepare = Join-Path $repo 'deploy\sql\prepare-demo-workspace.sql'
+    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -q -f $prepare
+    if ($LASTEXITCODE -ne 0) { throw 'Demo workspace preparation failed.' }
+
+    $env:ConnectionStrings__RuntimeDb = "Host=127.0.0.1;Port=5432;Database=$Database;Username=eisc_app;Password=$RuntimePassword;Pooling=false"
+    Push-Location $repo
+    try {
+        dotnet run --project (Join-Path $repo 'src\EI.Api\EI.Api.csproj') --no-launch-profile -- --prepare-demo-billing
+        if ($LASTEXITCODE -ne 0) { throw 'Demo billing preparation failed.' }
+    }
+    finally { Pop-Location }
+
+    & $psql -h 127.0.0.1 -U $AdminUser -d $Database -v ON_ERROR_STOP=1 -q -f $prepare
+    if ($LASTEXITCODE -ne 0) { throw 'Demo eligibility review failed.' }
 }
 finally {
-    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:PGPASSWORD, Env:ConnectionStrings__RuntimeDb -ErrorAction SilentlyContinue
 }
 
 & $initialize @common -AgencyId 'AGY-A'

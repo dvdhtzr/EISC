@@ -125,13 +125,20 @@ internal static partial class Program
                     "Inactive demo account was not explained.");
             }
 
-            await Execute(admin, """
-                UPDATE user_account
-                SET disabled_at = NULL,
-                    argon2_hash = 'DISPOSABLE-TEST-ONLY',
-                    totp_secret = 'DISPOSABLE-TEST-ONLY'
-                WHERE agency_id = 'AGY-A' AND id = 'OSC-001';
-                """);
+            // The second pass records the eligibility review of the line
+            // calculated in the first, and proves both steps can repeat.
+            var preparation = string.Join('\n',
+                (await File.ReadAllLinesAsync(Path.Combine(
+                    AppContext.BaseDirectory,
+                    "seed", "prepare-demo-workspace.sql")))
+                .Where(line => !line.StartsWith('\\')));
+
+            for (var run = 0; run < 2; run++)
+            {
+                await Execute(admin, preparation);
+                await DemoBillingPreparation.RunAsync(
+                    Connection("eisc_m2_probe", password));
+            }
 
             var queue = await Send(HttpMethod.Get, queuePath);
 
@@ -232,6 +239,77 @@ internal static partial class Program
             Check(acknowledged.Status == HttpStatusCode.NoContent,
                 "Saved demo contact could not be acknowledged.");
 
+            async Task Save(string path, string version, object payload)
+            {
+                var identity =
+                    (Key: Guid.NewGuid().ToString("N"), Version: version);
+
+                foreach (var (step, body, expected) in new[]
+                {
+                    ("/prepare", (object?)new { path, payload },
+                        HttpStatusCode.OK),
+                    ("/execute", null, HttpStatusCode.OK),
+                    ("/acknowledge", null, HttpStatusCode.NoContent)
+                })
+                {
+                    var saved = await Send(HttpMethod.Post,
+                        recoveryPath + step, body, csrf, identity);
+
+                    Check(saved.Status == expected,
+                        $"Demo {path} {step} failed: {saved.Status}.");
+                }
+            }
+
+            foreach (var (task, evidence) in new[]
+            {
+                ("TASK-SPCH-FIRST", "DEMO-SPEECH-FIRST"),
+                ("TASK-HEALTH", "DEMO-HEALTH-RECEIVED")
+            })
+                await Save(
+                    $"/api/workspace/cases/{CaseId}/tasks/{task}/close",
+                    "1", new { evidenceEventId = evidence });
+
+            Check(await Count(admin, """
+                SELECT count(*) FROM task
+                WHERE id IN ('TASK-SPCH-FIRST','TASK-HEALTH')
+                  AND status = 'closed'
+                """) == 2,
+                "Seeded demo tasks were not closed.");
+
+            var billing = await Send(
+                HttpMethod.Get, "/api/workspace/billing/lines");
+
+            Check(billing.Status == HttpStatusCode.OK &&
+                billing.Body.GetProperty("lines").GetArrayLength() == 1,
+                "Demo billing queue did not return its line.");
+
+            var linePath = "/api/workspace/billing/lines/" +
+                DemoBillingPreparation.LineId;
+
+            var line = await Send(HttpMethod.Get, linePath);
+
+            Check(line.Status == HttpStatusCode.OK &&
+                line.Body.GetProperty("line").GetProperty("amount")
+                    .GetDecimal() == 38.18m,
+                "Demo billing line differs from the T04 fixture.");
+
+            await Save(linePath + "/validate", "1",
+                new { evidenceId = "DEMO-ELIGIBILITY" });
+
+            var validated = await Send(HttpMethod.Get, linePath);
+
+            Check(validated.Body.GetProperty("line").GetProperty("state")
+                    .GetString() == "Validated",
+                "Demo billing line did not pass eligibility review.");
+
+            var supervision = await Send(
+                HttpMethod.Get, "/api/workspace/supervision/queue");
+
+            Check(supervision.Status == HttpStatusCode.OK &&
+                supervision.Body.GetProperty("cases").EnumerateArray()
+                    .Single().GetProperty("caseId").GetString() == CaseId,
+                "Demo supervision queue did not return DEMO-001.");
+
             var signedOut = await Send(
                 HttpMethod.Post, "/api/auth/logout", csrf: csrf);
 
@@ -257,7 +335,14 @@ internal static partial class Program
         }
         finally
         {
+            // A failed preparation script leaves its transaction open.
+            await Execute(admin, "ROLLBACK");
             await ResetSyntheticAccountStateAsync(admin);
+            await Execute(admin, """
+                SELECT set_config('eisc.agency_id', 'AGY-A', false);
+                UPDATE user_account SET roles = ARRAY['coordinator']
+                WHERE agency_id = 'AGY-A' AND id = 'OSC-001';
+                """);
             Directory.Delete(directory, true);
         }
 
