@@ -1,0 +1,106 @@
+using System.Text.Json;
+using EI.Data;
+using Npgsql;
+
+namespace EI.Tests.Persistence;
+
+internal static partial class Program
+{
+    // Grants every assignment the closing test needs, as an administrator would.
+    private static async Task VerifyCaseAccessAdministrationAsync(
+        NpgsqlConnection admin, ScopedEventRepository repository, string caseId)
+    {
+        const string coordinator = "OSC-001", reviewer = "R34-REVIEWER";
+        const string issuer = "R34-ACCESS-ADMIN", selfIssuer = "R34-ACCESS-SELF";
+
+        await Execute(admin, $$"""
+            INSERT INTO person(agency_id,id,kind,verified_identity,display_name,created_by,created_at)
+            VALUES ('AGY-A','{{issuer}}-PERSON','staff',true,'Synthetic administrator','TEST',clock_timestamp());
+            INSERT INTO user_account(agency_id,id,person_id,username,roles,argon2_hash,totp_secret,created_by,created_at)
+            VALUES ('AGY-A','{{issuer}}','{{issuer}}-PERSON','r34-access-admin',ARRAY['admin'],'synthetic','synthetic','TEST',clock_timestamp());
+            -- A second account of the coordinator's own person.
+            INSERT INTO user_account(agency_id,id,person_id,username,roles,argon2_hash,totp_secret,created_by,created_at)
+            SELECT 'AGY-A','{{selfIssuer}}',person_id,'r34-access-self',ARRAY['admin','supervisor'],'synthetic','synthetic','TEST',clock_timestamp()
+            FROM user_account WHERE agency_id='AGY-A' AND id='{{coordinator}}';
+            """);
+
+        RepositoryIdentity As(string actor) => new("AGY-A", actor, "administration");
+        string Id() => Guid.NewGuid().ToString("N");
+
+        async Task<JsonElement> Grant(string scope, string account, string? id = null,
+            string by = issuer, string target = "") =>
+            JsonSerializer.Deserialize<JsonElement>(await repository.GrantCaseAccessAsync(
+                As(by), target.Length == 0 ? caseId : target, id ?? Id(), scope, account));
+
+        async Task<string?> Current(string scope, string target)
+        {
+            var view = JsonSerializer.Deserialize<JsonElement>(
+                await repository.ReadCaseAccessAsync(As(issuer), target));
+            return view.GetProperty("assignments").EnumerateArray()
+                .Where(a => a.GetProperty("scope").GetString() == scope)
+                .Select(a => a.GetProperty("id").GetString()).SingleOrDefault();
+        }
+
+        // Only an independent administrator, only these scopes, only eligible accounts.
+        await Reject<UnauthorizedAccessException>(() => repository.ReadCaseAccessAsync(As(coordinator), caseId));
+        await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: coordinator));
+        await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: reviewer));
+        await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: selfIssuer));
+        await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, target: "R34-MISSING"));
+        await Reject<ArgumentException>(() => Grant("events", coordinator));
+        await Reject<ArgumentException>(() => Grant("coordination_assignment", reviewer));
+        await Reject<ArgumentException>(() => Grant("transition", coordinator, id: "not-an-id"));
+        await Reject<InvalidOperationException>(() => Grant("transition", reviewer));
+        await Reject<InvalidOperationException>(() => Grant("documents_review", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("documents_review", selfIssuer));
+
+        Check(await True(admin, """
+            SELECT NOT has_table_privilege('eisc_runtime','assignment','UPDATE')
+                AND NOT has_table_privilege('eisc_runtime','assignment','DELETE')
+                AND NOT has_function_privilege('eisc_runtime','eisc_case_access_view(text,text,timestamptz)','EXECUTE')
+                AND NOT has_function_privilege('eisc_packet_operator','eisc_case_access_grant(text,text,text,text,text)','EXECUTE')
+                AND NOT EXISTS (SELECT 1 FROM assignment WHERE id LIKE 'access-%')
+            """), "Unexpected case access privileges or rejected grant persisted.");
+
+        // Grant once, repeat exactly, end once, then grant again.
+        var first = Id();
+        await Grant("transition", coordinator, first);
+        await Grant("transition", coordinator, first);
+        await Reject<InvalidOperationException>(() => Grant("staffing", coordinator, first));
+        await Reject<InvalidOperationException>(() => Grant("transition", coordinator));
+        Check(await Current("transition", caseId) == "access-" + first, "Case access was not granted.");
+
+        await Reject<UnauthorizedAccessException>(() =>
+            repository.EndCaseAccessAsync(As(coordinator), caseId, "access-" + first));
+        for (var run = 0; run < 2; run++)
+            await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + first);
+        await Grant("transition", coordinator, first);
+        Check(await Current("transition", caseId) is null, "A retry restored ended case access.");
+
+        // Other assignments, such as the coordinator's basic access, stay out of reach.
+        var basic = (string)(await Scalar(admin, """
+            SELECT id FROM assignment WHERE case_id=@case AND scope='events' AND role='coordinator' LIMIT 1
+            """, ("case", caseId)))!;
+        await Reject<UnauthorizedAccessException>(() =>
+            repository.EndCaseAccessAsync(As(issuer), caseId, basic));
+
+        await Grant("transition", coordinator);
+        await Grant("staffing", coordinator);
+        await Grant("transition", coordinator, target: "R34-AMBIG");
+        foreach (var target in new[] { caseId, "R34-AMBIG" })
+            if (await Current("documents_review", target) is null)
+                await Grant("documents_review", reviewer, target: target);
+
+        Check(await True(admin, $"""
+            SELECT count(*) FILTER (WHERE action='case_access_granted')
+                    = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')
+                AND count(*) FILTER (WHERE action='case_access_ended')=1
+                AND (SELECT bool_and(approver_id='{issuer}' AND created_by='{issuer}')
+                    FROM assignment WHERE id LIKE 'access-%')
+                AND eisc_verify_audit_chain()
+            FROM audit_event WHERE target_kind='case_assignment'
+            """), "Case access audit is incomplete.");
+
+        Console.WriteLine("M5_CASE_ACCESS_ADMINISTRATION_PASS");
+    }
+}

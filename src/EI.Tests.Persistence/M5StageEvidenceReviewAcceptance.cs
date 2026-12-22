@@ -16,11 +16,9 @@ internal static partial class Program
         LocalBlobStore store,ScopedEventRepository repository,RepositoryIdentity identity)
     {
         const string caseId="R34-UNREVIEWED", service="R34-SE-SERVICE", login="eisc_r34_stage_probe";
-        // Assignments, the plan and the first-visit task are provisioned separately from this step.
+        await VerifyCaseAccessAdministrationAsync(admin,repository,caseId);
+        // The plan and the first-visit task are provisioned separately from this step.
         await Execute(admin,$$"""
-            INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
-            SELECT 'AGY-A','R34-SE-'||c||'-'||scope,c,'OSC-001','coordinator',scope,clock_timestamp(),'R34-REVIEWER','TEST',clock_timestamp()
-            FROM (VALUES ('{{caseId}}','staffing'),('{{caseId}}','transition'),('R34-AMBIG','transition')) v(c,scope);
             INSERT INTO plan(agency_id,id,case_id,version,signed_at,effective_from,document_blob_id,created_by,created_at)
             VALUES ('AGY-A','R34-SE-PLAN','{{caseId}}',1,'2026-10-12T12:00:00Z','2026-10-12','{{caseId}}-BLOB','TEST',clock_timestamp());
             INSERT INTO service(agency_id,id,case_id,plan_id,plan_version,discipline,frequency,duration_minutes,mode,location,status,created_by,created_at)
@@ -43,11 +41,6 @@ internal static partial class Program
             CREATE ROLE {login} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{secret}';
             GRANT eisc_packet_operator TO {login};
             INSERT INTO mde_packet_principal(login_name,agency_id,actor_id) VALUES('{login}','AGY-A','R34-REVIEWER');
-            INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
-            SELECT 'AGY-A','R34-SE-REVIEW-AMBIG','R34-AMBIG','R34-REVIEWER','supervisor','documents_review',clock_timestamp(),
-                'OSC-001','TEST',clock_timestamp()
-            WHERE NOT EXISTS (SELECT 1 FROM assignment WHERE case_id='R34-AMBIG' AND agency_user_id='R34-REVIEWER'
-                AND scope='documents_review' AND "end" IS NULL);
             """);
         try
         {
@@ -183,9 +176,9 @@ internal static partial class Program
                 await CloseTask(open.Id,done.Event.Id,"R34-SE-CLOSE-"+open.Id);
             }
             await Screen("close_ei",false,[],[closure]);
-            await Execute(admin,"UPDATE assignment SET \"end\"=clock_timestamp() WHERE id='R34-SE-"+caseId+"-transition'");
+            await Execute(admin,"UPDATE assignment SET \"end\"=clock_timestamp() WHERE scope='transition' AND case_id='"+caseId+"'");
             await Reject<UnauthorizedAccessException>(()=>repository.ReadCaseClosingAsync(identity,caseId));
-            await Execute(admin,"UPDATE assignment SET \"end\"=NULL WHERE id='R34-SE-"+caseId+"-transition'");
+            await Execute(admin,"UPDATE assignment SET \"end\"=NULL WHERE scope='transition' AND case_id='"+caseId+"'");
             Check((await Complete("close_ei",closure)).State=="closed" && await True(admin,$"""
                 SELECT status='closed' AND NOT EXISTS (SELECT 1 FROM task WHERE case_id='{caseId}' AND status='open')
                     AND (SELECT count(*)=6 AND bool_and(e.reviewer_id='R34-REVIEWER' AND e.event_id=e.id)

@@ -1,0 +1,168 @@
+import { useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { ApiError, browserRequest } from '../auth';
+import type { Session } from '../auth';
+import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
+
+type Scope = 'transition' | 'staffing' | 'documents_review';
+
+interface Access {
+  caseId: string;
+  status: string;
+  coordinatorId: string;
+  assignments: { id: string; accountId: string; scope: Scope;
+    startedAt: string; endsAt: string | null; approverId: string }[];
+  reviewers: string[];
+}
+
+const scopes: { scope: Scope; title: string; purpose: string }[] = [
+  { scope: 'transition', title: 'Transition and closing',
+    purpose: 'Lets the case\'s coordinator record the transition plan and district notification, and close the case.' },
+  { scope: 'staffing', title: 'Staffing',
+    purpose: 'Lets the case\'s coordinator work on staffing and close first-visit tasks.' },
+  { scope: 'documents_review', title: 'Evidence review',
+    purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' }
+];
+
+export default function CaseAccess() {
+  const { session, onSessionExpired } = useOutletContext<{
+    session: Session; onSessionExpired: () => void;
+  }>();
+
+  return session.roles.includes('admin')
+    ? <AccessWorkspace session={session} onSessionExpired={onSessionExpired} />
+    : <ErrorState message="Administrator access required." />;
+}
+
+function AccessWorkspace({ session, onSessionExpired }: {
+  session: Session; onSessionExpired: () => void;
+}) {
+  const [caseId, setCaseId] = useState('');
+  const [access, setAccess] = useState<Access | null>(null);
+  const [reviewer, setReviewer] = useState('');
+  const [ending, setEnding] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  // Kept until the server answers, so that a retry repeats the same grant.
+  const retained = useRef<{ target: string; id: string } | null>(null);
+
+  const root = (id: string) => `/api/admin/cases/${encodeURIComponent(id)}/assignments`;
+
+  async function run(path: string, body?: unknown, done = '') {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+
+    try {
+      setAccess(await browserRequest<Access>(path, body
+        ? { method: 'POST', csrf: session.csrfToken, body } : {}));
+      setNotice(done);
+      setEnding('');
+      setReviewer('');
+      retained.current = null;
+    } catch (failure) {
+      if (!body) setAccess(null);
+      const status = failure instanceof ApiError ? failure.status : 0;
+      if (status === 401) { onSessionExpired(); return; }
+      if ([400, 403, 409].includes(status)) retained.current = null;
+      setError(status === 403
+        ? body
+          ? 'Not allowed. You cannot grant access to yourself, or on a case that you coordinate.'
+          : 'This case is not available. Check the case ID.'
+        : status === 409
+          ? 'Not granted. The case must be open, and the account must be active, eligible and not already assigned. Open the case again to check.'
+          : status === 400 ? 'The request was rejected.'
+          : 'The outcome is uncertain. Try the same action again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function open(event: FormEvent) {
+    event.preventDefault();
+    if (caseId.trim()) void run(root(caseId.trim()));
+  }
+
+  function grant(scope: Scope, accountId: string) {
+    if (!access || !accountId) return;
+    const target = `${access.caseId}/${scope}/${accountId}`;
+    if (retained.current?.target !== target)
+      retained.current = { target, id: crypto.randomUUID().replaceAll('-', '') };
+    void run(root(access.caseId), { id: retained.current.id, scope, accountId },
+      `Access granted to ${accountId}.`);
+  }
+
+  return <>
+    <PageHeading eyebrow="ADMINISTRATION" title="Case assignments"
+      description="Grant or end the case access that closing a case needs." />
+
+    <Panel title="Find a case">
+      <form className="operational-form" onSubmit={open}>
+        <label htmlFor="access-case">Exact case ID</label>
+        <input id="access-case" required maxLength={200} value={caseId}
+          onChange={event => setCaseId(event.target.value)} />
+        <div className="action-row">
+          <button className="primary-button" disabled={busy}>Open case</button>
+        </div>
+      </form>
+    </Panel>
+
+    {error && <div className="error-message" role="alert">{error}</div>}
+    {notice && <div className="notice" role="status">{notice}</div>}
+
+    {access && <Panel title={`Case ${access.caseId}`}>
+      <p>Status: {access.status}. Coordinator: {access.coordinatorId}.</p>
+      {scopes.map(({ scope, title, purpose }) => {
+        const current = access.assignments.filter(item => item.scope === scope);
+        const review = scope === 'documents_review';
+        const reviewers = access.reviewers.filter(id =>
+          !current.some(item => item.accountId === id));
+        const covered = current.some(item => item.accountId === access.coordinatorId);
+
+        return <section className="commitment-row" key={scope} data-access-scope={scope}>
+          <h3>{title}</h3>
+          <p className="muted">{purpose}</p>
+          {current.length === 0 && <p>Nobody has this access.</p>}
+          {current.map(item => <div key={item.id}>
+            <p><strong>{item.accountId}</strong> since {new Date(item.startedAt).toLocaleString()},
+              approved by {item.approverId}
+              {item.endsAt && `, until ${new Date(item.endsAt).toLocaleString()}`}</p>
+            {ending === item.id
+              ? <div className="action-row">
+                  <button className="primary-button" disabled={busy}
+                    onClick={() => void run(`${root(access.caseId)}/${encodeURIComponent(item.id)}/end`,
+                      {}, `Access ended for ${item.accountId}.`)}>Confirm: end access</button>
+                  <button className="secondary-button" disabled={busy}
+                    onClick={() => setEnding('')}>Keep access</button>
+                </div>
+              : <button className="secondary-button" disabled={busy}
+                  onClick={() => setEnding(item.id)}>End access</button>}
+          </div>)}
+          {access.status === 'open' && (review
+            ? reviewers.length === 0
+              ? <p className="muted">No other eligible supervisor account is available.</p>
+              : <div className="operational-form">
+                  <label htmlFor="access-reviewer">Supervisor</label>
+                  <select id="access-reviewer" value={reviewer} disabled={busy}
+                    onChange={event => setReviewer(event.target.value)}>
+                    <option value="">Select a supervisor</option>
+                    {reviewers.map(id => <option key={id}>{id}</option>)}
+                  </select>
+                  <div className="action-row">
+                    <button className="primary-button" disabled={busy || !reviewer}
+                      onClick={() => grant(scope, reviewer)}>Grant access</button>
+                  </div>
+                </div>
+            : !covered && <div className="action-row">
+                <button className="primary-button" disabled={busy}
+                  onClick={() => grant(scope, access.coordinatorId)}>
+                  Grant to {access.coordinatorId}</button>
+              </div>)}
+        </section>;
+      })}
+    </Panel>}
+  </>;
+}

@@ -429,4 +429,10 @@ GRANT EXECUTE ON FUNCTION eisc_record_transition_closure_evidence(text,text,text
 GRANT EXECUTE ON FUNCTION eisc_read_transition_readiness(text,text,text) TO eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_read_transition_readiness(text,text,text) TO eisc_runtime;
 GRANT SELECT ON transition_closure_evidence TO eisc_runtime;
+
+-- Administrators grant and end only the case assignments that closing needs.
+-- The functions check the administrator; assignment stays read-only otherwise.
+GRANT EXECUTE ON FUNCTION eisc_case_access_read(text,text) TO eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_case_access_grant(text,text,text,text,text) TO eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_case_access_end(text,text,text) TO eisc_runtime;
 REVOKE ALL ON FUNCTION eisc_record_evaluation_packet_receipt(text,text,text,text,text,text,text,text) FROM eisc_runtime;

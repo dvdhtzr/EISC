@@ -1,0 +1,49 @@
+# Case assignment administration
+
+`/admin/assignments` lets an administrator grant and end the three case
+assignments that closing a case needs. Before this page they could only be set
+in the database.
+
+| Scope | Who can hold it | Why closing needs it |
+| --- | --- | --- |
+| `transition` | the case's assigned coordinator | record the plan and notification, close the case |
+| `staffing` | the case's assigned coordinator | close first-visit tasks |
+| `documents_review` | an independent supervisor | verify the evidence |
+
+## Rules
+
+- Only a current `admin` account can use the page, and it opens one case at a
+  time by exact ID. It shows account IDs and assignments, not the child's name
+  or records.
+- Administrators cannot grant access to themselves, or on a case that they
+  coordinate, even through a second account of the same person.
+- A reviewer cannot be the coordinator's own person or hold a coordinator
+  assignment on the case.
+- Granting needs an open case. An assignment lasts until it is ended.
+- No other scope or role can be granted or ended here.
+- Every read, grant and end is in the audit history. The administrator is
+  recorded as the approver.
+
+Ending `documents_review` has a side effect: evidence that supervisor verified
+stops counting for tasks and closing until they are assigned again.
+
+## Security
+
+The web application's database role still cannot write or change assignments
+directly beyond referral admission. It can only run three functions
+(`eisc_case_access_read`, `_grant` and `_end`), which check these rules
+themselves. Verifying evidence still needs the separate offline reviewer login,
+so this page cannot create evidence.
+
+Requests: `GET` and `POST /api/admin/cases/{id}/assignments`, and
+`POST /api/admin/cases/{id}/assignments/{assignmentId}/end`. They use the same
+`/api/admin` prefix as the planned M10 account pages. This page does not create
+accounts or change roles.
+
+## Upgrade
+
+Apply migration `20261222130000_CaseAccessAdministration`, then rerun
+`deploy/sql/provision-runtime-role.sql`.
+
+Acceptance: `M5_CASE_ACCESS_ADMINISTRATION_PASS` (`--referral-clock-only`) and
+`M5_CASE_ACCESS_BROWSER_BOUNDARY_PASS` (full suite).
