@@ -82,7 +82,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 
 - Windows with PowerShell
 - .NET SDK 9.0.321 or a later 9.0.3xx patch (pinned in `global.json`)
-- Node.js 20
+- Node.js 20.19 or later, or 22.12 or later (required by Vite 7)
 - Native PostgreSQL for Windows, needed to run the application but not to build
   it or run the unit and integration tests. Some scripts look for it under
   `C:\Program Files\PostgreSQL`.
