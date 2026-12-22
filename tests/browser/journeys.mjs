@@ -2250,6 +2250,15 @@ async function run(phase, cfg) {
     assert.equal(await workspace.count(), 1);
   }
 
+  // Staffing detail is collapsed under each service row, also after a reload.
+  async function openStaffingWork(service, serviceId) {
+    const open = service.getByRole('button', {
+      name: 'Open staffing work for ' + serviceId, exact: true
+    });
+    await visible(service);
+    if (await open.count()) await open.click();
+  }
+
   async function coordinator() {
     await login('/queue');
 
@@ -2297,15 +2306,18 @@ async function run(phase, cfg) {
       .filter({ hasText: 'SVC-SI-001' });
 
     await visible(speech.getByText(
-      'First visit not confirmed'
+      'Not confirmed', { exact: true }
     ));
 
     await visible(special.getByText(
-      /First visit confirmed:/
+      /Confirmed: \d/
     ));
 
+    await openStaffingWork(speech, 'SVC-SPCH-001');
+    await openStaffingWork(special, 'SVC-SI-001');
+
     await visible(speech.getByText(
-      'Schedule: 2x weekly, 30 minutes', { exact: true }
+      /2x weekly, 30 minutes/
     ));
 
     await visible(speech.getByRole('heading', {
@@ -2343,11 +2355,11 @@ async function run(phase, cfg) {
     pass('original-first-visit-commitment-retained');
 
     await visible(special.getByText(
-      'Schedule: 2x weekly, 60 minutes', { exact: true }
+      /2x weekly, 60 minutes/
     ));
 
     await visible(speech.getByText(
-      'Location: Home', { exact: true }
+      'Home, mode: Home', { exact: true }
     ));
 
     await speech.getByText(
@@ -2362,7 +2374,7 @@ async function run(phase, cfg) {
       'Service authority', { exact: true }
     ).click();
 
-    await special.getByRole('button', {
+    await special.getByRole('link', {
       name: 'Review first-visit evidence', exact: true
     }).click();
 
@@ -2397,11 +2409,11 @@ async function run(phase, cfg) {
           .filter({ hasText: 'SVC-SI-001' });
 
         await visible(recordedSpeech.getByText(
-          'First visit not confirmed'
+          'Not confirmed', { exact: true }
         ));
 
         await visible(recordedSpecial.getByText(
-          /First visit confirmed:/
+          /Confirmed: \d/
         ));
       }
     );
@@ -2884,8 +2896,8 @@ async function run(phase, cfg) {
     assert.equal(speech.page(), page);
     assert.equal(special.page(), page);
     assert.equal(page.isClosed(), false);
-    await visible(speech);
-    await visible(special);
+    await openStaffingWork(speech, 'SVC-SPCH-001');
+    await openStaffingWork(special, 'SVC-SI-001');
 
     at('source-bound staffing preferences, offer and family response');
     const speechReports = speech.locator('[data-staffing-reports]');
@@ -2918,6 +2930,8 @@ async function run(phase, cfg) {
         assert.equal((await pending()).requestKey,entry.requestKey);
       }
       await acknowledge();
+      await openStaffingWork(speech, 'SVC-SPCH-001');
+      await openStaffingWork(special, 'SVC-SI-001');
     }
     await speechReports.getByRole('button',{name:'Record family preferences',exact:true}).click();
     const preferenceForm=await fillReport('preferences','PRN-001','Synthetic family reports home visits after 3pm.');
@@ -3058,6 +3072,8 @@ async function run(phase, cfg) {
       assert.equal((await pending()).requestKey,entry.requestKey);
 
       await acknowledge();
+      await openStaffingWork(speech, 'SVC-SPCH-001');
+      await openStaffingWork(special, 'SVC-SI-001');
     }
 
     await deliveryPanel.getByRole('button',{
@@ -3113,7 +3129,7 @@ async function run(phase, cfg) {
       .getByText('Start planned',{exact:true}));
 
     await visible(speech.getByText(
-      'First visit not confirmed',{exact:true}));
+      'Not confirmed',{exact:true}));
 
     pass('provider-commitment-separate-from-family-selection');
     pass('planned-appointment-does-not-establish-delivery');
@@ -3168,7 +3184,7 @@ async function run(phase, cfg) {
       '[data-replacement-status="search_open"]'));
 
     await visible(special.getByText(
-      'First visit confirmed: 2026-10-15',{exact:true}));
+      'Confirmed: 2026-10-15',{exact:true}));
 
     const continuityRead=await api(caseApi+'/staffing');
 
@@ -3239,6 +3255,8 @@ async function run(phase, cfg) {
       (await pending()).requestKey,timingPending.requestKey);
 
     await acknowledge();
+    await openStaffingWork(speech, 'SVC-SPCH-001');
+    await openStaffingWork(special, 'SVC-SI-001');
 
     await visible(timingPanel.getByText(
       'Provisional NYC expectation: 2026-10-26',{exact:true}));
@@ -3351,6 +3369,8 @@ async function run(phase, cfg) {
       assert.equal((await pending()).requestKey,entry.requestKey);
 
       await acknowledge();
+      await openStaffingWork(speech, 'SVC-SPCH-001');
+      await openStaffingWork(special, 'SVC-SI-001');
     }
 
     await saveMonitoring(monthlyForm);
@@ -3478,6 +3498,8 @@ async function run(phase, cfg) {
       (await pending()).requestKey,outreachPending.requestKey);
 
     await acknowledge();
+    await openStaffingWork(speech, 'SVC-SPCH-001');
+    await openStaffingWork(special, 'SVC-SI-001');
 
     const outreachRead=(await api(caseApi+'/staffing'))
       .decision.services.find(item=>item.serviceId==='SVC-SPCH-001');
@@ -3532,7 +3554,7 @@ async function run(phase, cfg) {
     pass('monitoring-concerns-propagate-to-operational-queue');
     pass('operational-queue-retains-recorded-contact-date');
     pass('operational-attention-navigates-to-assigned-case');
-    await visible(speech.getByText('First visit not confirmed',{exact:true}));
+    await visible(speech.getByText('Not confirmed',{exact:true}));
     pass('staffing-structured-reports-and-partial-capacity');
     pass('staffing-durable-recovery-survives-reload');
     pass('family-response-does-not-establish-delivery');

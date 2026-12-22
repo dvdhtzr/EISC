@@ -116,17 +116,19 @@ export default function MonthlyMonitoringForm({
 
     <h3>Monthly family monitoring</h3>
 
-    <p>Review month: {monitoring.currentMonth.slice(0,7)}</p>
-    <p>Status: {humanize(monitoring.status)}</p>
+    <div className="fact-line">
+      <p>Review month: {monitoring.currentMonth.slice(0,7)}</p>
+      <p>Status: {humanize(monitoring.status)}</p>
 
-    <p>
-      Next contact: {monitoring.nextContactOn ?? 'Not scheduled'}
-    </p>
+      <p>
+        Next contact: {monitoring.nextContactOn ?? 'Not scheduled'}
+      </p>
 
-    {monitoring.nextContactOn && <p>
-      Owner: {monitoring.nextContactOwnerId}
-      {' — '}{monitoring.nextContactBasis}
-    </p>}
+      {monitoring.nextContactOn && <p>
+        Owner: {monitoring.nextContactOwnerId}
+        {' — '}{monitoring.nextContactBasis}
+      </p>}
+    </div>
 
     {monitoring.nextContactOverdue && <p role="alert">
       Recorded next contact is overdue.
@@ -171,7 +173,8 @@ export default function MonthlyMonitoringForm({
     {!blocked && !editing && rosterAvailable &&
       !monitoring.sourceReviewRequired &&
       <div className="actions">
-        <button type="button" onClick={()=>setEditing('conversation')}>
+        <button type="button" className="primary-button"
+          onClick={()=>setEditing('conversation')}>
           Record monthly conversation
         </button>
 
@@ -430,7 +433,8 @@ function MonitoringEditor({
 
     {error && <p role="alert">{error}</p>}
 
-    <button type="submit" disabled={!confirmed || busy}>
+    <button type="submit" className="primary-button"
+      disabled={!confirmed || busy}>
       Save monitoring report
     </button>
 
