@@ -1,4 +1,5 @@
 using System.Text;
+using EI.Api;
 using EI.Blobs;
 using EI.Data;
 using Npgsql;
@@ -77,6 +78,38 @@ internal static partial class Program
         Console.WriteLine("M7_EXPORT_TAMPER_BLOCK_PASS");
         Console.WriteLine("M7_PARENT_INSPECTION_AUTHORIZATION_PASS");
         Console.WriteLine("M7_EXPORT_BLOB_INTEGRITY_PASS");
+    }
+
+    // The export the API performs: the restricted runtime login, real receipt
+    // and row-level security. Building a packet in memory does not prove it.
+    private static async Task VerifyM7ExportWriterAsync(NpgsqlConnection admin, string password)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "eisc-m7-writer-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new WindowsFileBlobStore(root);
+            var writer = new AuditExportWriter(Connection("eisc_m2_probe", password), store);
+            Task<AuditExportResponse> Export(string agency, string caseId, string key) =>
+                writer.WriteAsync(agency, "OSC-001", caseId, key, DateTimeOffset.UtcNow, CancellationToken.None);
+
+            var written = await Export("AGY-A", "DEMO-001", "M7-WRITER");
+            var replay = await Export("AGY-A", "DEMO-001", "M7-WRITER");
+            Check(written.Disposition == "audit_export_built" &&
+                  replay == written with { Disposition = "audit_export_replay",
+                      RetainUntil = replay.RetainUntil } &&
+                  await Count(admin, "SELECT count(*) FROM audit_export_receipt") == 1 &&
+                  await Count(admin, "SELECT count(*) FROM audit_event WHERE action='audit_export_built' AND target_id='DEMO-001'") == 1 &&
+                  await True(admin, "SELECT eisc_verify_audit_chain()"),
+                "M7 audit export was not recorded exactly once.");
+            await Reject<InvalidOperationException>(() => Export("AGY-A", "OTHER-CASE", "M7-WRITER"));
+            await Reject<PostgresException>(() => Export("AGY-B", "DEMO-001", "M7-OTHER-AGENCY"));
+            Check(await Count(admin, "SELECT count(*) FROM audit_export_receipt") == 1 &&
+                  await True(admin, "SELECT NOT has_table_privilege('eisc_runtime','audit_export_receipt','UPDATE') " +
+                      "AND NOT has_table_privilege('eisc_runtime','audit_export_receipt','DELETE')"),
+                "M7 rejected export left a receipt.");
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        Console.WriteLine("M7_EXPORT_RUNTIME_WRITER_PASS");
     }
 
     private static bool RejectsTampering(AuditExportPacket packet)

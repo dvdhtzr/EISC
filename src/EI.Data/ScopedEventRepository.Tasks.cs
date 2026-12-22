@@ -80,7 +80,7 @@ public sealed partial class ScopedEventRepository
             throw new UnauthorizedAccessException(
                 "Task access denied.");
 
-        var intake = task.Kind is "initial_contact" or "initial_appointment";
+        var intake = IsMilestoneTask(task.Kind);
         if (intake && !await HasDocumentScopeAsync(db, identity, command.CaseId, "intake", now, ct))
             throw new UnauthorizedAccessException("Explicit intake assignment required.");
 

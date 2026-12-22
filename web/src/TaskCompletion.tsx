@@ -30,12 +30,14 @@ interface Props {
   onSaved: (operation: PendingWrite['operation']) => void;
 }
 
+const milestoneKinds = ['initial_contact', 'initial_appointment', 'mde_packet', 'referral_day_45'];
+
 export function canCompleteTask(
   task: CaseTask, scopes: string[], intakeCompletion?: IntakeCompletionItem[] | null
 ): boolean {
   if (task.status !== 'open' || task.version !== 1) return false;
 
-  if (task.kind === 'initial_contact' || task.kind === 'initial_appointment') {
+  if (milestoneKinds.includes(task.kind)) {
     return scopes.includes('intake') && Boolean(intakeCompletion?.some(item =>
       item.taskId === task.id && item.status === 'ready' && item.readyEventIds.length > 0));
   }
@@ -57,7 +59,7 @@ export default function TaskCompletion({
   const [error, setError] = useState('');
   const sending = useRef(false);
   const followup = task.kind === 'coordinator_followup';
-  const intake = task.kind === 'initial_contact' || task.kind === 'initial_appointment';
+  const intake = milestoneKinds.includes(task.kind);
   const intakeReady = intakeCompletion?.find(item =>
     item.taskId === task.id && item.status === 'ready')?.readyEventIds ?? [];
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -64,6 +64,10 @@ TO eisc_runtime;
 GRANT SELECT, INSERT ON task_close_receipt
 TO eisc_runtime;
 
+-- M7: append-only record of each audit export.
+GRANT SELECT, INSERT ON audit_export_receipt
+TO eisc_runtime;
+
 -- Runtime cannot register its own signed evidence.
 GRANT SELECT ON
     case_document_evidence, case_stage_evidence

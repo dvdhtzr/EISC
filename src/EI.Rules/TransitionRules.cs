@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using EI.Domain;
 
 namespace EI.Rules;
@@ -15,7 +16,23 @@ public sealed record TransitionSchedule(
     string PolicyId,
     int PolicyVersion,
     string SourceDocumentId,
-    string SourceSection);
+    string SourceSection)
+{
+    // Used in process only. The published M4 tool contract is unchanged.
+    [JsonIgnore]
+    public DateOnly? LateEligibilityCutoff { get; init; }
+
+    [JsonIgnore]
+    public bool LateEligibility { get; init; }
+
+    // The earlier of potential CPSE eligibility and the third birthday
+    // governs the notification and conference deadline.
+    [JsonIgnore]
+    public DateOnly NotificationDeadline =>
+        CpseEligibility.Start.AddDays(-90) < FederalWindow.End
+            ? CpseEligibility.Start.AddDays(-90)
+            : FederalWindow.End;
+}
 
 public sealed record WrittenOptOut(
     string AgencyId,
@@ -68,6 +85,13 @@ public static class TransitionRules
             .GetProperty("late_referral_days_before_birthday")
             .GetInt32();
 
+        // Optional: a second, wider window for eligibility found after the
+        // ordinary cutoff but before the late-referral pathway applies.
+        int? lateEligibilityDaysBeforeBirthday = root.TryGetProperty(
+            "late_eligibility_days_before_birthday", out var lateEligibility)
+                ? lateEligibility.GetInt32()
+                : null;
+
         static DateOnly ReadDay(
             System.Text.Json.JsonElement band,
             string property) =>
@@ -91,6 +115,10 @@ public static class TransitionRules
             throw new ArgumentOutOfRangeException(
                 nameof(lateReferralDaysBeforeBirthday));
 
+        if (lateEligibilityDaysBeforeBirthday <= lateReferralDaysBeforeBirthday)
+            throw new ArgumentOutOfRangeException(
+                nameof(lateEligibilityDaysBeforeBirthday));
+
         var matches = bands
             .Where(b => b.BirthDates.Contains(birthDate))
             .ToArray();
@@ -102,6 +130,9 @@ public static class TransitionRules
         var birthday = birthDate.AddYears(3);
         var cutoff = birthday.AddDays(
             -lateReferralDaysBeforeBirthday);
+        DateOnly? eligibilityCutoff = lateEligibilityDaysBeforeBirthday is { } days
+            ? birthday.AddDays(-days)
+            : null;
 
         // Distinct clocks: do not collapse NY guidance into
         // the federal window, or CPSE eligibility into either.
@@ -116,7 +147,12 @@ public static class TransitionRules
             policy.Id,
             policy.Version,
             policy.SourceDocumentId,
-            policy.Section);
+            policy.Section)
+        {
+            LateEligibilityCutoff = eligibilityCutoff,
+            LateEligibility = caseRecord.ReferralDate <= cutoff &&
+                caseRecord.ReferralDate > eligibilityCutoff
+        };
     }
 
     public static TransitionDecision EvaluateNotification(

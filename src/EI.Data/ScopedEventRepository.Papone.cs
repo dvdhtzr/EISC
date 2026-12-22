@@ -5,21 +5,52 @@ namespace EI.Data;
 
 public sealed partial class ScopedEventRepository
 {
-    // Narrative corrections may not silently change activity, billing inputs
-    // or the original atomic task. A separate workflow must handle those.
+    // A correction may not silently change activity, billing inputs or the
+    // original atomic task. The recorded interval may change only when the
+    // author states why, in one marked fact that stays with the new version.
+    internal const string IntervalCorrectionFact = "interval_correction";
+
     private static void RequirePaponeCorrection(
         AppendEventRequest request, CaseEvent previous, RepositoryIdentity identity)
     {
         if (previous.Papone is null || request.Papone is null ||
             previous.AuthorId != identity.ActorId ||
             previous.Kind != request.Kind || previous.Channel != request.Channel ||
-            previous.Start != request.Start || previous.End != request.End ||
             previous.BusinessEffectiveAt != request.BusinessEffectiveAt ||
             previous.ParticipantId != request.ParticipantId ||
             previous.SourceBlobId != request.SourceBlobId ||
-            !previous.ConfirmedFacts.SequenceEqual(request.Facts))
+            !previous.ConfirmedFacts.Where(f => f.Id != IntervalCorrectionFact)
+                .SequenceEqual(request.Facts.Where(f => f?.Id != IntervalCorrectionFact)))
             throw new InvalidOperationException(
                 "A PAPONE correction must preserve the original activity and facts.");
+
+        var reasons = request.Facts.Where(f => f?.Id == IntervalCorrectionFact).ToArray();
+        if (previous.Start == request.Start && previous.End == request.End)
+        {
+            // An earlier interval correction and its reason remain in place.
+            if (!previous.ConfirmedFacts.SequenceEqual(request.Facts))
+                throw new InvalidOperationException(
+                    "A PAPONE correction must preserve the original activity and facts.");
+            return;
+        }
+
+        if (reasons.Length != 1 || string.IsNullOrWhiteSpace(reasons[0].Text) ||
+            (reasons[0].AttributedTo != "osc" && reasons[0].AttributedTo != identity.ActorId))
+            throw new InvalidOperationException(
+                "A corrected interval requires one coordinator-stated reason.");
+        if (request.Start is not { } start || request.End is not { } end || end <= start)
+            throw new ArgumentException("A corrected interval requires an actual start and end.");
+        // The activity date does not move with its interval.
+        if ((start - request.BusinessEffectiveAt).Duration() >= TimeSpan.FromDays(1))
+            throw new InvalidOperationException(
+                "A corrected interval must remain on the original activity date.");
+    }
+
+    private static void RejectUnlinkedIntervalCorrection(AppendEventRequest request)
+    {
+        if (request.PreviousEventId is null &&
+            request.Facts.Any(f => f?.Id == IntervalCorrectionFact))
+            throw new ArgumentException("An interval correction must name the corrected event.");
     }
 
     private static async Task<PaponeNote> BuildPaponeAsync(

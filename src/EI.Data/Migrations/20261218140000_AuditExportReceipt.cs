@@ -1,9 +1,12 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace EI.Data.Migrations;
 
+[DbContext(typeof(EiscDbContext))]
+[Migration("20261218140000_AuditExportReceipt")]
 public partial class AuditExportReceipt : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -178,6 +178,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                 <p>{{
                   ordinary_referral: 'Ordinary referral under the original transition policy.',
                   late_referral_review_required: 'Late referral — review transition routing with the family and authorized team.',
+                  late_eligibility_review_required: 'Referral 45 to 90 days before age three — review late eligibility and transition timing with the authorized team.',
                   age_boundary_review_required: 'Age boundary — prompt independent eligibility and transition review.',
                   identity_review_required: 'Independent identity review required before routing.',
                   policy_review_required: 'Original transition policy requires review before routing.'
@@ -222,7 +223,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                 <h2>Intake progress</h2>
                 <p>Original referral: {snapshot.referralDate}. Reported milestones do not close statutory tasks or establish consent.</p>
                 <p>Unanswered attempts or voicemail: {snapshot.intakeActivity.filter(a => a.kind === 'attempt').length}</p>
-                {['initial_contact', 'initial_appointment'].map(kind => {
+                {['initial_contact', 'initial_appointment', 'mde_packet', 'referral_day_45'].map(kind => {
                   const reports = snapshot.intakeActivity?.filter(a => a.kind === `reported_${kind}`) ?? [];
                   const task = snapshot.history.tasks.find(t => t.kind === kind);
                   const completion = snapshot.intakeCompletion?.find(item => item.taskId === task?.id);
@@ -237,7 +238,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                     reconciliation_rejected: 'Historical closure retained; corrected evidence rejected — supervisor follow-up required'
                   };
                   return <div key={kind} className="commitment-row">
-                    <strong>{humanize(kind)}</strong>
+                    <strong>{taskLabel(kind)}</strong>
                     <p>{reports.length ? reports.map(r => `Reported ${r.occurredOn} (${humanize(r.channel)})`).join('; ') : 'No current milestone report'}
                       {task && ` | Original due ${formatDeadline(task.dueAt, snapshot.timeZone)}`}</p>
                     {completion && <p>{statuses[completion.status]}</p>}
@@ -280,7 +281,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
             )}
 
             {canDocument && showContact && (
-              <Panel title={correction ? "Correct PAPONE narrative" : "Document contact"}>
+              <Panel title={correction ? "Correct PAPONE note" : "Document contact"}>
                 <button className="text-button"
                   disabled={writePending}
                   onClick={() => { setCorrection(undefined); setShowContact(false); }}>
@@ -295,7 +296,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                   onPendingChange={setWritePending}
                   onSessionExpired={onSessionExpired}
                   onSaved={receipt => {
-                    setSavedMessage(correction ? 'Linked narrative correction saved.' : receipt.derivedTaskId
+                    setSavedMessage(correction ? 'Linked correction saved.' : receipt.derivedTaskId
                       ? 'Contact saved. Follow-up task recorded.'
                       : 'Contact saved to case history.');
                     setCorrection(undefined);
@@ -587,7 +588,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                       !showContact && !selectedTaskId && <button type="button"
                         className="text-button" disabled={writePending}
                         onClick={() => { setCorrection(event); setShowContact(true); window.scrollTo(0,0); }}>
-                        Correct PAPONE narrative
+                        Correct PAPONE note
                       </button>}
                   </article>
                 ))}

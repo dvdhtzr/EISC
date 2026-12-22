@@ -15,6 +15,16 @@ const activities = [
   ['contact_attempt', 'phone_attempt', 'Unanswered call - no message left']
 ] as const;
 
+// The original interval, in the device's time zone, to the second.
+function localTime(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 19);
+}
+
+const intervalCorrection = 'interval_correction';
+
 interface ContactBody {
   kind: string;
   channel: string;
@@ -56,8 +66,10 @@ export default function ContactForm({
   const [papone, setPapone] = useState<PaponeContent>(
     correction?.papone?.content ?? emptyPapone);
   const [effective, setEffective] = useState('');
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+  const [start, setStart] = useState(localTime(correction?.start ?? null));
+  const [end, setEnd] = useState(localTime(correction?.end ?? null));
+  const [correctTimes, setCorrectTimes] = useState(false);
+  const [timeReason, setTimeReason] = useState('');
   const [facts, setFacts] = useState(correction?.confirmedFacts.map(f => ({
     text: f.text, attributedTo: f.attributedTo
   })) ?? [{ text: '', attributedTo: 'osc' }]);
@@ -65,6 +77,8 @@ export default function ContactForm({
   const [delegatedFinding,setDelegatedFinding] = useState('');
   const [initialContact, setInitialContact] = useState(false);
   const [initialAppointment, setInitialAppointment] = useState(false);
+  const [planMeeting, setPlanMeeting] = useState(false);
+  const [packetSubmitted, setPacketSubmitted] = useState(false);
   const [remoteReason, setRemoteReason] = useState('');
   const [commitment, setCommitment] = useState('');
   const [due, setDue] = useState('');
@@ -180,12 +194,31 @@ export default function ContactForm({
       if (isAttempt && !correction && (!commitment.trim() || !due))
         throw new Error('Enter the retry action and deadline.');
 
+      let correctedStart = correction?.start ?? null;
+      let correctedEnd = correction?.end ?? null;
+      let correctedFacts = correction?.confirmedFacts;
+      if (correction && correctTimes) {
+        if (!start || !end || !timeReason.trim())
+          throw new Error('Enter the corrected start, end and reason.');
+        // An unedited time keeps its exact original value.
+        if (start !== localTime(correction.start)) correctedStart = iso(start);
+        if (end !== localTime(correction.end)) correctedEnd = iso(end);
+        if (correctedStart === correction.start && correctedEnd === correction.end)
+          throw new Error('The corrected times match the original times.');
+        if (Date.parse(correctedEnd!) <= Date.parse(correctedStart!))
+          throw new Error('The end time must follow the start time.');
+        correctedFacts = [
+          ...correction.confirmedFacts.filter(fact => fact.id !== intervalCorrection),
+          { id: intervalCorrection, text: timeReason.trim(), attributedTo: 'osc' }
+        ];
+      }
+
       const body: ContactBody = {
         kind: correction?.kind ?? kind, channel: correction?.channel ?? channel,
-        start: correction ? correction.start : start ? iso(start) : null,
-        end: correction ? correction.end : end ? iso(end) : null,
+        start: correction ? correctedStart : start ? iso(start) : null,
+        end: correction ? correctedEnd : end ? iso(end) : null,
         businessEffectiveAt: correction?.businessEffectiveAt ?? iso(effective),
-        facts: correction?.confirmedFacts ?? confirmed,
+        facts: correctedFacts ?? confirmed,
         followup: null,
         papone: { ...papone,
           purpose: papone.purpose?.trim() || null,
@@ -200,10 +233,12 @@ export default function ContactForm({
       };
 
       if (intakeAllowed && !correction && kind === 'service_coordination' &&
-          (initialContact || initialAppointment)) {
+          (initialContact || initialAppointment || planMeeting)) {
         if (!body.papone.participantId || !body.papone.participantResponse ||
             !confirmed.some(fact => fact.attributedTo === 'parent'))
           throw new Error('Record the actual family participant and response, with a parent-reported fact.');
+        if (planMeeting) body.facts.push({ id: 'intake_referral_day_45',
+          text: 'Coordinator reports the initial plan meeting was held.', attributedTo: 'osc' });
         if (initialContact) body.facts.push({ id: 'intake_initial_contact',
           text: 'Coordinator reports actual initial family contact.', attributedTo: 'osc' });
         if (initialAppointment) {
@@ -213,6 +248,10 @@ export default function ContactForm({
             text: channel === 'live_phone' ? remoteReason.trim() : 'Coordinator reports in-person initial appointment.' });
         }
       }
+
+      if (intakeAllowed && !correction && kind === 'filing' && packetSubmitted)
+        body.facts.push({ id: 'intake_mde_packet',
+          text: 'Coordinator reports the evaluation packet was submitted.', attributedTo: 'osc' });
 
       if (!correction && (delegatedReport.trim() || delegatedFinding.trim())) {
         if (kind !== 'service_coordination' || !['live_phone','in_person'].includes(channel) ||
@@ -258,8 +297,32 @@ export default function ContactForm({
     <form className="operational-form" onSubmit={submit}>
       {error && <div className="error-message" role="alert">{error}</div>}
 
-      {correction && <p>Linked narrative correction to {correction.id}.
-        Original activity, facts, interval and follow-up are retained.</p>}
+      {correction && <p>Linked correction to {correction.id}.
+        The original version, its activity, facts and follow-up are retained.</p>}
+      {correction && <fieldset disabled={busy || pending !== null}>
+        <legend>Recorded times</legend>
+        <label><input type="checkbox" checked={correctTimes}
+          onChange={e => setCorrectTimes(e.target.checked)} /> Correct the start or end time</label>
+        {correctTimes && <>
+          <p className="muted">Enter times in your device's time zone: {zone}.</p>
+          <div className="form-columns">
+            <div>
+              <label htmlFor="corrected-start">Corrected start time</label>
+              <input id="corrected-start" type="datetime-local" step={1} required
+                value={start} onChange={e => setStart(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="corrected-end">Corrected end time</label>
+              <input id="corrected-end" type="datetime-local" step={1} required
+                value={end} onChange={e => setEnd(e.target.value)} />
+            </div>
+          </div>
+          <label htmlFor="time-reason">Reason for the time correction</label>
+          <textarea id="time-reason" rows={2} maxLength={4000} required
+            value={timeReason} onChange={e => setTimeReason(e.target.value)} />
+          <p className="muted">Billing for the day must be recalculated. Amounts already paid are not changed.</p>
+        </>}
+      </fieldset>}
       <fieldset disabled={Boolean(correction) || busy || pending !== null}>
         <legend>Activity details</legend>
         <label htmlFor="activity">Activity type</label>
@@ -278,12 +341,12 @@ export default function ContactForm({
           <div>
             <label htmlFor="activity-start">Start time (if known)</label>
             <input id="activity-start" type="datetime-local"
-              value={start} onChange={e => setStart(e.target.value)} />
+              value={correction ? localTime(correction.start) : start} onChange={e => setStart(e.target.value)} />
           </div>
           <div>
             <label htmlFor="activity-end">End time (if known)</label>
             <input id="activity-end" type="datetime-local"
-              value={end} onChange={e => setEnd(e.target.value)} />
+              value={correction ? localTime(correction.end) : end} onChange={e => setEnd(e.target.value)} />
           </div>
         </div>
       </fieldset>
@@ -346,11 +409,22 @@ export default function ContactForm({
             onChange={e => setInitialContact(e.target.checked)} /> Actual initial family contact</label>
           <label><input type="checkbox" checked={initialAppointment}
             onChange={e => setInitialAppointment(e.target.checked)} /> Actual initial appointment</label>
+          <label><input type="checkbox" checked={planMeeting}
+            onChange={e => setPlanMeeting(e.target.checked)} /> Initial plan meeting held</label>
           {initialAppointment && activities[activity][1] === 'live_phone' && <>
             <label htmlFor="intake-remote-reason">Family-driven reason for phone appointment</label>
             <textarea id="intake-remote-reason" maxLength={4000} value={remoteReason}
               onChange={e => setRemoteReason(e.target.value)} />
           </>}
+        </fieldset>
+      )}
+
+      {intakeAllowed && !correction && activities[activity][0] === 'filing' && (
+        <fieldset disabled={busy || pending !== null}>
+          <legend>Evaluation packet (optional)</legend>
+          <p>Mark only an actual submission. A supervisor must review the receipt before the task can close.</p>
+          <label><input type="checkbox" checked={packetSubmitted}
+            onChange={e => setPacketSubmitted(e.target.checked)} /> Evaluation packet submitted</label>
         </fieldset>
       )}
 
@@ -386,7 +460,7 @@ export default function ContactForm({
         </button>
       ) : (
         <button type="submit" className="primary-button" disabled={busy}>
-          {correction ? 'Save linked narrative correction' : 'Save confirmed contact'}
+          {correction ? 'Save linked correction' : 'Save confirmed contact'}
         </button>
       )}
     </form>

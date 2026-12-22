@@ -52,6 +52,12 @@ internal static partial class Program
                 "Transition table boundary or audit chain failed.");
             Console.WriteLine("M5_R37_TRANSITION_AND_CLOSURE_FOUNDATION_PASS");
 
+            // The third-birthday limit alone is two months late for this child.
+            await client.RecordTransitionEvidenceAsync(actor,"DEMO-001","R37-LATE-WINDOW","R37-TRANSITION-LATE",
+                "notification_window","recorded","{\"windowStart\":\"2026-06-04\",\"windowEnd\":\"2026-12-04\"}","R37-LATE-WINDOW-REQUEST");
+            Check((await client.ReadTransitionReadinessAsync(actor,"DEMO-001","R37-TRANSITION-LATE"))
+                .Contains("notification_window_hold",StringComparison.Ordinal),"Birthday-only deadline was accepted.");
+
             const string readyTransition = "R37-TRANSITION-READY";
             async Task Evidence(string id, string kind, string status, string json) =>
                 await client.RecordTransitionEvidenceAsync(actor,"DEMO-001",id,
@@ -60,9 +66,9 @@ internal static partial class Program
             await Evidence("R37-READY-ELIGIBILITY","eligibility_calculation","recorded",
                 "{\"ageThreeOn\":\"2027-03-04\",\"potentialPreschoolEligibility\":\"reviewed\",\"continuationRequired\":false}");
             await Evidence("R37-READY-NOTIFICATION","notification_window","recorded",
-                "{\"windowStart\":\"2026-06-04\",\"windowEnd\":\"2026-12-04\"}");
+                "{\"windowStart\":\"2026-06-04\",\"windowEnd\":\"2026-10-04\"}");
             await Evidence("R37-READY-CONFERENCE","conference_window","recorded",
-                "{\"windowStart\":\"2026-06-04\",\"windowEnd\":\"2026-12-04\"}");
+                "{\"windowStart\":\"2026-06-04\",\"windowEnd\":\"2026-10-04\"}");
             await Evidence("R37-READY-AUTHORITY","packet_transfer_authority","recorded",
                 "{\"authorizedBy\":\"OSC-001\",\"packetId\":\"P-READY\",\"packetVersion\":4}");
             await Evidence("R37-READY-RECEIPT","packet_transfer_receipt","reconciled",
@@ -81,6 +87,42 @@ internal static partial class Program
             Check(readiness.Contains("\"noAutomaticEffect\": true",StringComparison.Ordinal),
                 "Readiness projection did not preserve the no-automatic-effect boundary.");
             Console.WriteLine("M5_R37_TRANSITION_READINESS_AND_CLOSURE_GUARDS_PASS");
+
+            await Execute(admin,"""
+                INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
+                SELECT 'AGY-A','R37-CHILD-'||n,'child',true,'Synthetic transition child '||n,birth,'TEST',clock_timestamp()
+                FROM (VALUES (44,'2023-09-20'::date),(45,'2023-09-20'),(89,'2023-09-20'),(90,'2023-09-20'),
+                    (400,'2024-01-01'),(401,'2024-06-30'),(402,'2024-07-01')) v(n,birth);
+                INSERT INTO "case"(agency_id,id,child_id,referral_date,status,created_by,created_at)
+                SELECT 'AGY-A','R37-CASE-'||n,'R37-CHILD-'||n,(p.birth_date+interval '3 years')::date-n,'open','TEST',clock_timestamp()
+                FROM (VALUES (44),(45),(89),(90),(400),(401),(402)) v(n)
+                JOIN person p ON p.agency_id='AGY-A' AND p.id='R37-CHILD-'||n;
+                """);
+            async Task<System.Text.Json.JsonElement> Route(string caseId,string? transitionId=null) =>
+                System.Text.Json.JsonDocument.Parse(await client.ReadTransitionReadinessAsync(actor,caseId,transitionId ?? "")).RootElement;
+            foreach (var (n,lateReferral,lateEligibility) in new[] {
+                (44,true,false),(45,false,true),(89,false,true),(90,false,false) })
+            {
+                var route=await Route("R37-CASE-"+n);
+                Check(route.GetProperty("lateReferral").GetBoolean()==lateReferral &&
+                    route.GetProperty("lateEligibility").GetBoolean()==lateEligibility,$"Wrong late pathway at {n} days.");
+            }
+            foreach (var (n,due) in new[] { (400,"2026-10-03"),(401,"2026-10-04"),(402,"2027-04-02") })
+                Check((await Route("R37-CASE-"+n)).GetProperty("notificationDeadline").GetString()==due,
+                    $"Wrong notification deadline for case {n}.");
+            async Task<string> Holds(int n,string evidence)
+            {
+                await client.RecordTransitionEvidenceAsync(actor,"R37-CASE-"+n,"R37-PATH-"+n,"R37-T-"+n,
+                    "eligibility_calculation","recorded",evidence,"R37-PATH-REQUEST-"+n);
+                return (await Route("R37-CASE-"+n,"R37-T-"+n)).GetProperty("holds").GetRawText();
+            }
+            Check((await Holds(44,"{}")).Contains("late_referral_pathway_review",StringComparison.Ordinal) &&
+                (await Holds(45,"{}")).Contains("late_eligibility_pathway_hold",StringComparison.Ordinal) &&
+                !(await Holds(89,"{\"lateEligibilityPathway\":\"Reviewed by transition lead\"}")).Contains("late_eligibility",StringComparison.Ordinal) &&
+                (await Holds(90,"{\"eligibilityDeterminedOn\":\"2026-07-20\"}")).Contains("late_eligibility_pathway_hold",StringComparison.Ordinal) &&
+                !(await Holds(400,"{\"eligibilityDeterminedOn\":\"not-a-date\"}")).Contains("late_",StringComparison.Ordinal),
+                "Late referral and late eligibility were not separated.");
+            Console.WriteLine("M5_R37_EARLIER_DEADLINE_AND_LATE_PATHWAYS_PASS");
             Console.WriteLine("M5_R37_TRANSITION_AND_CLOSURE_PASS");
         }
         finally
