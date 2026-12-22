@@ -60,6 +60,7 @@ nunit-*.xml
 deploy/.env
 web/node_modules/
 web/dist/
+web/*.tsbuildinfo
 tests/browser/node_modules/
 deploy/certs/
 deploy/local-runtime/
