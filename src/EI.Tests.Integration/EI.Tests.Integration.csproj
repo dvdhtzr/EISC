@@ -15,7 +15,11 @@
     <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
+    <ProjectReference Include="..\EI.Api\EI.Api.csproj" />
     <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\tests\acceptance\EI_Synthetic_Cases.json">
