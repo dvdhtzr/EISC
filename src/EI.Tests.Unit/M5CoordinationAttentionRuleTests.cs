@@ -176,4 +176,92 @@ public sealed class M5CoordinationAttentionRuleTests
         Assert.Equal(
             "replacement_followup",Assert.Single(items).Kind);
     }
+
+    [Fact]
+    public void Current_and_reviewed_service_needs_no_attention()
+    {
+        Assert.Empty(CoordinationAttentionRules.Service(
+            true,"current",false,false,
+            false,false,false,"ordinary_evidence_reviewed"));
+    }
+
+    [Fact]
+    public void Each_service_review_is_reported_separately()
+    {
+        var items=CoordinationAttentionRules.Service(
+            true,"authorization_missing",true,true,
+            true,false,true,"independent_review_pending");
+
+        Assert.Equal(
+            new[] {
+                "delivery_source_review",
+                "replacement_review",
+                "appointment_outcome_required",
+                "service_authority_review",
+                "staffing_source_review",
+                "timing_evidence_review"
+            },
+            items.Select(i=>i.Kind).ToArray());
+
+        Assert.All(items,i=>Assert.Equal("review",i.Priority));
+    }
+
+    [Fact]
+    public void Historical_service_reports_only_delivery_followup()
+    {
+        var items=CoordinationAttentionRules.Service(
+            false,"authorization_missing",true,true,
+            false,false,false,"independent_review_pending");
+
+        Assert.Equal(
+            "delivery_source_review",Assert.Single(items).Kind);
+    }
+
+    [Fact]
+    public void Timing_conflict_requires_policy_review()
+    {
+        var items=CoordinationAttentionRules.Service(
+            true,"current",false,false,false,false,false,
+            "timing_conflict_or_policy_review_required");
+
+        Assert.Equal("timing_policy_review",Assert.Single(items).Kind);
+    }
+
+    [Fact]
+    public void Future_contact_is_upcoming()
+    {
+        var monitoring=Empty() with {
+            NextContactOn=Today.AddDays(1)
+        };
+
+        var item=CoordinationAttentionRules.Monthly(
+            monitoring,Today).Single(
+                a=>a.Kind=="monthly_next_contact");
+
+        Assert.Equal("upcoming",item.Priority);
+    }
+
+    [Theory]
+    [InlineData("current_plan","service_roster_changed")]
+    [InlineData("effective_plan_missing","current_month_missing")]
+    public void Roster_change_or_uncertain_plan_requires_roster_review(
+        string rosterStatus,string status)
+    {
+        var monitoring=Empty() with {
+            RosterStatus=rosterStatus,Status=status
+        };
+
+        Assert.Contains(
+            CoordinationAttentionRules.Monthly(monitoring,Today),
+            a=>a.Kind=="monitoring_roster_review");
+    }
+
+    [Fact]
+    public void Monitoring_source_correction_requires_review()
+    {
+        Assert.Contains(
+            CoordinationAttentionRules.Monthly(
+                Empty() with { SourceReviewRequired=true },Today),
+            a=>a.Kind=="monitoring_source_review");
+    }
 }

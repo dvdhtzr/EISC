@@ -195,4 +195,135 @@ public sealed class M5StaffingTimingRuleTests
         Assert.Equal(Anchor.AddDays(13),
             result.NycExpectation?.Due);
     }
+
+    [Fact]
+    public void Consistent_ordinary_dates_need_only_independent_review()
+    {
+        Assert.Equal(
+            new[] { "independent_timing_evidence_review_required" },
+            Calculate(Anchors()).ReviewReasons);
+    }
+
+    [Fact]
+    public void Missing_facts_are_each_reported_without_a_deadline()
+    {
+        var result=StaffingTimingRules.Calculate(
+            new(null,null,null,null,null,"ordinary"),null,
+            Policy("nyc_service_start",14),
+            Policy("state_service_start",30),Today);
+
+        Assert.Equal(
+            new[] {
+                "independent_timing_evidence_review_required",
+                "parent_signature_missing",
+                "written_consent_missing",
+                "projected_initiation_missing",
+                "original_authorized_start_missing",
+                "nyc_clock_requires_review",
+                "state_clock_requires_review"
+            },
+            result.ReviewReasons);
+
+        Assert.Null(result.NycExpectation);
+        Assert.Null(result.StateOutsideLimit);
+        Assert.Null(result.EarliestOrdinaryPolicyDate);
+        Assert.Null(result.OriginalAuthorizedStart);
+    }
+
+    [Fact]
+    public void State_clock_requires_policy_effective_on_projection()
+    {
+        var missing=StaffingTimingRules.Calculate(
+            Anchors(),Anchor,
+            Policy("nyc_service_start",14),null,Today);
+
+        var later=StaffingTimingRules.Calculate(
+            Anchors(),Anchor,
+            Policy("nyc_service_start",14),
+            Policy("state_service_start",30,
+                effective:Anchor.AddDays(1)),Today);
+
+        foreach (var result in new[] { missing,later })
+        {
+            Assert.Null(result.StateOutsideLimit);
+            Assert.Null(result.EarliestOrdinaryPolicyDate);
+            Assert.NotNull(result.NycExpectation);
+            Assert.Contains("state_clock_requires_review",
+                result.ReviewReasons);
+        }
+    }
+
+    [Fact]
+    public void Policies_cannot_be_supplied_for_the_wrong_clock()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            StaffingTimingRules.Calculate(
+                Anchors(),Anchor,
+                Policy("state_service_start",14),
+                Policy("state_service_start",30),Today));
+
+        Assert.Throws<ArgumentException>(() =>
+            StaffingTimingRules.Calculate(
+                Anchors(),Anchor,
+                Policy("nyc_service_start",14),
+                Policy("nyc_service_start",30),Today));
+    }
+
+    [Fact]
+    public void Facts_may_be_dated_on_but_not_after_the_occurrence()
+    {
+        StaffingTimingRules.Validate(
+            Anchors() with {
+                ParentSignatureOn=Today,WrittenConsentOn=Today
+            },Today);
+
+        Assert.Throws<ArgumentException>(() =>
+            StaffingTimingRules.Validate(
+                Anchors() with {
+                    ParentSignatureOn=Today.AddDays(1)
+                },Today));
+    }
+
+    [Fact]
+    public void Device_applicability_must_be_explicit()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            StaffingTimingRules.Validate(
+                Anchors() with { DeviceApplicability="" },Today));
+
+        Assert.Throws<ArgumentNullException>(() =>
+            StaffingTimingRules.Validate(null!,Today));
+    }
+
+    [Fact]
+    public void Later_projection_must_follow_an_original_projection()
+    {
+        var later=Anchors() with {
+            LaterProjectionOn=Anchor.AddDays(1),
+            LaterProjectionReference="REPORTED-APPROVAL"
+        };
+
+        StaffingTimingRules.Validate(later,Today);
+
+        foreach (var invalid in new[] {
+            later with { ProjectedInitiationOn=null },
+            later with { LaterProjectionOn=Anchor },
+            later with { LaterProjectionReference=" " },
+            later with { LaterProjectionOn=null }
+        })
+            Assert.Throws<ArgumentException>(() =>
+                StaffingTimingRules.Validate(invalid,Today));
+    }
+
+    [Fact]
+    public void Same_day_projection_does_not_precede_consent()
+    {
+        Assert.DoesNotContain("projection_precedes_written_consent",
+            Calculate(Anchors()).ReviewReasons);
+
+        Assert.DoesNotContain("projection_precedes_written_consent",
+            Calculate(Anchors() with {
+                ProjectedInitiationOn=Anchor.AddDays(1)
+            }).ReviewReasons);
+    }
 }
