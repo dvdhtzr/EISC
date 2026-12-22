@@ -8,8 +8,24 @@ export interface Session {
 }
 
 export class ApiError extends Error {
-  constructor(public readonly status: number) {
+  constructor(
+    public readonly status: number,
+    public readonly code?: string
+  ) {
     super(`Request failed (${status})`);
+  }
+}
+
+async function readErrorCode(
+  response: Response
+): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.json();
+    const code = (body as { code?: unknown } | null)?.code;
+    return typeof code === 'string' ? code : undefined;
+  } catch {
+    // Many rejections deliberately have no response body.
+    return undefined;
   }
 }
 
@@ -59,7 +75,7 @@ async function sendBrowserRequest<T>(
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status);
+    throw new ApiError(response.status, await readErrorCode(response));
   }
 
   if (response.status === 204) {

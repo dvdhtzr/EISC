@@ -2,7 +2,10 @@
 param(
     [Parameter(Mandatory=$true)][string]$RuntimePassword,
     [int]$ApiPort = 5080,
-    [string]$AgencyId = 'EISC-LOCAL',
+    # The demo identity (OSC-001) and the DEMO-001 seed both belong to AGY-A.
+    [ValidateSet('AGY-A')][string]$AgencyId = 'AGY-A',
+    # Prepared by Initialize-EiscDemoDatabase.ps1; never the ordinary 'eisc' runtime database.
+    [ValidatePattern('^eisc_demo(_[a-z0-9_]+)?$')][string]$Database = 'eisc_demo',
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
     [switch]$StartWebDevServer
 )
@@ -41,8 +44,8 @@ try {
     Remove-Item "Cert:\CurrentUser\My\$($server.Thumbprint)" -Force -ErrorAction SilentlyContinue
 }
 
-& (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId -NoBuild
-$connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
+& (Join-Path $PSScriptRoot 'Start-EiscWorker.ps1') -RuntimePassword $RuntimePassword -AgencyId $AgencyId -Database $Database -NoBuild
+$connection = "Host=127.0.0.1;Port=5432;Database=$Database;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
 $arguments = @($apiDll,
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
     '--DemoMode=true', '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",

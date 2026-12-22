@@ -33,6 +33,14 @@ const attentionLabels: Record<string,string> = {
   timing_evidence_review: 'Review service-start timing evidence'
 };
 
+// Returned only by a Demo Mode API whose local database is not ready.
+const demoSetupMessages: Record<string,string> = {
+  demo_seed_missing:
+    'The demo database does not contain the DEMO-001 seed. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.',
+  demo_account_inactive:
+    'DEMO-001 is seeded, but its synthetic coordinator is not activated. Run deploy\\windows-native\\Initialize-EiscDemoDatabase.ps1, then try again.'
+};
+
 const attentionPriority: Record<QueueAttention['priority'],string> = {
   overdue: 'Overdue',
   due_today: 'Due today',
@@ -94,21 +102,6 @@ export default function Queue() {
     setSnapshot(null);
     setError('');
 
-    if (session.dataMode === 'synthetic') {
-      setSnapshot({
-        knownAt: '2026-10-26T13:00:00Z',
-        timeZone: 'America/New_York',
-        attention: [{ caseId: 'DEMO-001', serviceId: 'SVC-SPCH-001', kind: 'first_visit', priority: 'review', dueOn: '2026-10-28', recordedOwnerId: null, reviewOwnerId: null, reviewRoutingStatus: null }],
-        cases: [{ caseId: 'DEMO-001', childName: 'Maya Example', referralDate: '2026-09-01', status: 'open' }],
-        tasks: [
-          { taskId: 'TASK-SPCH-FIRST', caseId: 'DEMO-001', serviceId: 'SVC-SPCH-001', kind: 'confirm_first_visit', dueAt: '2026-10-28T17:00:00Z', deadlineBasis: 'first_visit', status: 'open', priority: 'review' },
-          { taskId: 'TASK-HEALTH', caseId: 'DEMO-001', serviceId: null, kind: 'obtain_signed_health_evidence', dueAt: '2026-10-30T17:00:00Z', deadlineBasis: 'missing_evidence', status: 'open', priority: 'due_soon' }
-        ]
-      });
-      setLoading(false);
-      return () => controller.abort();
-    }
-
     readQueue(controller.signal)
       .then(value => {
         if (!controller.signal.aborted) setSnapshot(value);
@@ -122,9 +115,11 @@ export default function Queue() {
         }
 
         setError(
-          failure instanceof ApiError && failure.status === 403
+          (failure instanceof ApiError && failure.code
+            && demoSetupMessages[failure.code])
+          || (failure instanceof ApiError && failure.status === 403
             ? 'You are not authorized to access this work queue.'
-            : 'Unable to load your assigned work from the local service.'
+            : 'Unable to load your assigned work from the local service.')
         );
       })
       .finally(() => {

@@ -102,6 +102,10 @@ internal static class BrowserAuthenticationEndpoints
             CryptographicOperations.ZeroMemory(key);
         }
 
+        var demoSeed = configuration.GetValue<bool>("DemoMode")
+            ? new DemoSeedProbe(connectionString)
+            : null;
+
         var coordinator = new CoordinatorWorkspace(
             new ScopedEventRepository(connectionString, agency));
 
@@ -267,9 +271,9 @@ internal static class BrowserAuthenticationEndpoints
                 {
                     return Results.Ok(new
                     {
-                        actorId = "OSC-001",
-                        agencyId = "AGY-A",
-                        roles = new[] { "coordinator", "supervisor", "biller" },
+                        actorId = DemoIdentity.ActorId,
+                        agencyId = DemoIdentity.AgencyId,
+                        roles = DemoIdentity.Roles,
                         csrfToken = "demo-csrf",
                         aiEnabled = false,
                         dataMode
@@ -322,6 +326,24 @@ internal static class BrowserAuthenticationEndpoints
                         http.RequestAborted);
 
                     return Results.Ok(queue);
+                }
+                catch (Exception failure) when (
+                    demoSeed is not null &&
+                    failure is UnauthorizedAccessException
+                        or Npgsql.PostgresException)
+                {
+                    // Demo Mode only: explain an unprepared local
+                    // database. Access is still denied.
+                    var problem = await demoSeed.FindProblemAsync(
+                        DemoIdentity.AgencyId,
+                        DemoIdentity.ActorId,
+                        http.RequestAborted);
+
+                    return problem is null
+                        ? Results.StatusCode(
+                            failure is UnauthorizedAccessException
+                                ? 403 : 500)
+                        : Results.Conflict(new { code = problem });
                 }
                 catch (UnauthorizedAccessException)
                 {
