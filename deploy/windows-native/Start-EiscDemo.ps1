@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$RuntimePassword,
     [int]$ApiPort = 5080,
-    [string]$AgencyId = 'EISC-LOCAL',
+    [string]$AgencyId = 'AGY-A',
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
     [switch]$StartWebDevServer
 )

@@ -150,6 +150,9 @@ internal static class BrowserAuthenticationEndpoints
 
         SupervisionBrowserEndpoints.Install(app,browserContexts,new SupervisionWorkspace(recovery));
 
+        AdminBrowserEndpoints.Install(
+            app, browserContexts, authentication, connectionString, agency);
+
         EmergencyAccessEndpoints.Install(
             app,browserContexts,recovery);
 

@@ -62,6 +62,70 @@ public sealed class BrowserAuthenticationRepository : IDisposable
         CryptographicOperations.ZeroMemory(_key);
     }
 
+    /// <summary>
+    /// Trusted administrator host operation. Credential material is generated
+    /// and protected in-process and is never returned to the caller.
+    /// </summary>
+    public async Task<bool> ProvisionAccountAsync(
+        string administratorActorId,
+        string actorId,
+        string username,
+        string role,
+        string password,
+        byte[] totpSecret,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (totpSecret.Length != 20)
+            throw new ArgumentException("Invalid TOTP seed.", nameof(totpSecret));
+        if (password.Length < 15)
+            throw new ArgumentException("Password must contain at least 15 characters.", nameof(password));
+
+        var hash = LocalCredentialCrypto.HashPassword(password);
+        var envelope = LocalCredentialCrypto.ProtectTotp(
+            _key, totpSecret, _agency, actorId);
+
+        await using var db = new NpgsqlConnection(_connectionString);
+        await db.OpenAsync(ct);
+        await using var scope = new NpgsqlCommand(
+            "SELECT set_config('eisc.agency_id',@agency,true)", db);
+        scope.Parameters.AddWithValue("agency", _agency);
+        await scope.ExecuteNonQueryAsync(ct);
+
+        await using var command = new NpgsqlCommand("""
+            SELECT eisc_admin_create_account(
+                @agency,@administrator,@actor,@username,@role,@hash,@secret)
+            """, db);
+        command.Parameters.AddWithValue("agency", _agency);
+        command.Parameters.AddWithValue("administrator", administratorActorId);
+        command.Parameters.AddWithValue("actor", actorId);
+        command.Parameters.AddWithValue("username", username);
+        command.Parameters.AddWithValue("role", role);
+        command.Parameters.AddWithValue("hash", hash);
+        command.Parameters.AddWithValue("secret", envelope);
+        return (await command.ExecuteScalarAsync(ct)) is true;
+    }
+
+    public async Task<bool> ReenrollAccountAsync(
+        string administratorActorId, string actorId, string username,
+        string password, byte[] totpSecret, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (totpSecret.Length != 20) throw new ArgumentException("Invalid TOTP seed.", nameof(totpSecret));
+        if (password.Length < 15 || password.Length > 1024) throw new ArgumentException("Invalid password.", nameof(password));
+        var hash = LocalCredentialCrypto.HashPassword(password);
+        var envelope = LocalCredentialCrypto.ProtectTotp(_key, totpSecret, _agency, actorId);
+        await using var db = new NpgsqlConnection(_connectionString);
+        await db.OpenAsync(ct);
+        await using var scope = new NpgsqlCommand("SELECT set_config('eisc.agency_id',@agency,true)", db);
+        scope.Parameters.AddWithValue("agency", _agency); await scope.ExecuteNonQueryAsync(ct);
+        await using var command = new NpgsqlCommand("SELECT eisc_admin_reenroll_account(@agency,@administrator,@actor,@username,@hash,@secret)", db);
+        command.Parameters.AddWithValue("agency", _agency); command.Parameters.AddWithValue("administrator", administratorActorId);
+        command.Parameters.AddWithValue("actor", actorId); command.Parameters.AddWithValue("username", username);
+        command.Parameters.AddWithValue("hash", hash); command.Parameters.AddWithValue("secret", envelope);
+        return (await command.ExecuteScalarAsync(ct)) is true;
+    }
+
     private sealed record Account(
         string Id,
         string Hash,

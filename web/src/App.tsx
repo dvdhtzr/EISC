@@ -126,6 +126,8 @@ export default function App() {
             <NavLink to="/queue">Work queue</NavLink>
             {session.roles.includes('admin') &&
               <NavLink to="/admin/emergency">Emergency grants</NavLink>}
+            {session.roles.includes('admin') &&
+              <NavLink to="/admin">Identity and audit</NavLink>}
             {session.roles.includes('coordinator') &&
               <NavLink to="/coverage">Temporary coverage</NavLink>}
             {session.roles.includes('coordinator') &&

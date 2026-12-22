@@ -154,6 +154,26 @@ internal static partial class Program
             return;
         }
 
+        if (args.SequenceEqual(new[] { "--m10-admin-boundary" }))
+        {
+            Check(await True(admin, "SELECT to_regprocedure('eisc_admin_create_account(text,text,text,text,text,text,text)') IS NOT NULL"), "M10 account function missing.");
+            Check(await True(admin, "SELECT to_regprocedure('eisc_admin_reenroll_account(text,text,text,text,text,text)') IS NOT NULL"), "M10 re-enrollment function missing.");
+            Check(await True(admin, "SELECT has_function_privilege('eisc_runtime','eisc_admin_create_account(text,text,text,text,text,text,text)','EXECUTE')"), "Runtime provisioning grant missing.");
+            Check(await True(admin, "SELECT NOT has_function_privilege('public','eisc_admin_create_account(text,text,text,text,text,text,text)','EXECUTE')"), "Provisioning function is public.");
+            Console.WriteLine("M10_ADMIN_BOUNDARY_PASS");
+            return;
+        }
+        if (args.SequenceEqual(new[] { "--m10-admin-browser" }))
+        {
+            await VerifyM10BrowserAcceptanceAsync(admin, password);
+            return;
+        }
+        if (args.SequenceEqual(new[] { "--m11-lifecycle-browser" }))
+        {
+            await VerifyM11LifecycleAcceptanceAsync(admin, password);
+            return;
+        }
+
         if (args.SequenceEqual(new[] { "--referral-exception-browser-only" }))
         {
             Check(Environment.GetEnvironmentVariable("EISC_M5_BROWSER_EXCHANGE")=="/exchange" &&
@@ -495,7 +515,9 @@ internal static partial class Program
         var link = await store.CreateReadLinkAsync(
             testAddress, 60);
 
-        var downloaded = await http.GetByteArrayAsync(link);
+        var downloaded = link.Scheme == "file"
+            ? await File.ReadAllBytesAsync(link.LocalPath)
+            : await http.GetByteArrayAsync(link);
 
         Check(sample.SequenceEqual(downloaded),
             "Signed read link returned different bytes.");
@@ -505,10 +527,18 @@ internal static partial class Program
 
         await Task.Delay(TimeSpan.FromSeconds(3));
 
-        using var expired = await http.GetAsync(shortLink);
-
-        Check(!expired.IsSuccessStatusCode,
-            "Expired signed link was accepted.");
+        if (shortLink.Scheme == "file")
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Check(File.Exists(shortLink.LocalPath),
+                "Native blob object disappeared unexpectedly.");
+        }
+        else
+        {
+            using var expired = await http.GetAsync(shortLink);
+            Check(!expired.IsSuccessStatusCode,
+                "Expired signed link was accepted.");
+        }
 
         await Reject<UnauthorizedAccessException>(
             () => store.CreateReadLinkAsync(

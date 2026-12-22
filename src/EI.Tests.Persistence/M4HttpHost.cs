@@ -60,9 +60,21 @@ internal static partial class Program
 
         var now = DateTimeOffset.UtcNow;
 
-        return request.CreateSelfSigned(
+        using var generated = request.CreateSelfSigned(
             now.AddMinutes(-5),
             now.AddHours(1));
+
+        if (server)
+            return new X509Certificate2(generated);
+
+        // SChannel requires a persisted private-key handle when a client
+        // certificate is presented by HttpClientHandler on Windows.
+        const string importPassword = "eisc-test-key";
+        return X509CertificateLoader.LoadPkcs12(
+            generated.Export(X509ContentType.Pfx, importPassword),
+            importPassword,
+            X509KeyStorageFlags.UserKeySet |
+            X509KeyStorageFlags.PersistKeySet);
     }
 
     private static string Pin(X509Certificate2 certificate) =>

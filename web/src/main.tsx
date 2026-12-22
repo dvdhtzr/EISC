@@ -10,6 +10,7 @@ import Evaluation from './routes/Evaluation';
 import BillingLine from './routes/BillingLine';
 import DraftingReview from './routes/DraftingReview';
 import EmergencyAccess from './routes/EmergencyAccess';
+import Administration from './routes/Administration';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -23,6 +24,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/delegated-reports" element={<DelegatedReview />} />
           <Route path="emergency" element={<EmergencyAccess />} />
           <Route path="admin/emergency" element={<EmergencyAccess administration />} />
+          <Route path="admin" element={<Administration />} />
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/evaluation" element={<Evaluation />} />
           <Route path="billing/lines/:lineId" element={<BillingLine />} />

@@ -5,9 +5,11 @@ param(
     [string]$Database = 'eisc',
     [string]$AdminUser = 'postgres',
     [string]$BlobRoot = (Join-Path $PSScriptRoot '..\..\data\blobs')
+    ,[switch]$DisposableOnly
 )
 
 $ErrorActionPreference = 'Stop'
+if ($DisposableOnly -and $Database -notmatch '^eisc_accept_[a-z0-9]+$') { throw 'DisposableOnly permits only an acceptance database.' }
 $psql = Get-ChildItem 'C:\Program Files\PostgreSQL' -Filter pg_dump.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $psql) { throw 'pg_dump.exe was not found under C:\Program Files\PostgreSQL.' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
