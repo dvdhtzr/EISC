@@ -31,10 +31,12 @@ These statuses are the ones recorded in [docs/roadmap.md](docs/roadmap.md).
 "Complete" refers to synthetic, deterministic qualification. It is not approval
 for production data, real claims or real payments.
 
-CI evidence for the current code: the
+Most recent hosted CI evidence cited here: the
 [run for `6aee52b`](https://github.com/dvdhtzr/EISC/actions/runs/51145931447)
 passed all four Windows jobs, with 370 unit tests, 252 integration tests (2 skipped)
 and an 82.7012% mutation kill rate against the required 80%.
+Hosted CI is now started by hand only, so later commits are not checked automatically.
+The same checks run locally, as described under [Build and test](#build-and-test).
 
 M0 acceptance evidence: [PR #2](https://github.com/dvdhtzr/EISC/pull/2) and [all six passing CI jobs](https://github.com/dvdhtzr/EISC/actions/runs/48978775680).
 
@@ -59,11 +61,11 @@ acceptance criteria.
               Ingest, Export, Shared, and unit, integration and persistence tests
 /web          React 18 + TypeScript + Vite frontend
 /deploy       windows-native/ (PowerShell runtime, backup and release scripts),
-              sql/ (runtime role grants), .env.example
+              sql/ (runtime role grants, demo preparation), .env.example
 /docs         Specification, roadmaps, scorecards, prompt and schema registry
-/tests        Acceptance fixtures, DEMO-001 seed, database, mutation, air-gap
-              and browser harnesses
-/.github      CI workflow (Windows runners: build-dotnet, unit, integration, build-web)
+/tests        Local CI script, acceptance fixtures, DEMO-001 seed, database,
+              mutation, air-gap and browser harnesses
+/.github      CI workflow, manual start only (build-dotnet, unit, integration, build-web)
 ```
 
 `ei_review_harness.py`, the `EI_25_*.json` files and `/runs` belong to a separate
@@ -105,6 +107,13 @@ npm run build
 cd ..
 ```
 
+To run every CI check, including the mutation gate, commit your changes first and use
+the script below. Add `-SkipMutation` for a quicker, partial run.
+
+```powershell
+.\tests\Invoke-LocalCi.ps1
+```
+
 ### Prepare the database
 
 The setup scripts read `deploy/local-runtime/database-migrations.sql`. That file is
@@ -129,7 +138,15 @@ $runtimePassword = '<new password for the eisc_app role>'
 
 ### Start the synthetic demo
 
-The demo needs the web build and the database from the previous steps.
+The demo needs the web build and the generated migration file from the previous steps.
+It uses its own `eisc_demo` database, so prepare that once, with the variables set above:
+
+```powershell
+.\deploy\windows-native\Initialize-EiscDemoDatabase.ps1 -PostgresBin $pgBin -AdminPassword $adminPassword -RuntimePassword $runtimePassword
+```
+
+The `eisc_app` password is shared by every EISC database on the server, so use the same
+one each time. Then start the demo:
 
 ```powershell
 .\deploy\windows-native\Start-EiscDemo.ps1 -RuntimePassword $runtimePassword
@@ -141,11 +158,9 @@ Open `http://127.0.0.1:5080/queue` and sign in with `demo` / `demo`. To stop it:
 .\deploy\windows-native\Stop-EiscRuntime.ps1
 ```
 
-Demo Mode is for visual orientation only. Its DEMO-001 queue is built into the
-frontend rather than read from PostgreSQL, and it bypasses normal authentication.
-Replacing these shortcuts is M9. The launcher binds to `127.0.0.1`, but the API
-does not itself reject Demo Mode on other addresses; that separation is M15.
-Never use Demo Mode with real data.
+Demo Mode reads and saves synthetic DEMO-001 data in PostgreSQL, but it bypasses normal
+authentication. The API refuses to start in Demo Mode unless it is bound to `127.0.0.1`
+with a loopback origin and synthetic data mode. Never use it with real data.
 
 For the API and worker outside Demo Mode, backups and offline releases, see
 [`deploy/windows-native/README.md`](deploy/windows-native/README.md).
