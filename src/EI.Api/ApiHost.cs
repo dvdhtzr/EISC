@@ -36,6 +36,9 @@ public static class ApiHost
         var configuration = builder.Configuration;
         var demoMode = configuration.GetValue<bool>("DemoMode");
 
+        if (demoMode)
+            DemoModeBoundary.RequireLocalSynthetic(configuration);
+
         if (configuration.GetValue<bool>(
                 "Features:AiEnabled"))
             throw new InvalidOperationException(
