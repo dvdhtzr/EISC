@@ -134,4 +134,137 @@ public sealed class M5ReferralExceptionRuleTests
         Assert.Throws<ArgumentException>(() => ReferralExceptionRules.Evaluate(
             "case", Clock with { Activity = "mde_packet" }, Today, KnownAt, Report(), Review()));
     }
+
+    [Fact]
+    public void Deadline_has_not_elapsed_on_its_due_date()
+    {
+        ReferralExceptionAttention On(DateOnly day) =>
+            ReferralExceptionRules.Evaluate(
+                "case", Clock, day, KnownAt, null, null);
+
+        Assert.False(On(Clock.Due).OriginalDeadlineElapsed);
+        Assert.True(On(Clock.Due.AddDays(1)).OriginalDeadlineElapsed);
+    }
+
+    [Fact]
+    public void Report_requires_case_revision_reporter_and_source()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            ReferralExceptionRules.Evaluate(
+                " ", Clock, Today, KnownAt, null, null));
+        Assert.Throws<ArgumentNullException>(() =>
+            ReferralExceptionRules.Evaluate(
+                "case", null!, Today, KnownAt, null, null));
+
+        foreach (var invalid in new[]
+        {
+            Report() with { CaseId = "other" },
+            Report() with { RevisionId = " " },
+            Report() with { ReporterId = " " },
+            Report() with { SourceEvidenceId = " " }
+        })
+            Assert.Throws<ArgumentException>(() => Evaluate(invalid));
+
+        Assert.Throws<ArgumentNullException>(() =>
+            Evaluate(Report() with { Efforts = null! }));
+    }
+
+    [Fact]
+    public void Barrier_dates_are_bounded_by_referral_and_today()
+    {
+        var cleared = Report() with
+        {
+            ClearedOn = Today,
+            ClearanceEvidenceId = "clearance"
+        };
+
+        foreach (var valid in new[]
+        {
+            Report() with { BeganOn = Referral },
+            Report() with { BeganOn = Today },
+            cleared,
+            cleared with { ClearedOn = cleared.BeganOn }
+        })
+            Assert.Equal("independent_exception_review_required",
+                Evaluate(valid).Status);
+
+        foreach (var invalid in new[]
+        {
+            Report() with { BeganOn = Referral.AddDays(-1) },
+            Report() with { BeganOn = Today.AddDays(1) },
+            cleared with { ClearedOn = cleared.BeganOn.AddDays(-1) },
+            cleared with { ClearedOn = Today.AddDays(1) },
+            Report() with { ClearanceEvidenceId = "clearance" }
+        })
+            Assert.Throws<ArgumentException>(() => Evaluate(invalid));
+    }
+
+    [Fact]
+    public void Consent_efforts_are_bounded_by_the_report()
+    {
+        var report = Report() with
+        {
+            ClearedOn = Today.AddDays(-2),
+            ClearanceEvidenceId = "clearance"
+        };
+
+        ReferralExceptionAttention With(ReferralConsentEffort effort) =>
+            Evaluate(report with { Efforts = [effort] }, Review());
+
+        foreach (var valid in new[]
+        {
+            Effort("a") with { OccurredOn = Referral },
+            Effort("a") with { OccurredOn = Today.AddDays(-2) },
+            Effort("a") with { RecordedAt = report.RecordedAt }
+        })
+            Assert.Equal("reviewed_barrier_cleared", With(valid).Status);
+
+        foreach (var invalid in new[]
+        {
+            Effort(" "),
+            Effort("a") with { OccurredOn = Referral.AddDays(-1) },
+            Effort("a") with { OccurredOn = Today.AddDays(-1) },
+            Effort("a") with { RecordedAt = report.RecordedAt.AddTicks(1) }
+        })
+            Assert.Throws<ArgumentException>(() => With(invalid));
+
+        Assert.Throws<ArgumentException>(() => Evaluate(Report() with
+        {
+            Efforts = [Effort("a") with { OccurredOn = Today.AddDays(1) }]
+        }));
+    }
+
+    [Fact]
+    public void Incomplete_or_premature_review_does_not_verify()
+    {
+        foreach (var invalid in new[]
+        {
+            Review() with { ReviewerId = " " },
+            Review() with { FindingEvidenceId = " " },
+            Review() with { RecordedAt = Report().RecordedAt.AddTicks(-1) },
+            Review("unrecognized")
+        })
+        {
+            var result = Evaluate(Report(), invalid);
+            Assert.Equal("independent_exception_review_required", result.Status);
+            Assert.True(result.InterimPlanConsiderationRequired);
+        }
+
+        Assert.Equal("reviewed_barrier_reported", Evaluate(
+            Report(),
+            Review() with { RecordedAt = Report().RecordedAt }).Status);
+    }
+
+    [Fact]
+    public void Ordinary_delay_still_reports_recorded_clearance()
+    {
+        var report = Report("staffing_shortage");
+        Assert.False(Evaluate(report).ResumeActionRequired);
+        Assert.False(Evaluate(report).InterimPlanConsiderationRequired);
+        Assert.True(Evaluate(report with
+        {
+            ClearedOn = Today,
+            ClearanceEvidenceId = "clearance"
+        }).ResumeActionRequired);
+    }
 }

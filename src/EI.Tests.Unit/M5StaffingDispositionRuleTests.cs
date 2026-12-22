@@ -274,4 +274,209 @@ public sealed class M5StaffingDispositionRuleTests
         Assert.Equal(Date.AddDays(14),
             calculation.EarliestOrdinaryPolicyDate);
     }
+
+    [Theory]
+    [InlineData("interruption_reported",true)]
+    [InlineData("provider_departure_reported",true)]
+    [InlineData("missed_start_reported",true)]
+    [InlineData("start_planned",false)]
+    public void Disruption_states_are_explicit(string state,bool expected) =>
+        Assert.Equal(expected,StaffingReplacementRules.IsDisruption(state));
+
+    [Fact]
+    public void Unresolved_disruption_retains_its_reported_facts()
+    {
+        var fact=Fact(1,1,"provider_departure_reported") with {
+            KnownAt=Now
+        };
+
+        var result=Assert.Single(Reconcile([fact]));
+
+        Assert.Equal(fact.Version,result.Version);
+        Assert.Equal(fact.ProviderId,result.ProviderId);
+        Assert.Equal(fact.State,result.State);
+        Assert.Equal(fact.ReportedAt,result.ReportedAt);
+        Assert.Equal(fact.KnownAt,result.KnownAt);
+        Assert.Equal("replacement_followup_required",result.Status);
+        Assert.Empty(result.VerifiedReplacementSourceIds);
+    }
+
+    [Fact]
+    public void Latest_disruption_per_offer_is_listed_newest_first()
+    {
+        var results=Reconcile([
+            Fact(3,1,"provider_departure_reported"),
+            Fact(1,1,"missed_start_reported"),
+            Fact(4,2,"missed_start_reported"),
+            Fact(2,3,"start_planned")
+        ]);
+
+        Assert.Equal(new[] { 4,3 },
+            results.Select(r=>r.Version).ToArray());
+    }
+
+    [Fact]
+    public void Reviewed_resumption_names_its_source()
+    {
+        var result=Assert.Single(Reconcile([
+            Fact(1,0,"interruption_reported"),
+            Fact(2,0,"reported_resume_unverified")
+        ],[Review(2)]));
+
+        Assert.True(result.Resolved);
+        Assert.Equal("service_resumption_reviewed",result.Status);
+        Assert.Equal("EVENT-2",
+            Assert.Single(result.VerifiedReplacementSourceIds));
+    }
+
+    [Fact]
+    public void Resumption_must_be_reviewed_and_not_predate_interruption()
+    {
+        var interruption=Fact(1,0,"interruption_reported");
+        var resume=Fact(2,0,"reported_resume_unverified");
+
+        Assert.False(Assert.Single(
+            Reconcile([interruption,resume])).Resolved);
+
+        Assert.False(Assert.Single(Reconcile([
+            interruption,
+            resume with {
+                ReportedAt=interruption.ReportedAt.AddTicks(-1)
+            }
+        ],[Review(2)])).Resolved);
+
+        Assert.True(Assert.Single(Reconcile([
+            interruption,
+            resume with { ReportedAt=interruption.ReportedAt }
+        ],[Review(2)])).Resolved);
+    }
+
+    [Fact]
+    public void Same_offer_start_must_not_predate_missed_appointment()
+    {
+        var missed=Fact(1,1,"missed_start_reported");
+        var start=Fact(2,1,"start_reported_unverified");
+
+        Assert.False(Assert.Single(Reconcile([
+            missed,
+            start with { ReportedAt=missed.ReportedAt.AddTicks(-1) }
+        ],[Review(2)])).Resolved);
+
+        var result=Assert.Single(Reconcile([
+            missed,
+            start with { ReportedAt=missed.ReportedAt }
+        ],[Review(2)]));
+
+        Assert.True(result.Resolved);
+        Assert.Equal("EVENT-2",
+            Assert.Single(result.VerifiedReplacementSourceIds));
+    }
+
+    [Fact]
+    public void Same_offer_start_does_not_resolve_a_departure()
+    {
+        var result=Assert.Single(Reconcile([
+            Fact(1,1,"provider_departure_reported"),
+            Fact(2,1,"start_reported_unverified")
+        ],[Review(2)]));
+
+        Assert.False(result.Resolved);
+        Assert.Equal("replacement_followup_required",result.Status);
+    }
+
+    private static StaffingDisruptionDisposition Replacement(
+        StaffingContinuityFact? commitment=null,
+        StaffingContinuityFact? start=null,
+        ReportedStaffingOffer? selected=null,
+        ReportedStaffingOffer? disrupted=null) =>
+        Assert.Single(Reconcile([
+            Fact(5,1,"provider_departure_reported"),
+            commitment ?? Fact(6,2,"provider_commitment_reported"),
+            start ?? Fact(7,2,"start_reported_unverified","EVENT-5")
+        ],[Review(7)],
+        new() {
+            [2]=selected ??
+                Offer(2,DayOfWeek.Monday,DayOfWeek.Wednesday)
+        },
+        new() {
+            [1]=disrupted ??
+                Offer(1,DayOfWeek.Monday,DayOfWeek.Wednesday)
+        }));
+
+    [Fact]
+    public void Complete_replacement_sequence_resolves_departure()
+    {
+        var result=Replacement();
+
+        Assert.True(result.Resolved);
+        Assert.Equal("linked_replacement_reviewed",result.Status);
+    }
+
+    [Fact]
+    public void Broken_replacement_sequence_is_not_linked()
+    {
+        var departedAt=Fact(5,1,"provider_departure_reported").ReportedAt;
+
+        foreach (var result in new[] {
+            // Commitment predates the departure.
+            Replacement(commitment:
+                Fact(4,2,"provider_commitment_reported")),
+            // Commitment follows the start.
+            Replacement(commitment:
+                Fact(8,3,"provider_commitment_reported")),
+            // No commitment, only a plan.
+            Replacement(commitment:Fact(6,2,"start_planned")),
+            // Commitment belongs to a different offer.
+            Replacement(commitment:
+                Fact(6,3,"provider_commitment_reported")),
+            // Start predates the departure.
+            Replacement(start:
+                Fact(7,2,"start_reported_unverified","EVENT-5") with {
+                    ReportedAt=departedAt.AddTicks(-1)
+                }),
+            // Practitioner is not identified.
+            Replacement(selected:
+                Offer(2,DayOfWeek.Monday,DayOfWeek.Wednesday) with {
+                    PractitionerId=" "
+                })
+        })
+        {
+            Assert.False(result.Resolved);
+            Assert.Equal("replacement_followup_required",result.Status);
+            Assert.Empty(result.VerifiedReplacementSourceIds);
+        }
+    }
+
+    [Fact]
+    public void Disrupted_offer_must_match_current_authorization()
+    {
+        var original=Offer(1,DayOfWeek.Monday,DayOfWeek.Wednesday);
+
+        foreach (var disrupted in new[] {
+            original with { AuthorizationId="OTHER" },
+            original with { AuthorizationVersion=2 },
+            original with { Visits=[] }
+        })
+        {
+            var result=Replacement(disrupted:disrupted);
+
+            Assert.False(result.Resolved);
+            Assert.Equal("linked_delivery_capacity_review_required",
+                result.Status);
+        }
+    }
+
+    [Fact]
+    public void Replacement_must_restore_full_weekly_coverage()
+    {
+        // One linked visit covers the lost offer, but reviewed
+        // delivery still falls short of the weekly requirement.
+        var result=Replacement(
+            selected:Offer(2,DayOfWeek.Monday),
+            disrupted:Offer(1,DayOfWeek.Monday));
+
+        Assert.False(result.Resolved);
+        Assert.Equal("linked_delivery_capacity_review_required",
+            result.Status);
+    }
 }
