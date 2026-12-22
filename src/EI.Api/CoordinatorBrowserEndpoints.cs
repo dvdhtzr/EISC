@@ -61,6 +61,10 @@ internal static partial class CoordinatorBrowserEndpoints
                             await workspace.ReadCaseAsync(
                                 context,caseId,ct))));
 
+        app.MapGet("/api/workspace/cases/{caseId}/closing",
+            (HttpContext http,string caseId)=>ReadAsync(http,authenticator,async (context,ct)=>
+                Results.Ok(await workspace.ReadClosingAsync(context,caseId,ct))));
+
         app.MapGet("/api/workspace/cases/{caseId}/referral-exception",
             (HttpContext http,string caseId)=>ReadAsync(http,authenticator,async (context,ct)=>
                 Results.Ok(await workspace.ReadReferralExceptionAsync(context,caseId,ct))));

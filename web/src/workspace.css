@@ -735,6 +735,20 @@ button.queue-metric:hover {
 .operational-form select,
 .operational-form textarea { width: 100%; }
 .operational-form textarea { resize: vertical; }
+.operational-form .confirm-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+}
+.operational-form .confirm-line input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  flex: none;
+  margin: 1px 0 0;
+}
+.panel .notice + h3 { margin-top: 16px; }
 .operational-form .muted {
   font-size: .8rem;
   margin: 12px 0;

@@ -82,6 +82,10 @@ public sealed partial class ScopedEventRepository
                 segments[5]=="staffing" && segments[6]=="monitoring")
                 return ("staffing",Id(segments[4]));
 
+            if (segments.Length==7 && segments[5]=="closing" &&
+                segments[6] is "plan" or "notification" or "closure")
+                return ("closing",Id(segments[4]));
+
             if (segments.Length==6 && segments[5] is "contacts" or "referral-exception" or "referral-exception-source")
                 return ("coordination",Id(segments[4]));
 
@@ -218,6 +222,14 @@ public sealed partial class ScopedEventRepository
             return;
         }
 
+        if (target.Purpose=="closing")
+        {
+            await AuthorizeAsync(db,identity,target.TargetId,now,ct);
+            if (!await HasDocumentScopeAsync(db,identity,target.TargetId,"transition",now,ct))
+                throw new UnauthorizedAccessException("Closing recovery scope required.");
+            return;
+        }
+
         if (target.Purpose=="coordination")
         {
             await AuthorizeAsync(db,identity,target.TargetId,now,ct);
@@ -303,7 +315,7 @@ public sealed partial class ScopedEventRepository
     {
         var purpose = RecoveryTarget(entry.Path).Purpose;
 
-        AddAudit(db,identity with { Purpose=purpose is "staffing" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
+        AddAudit(db,identity with { Purpose=purpose is "staffing" or "closing" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
             "browser_mutation",entry.RequestKey,
             Hash(new {
                 entry.RequestKey,entry.Path,entry.ExpectedVersion,
@@ -347,6 +359,12 @@ public sealed partial class ScopedEventRepository
             if (!int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,
                     out var staffingVersion) || staffingVersion<0)
                 throw new ArgumentException("Invalid staffing version.");
+        }
+        else if (target.Purpose=="closing")
+        {
+            // Every closing step is recorded once per case.
+            if (version!="0")
+                throw new ArgumentException("Invalid closing version.");
         }
         else if (target.Purpose=="evaluation")
         {
@@ -400,6 +418,20 @@ public sealed partial class ScopedEventRepository
                 _=DelegatedBrowserHandoff.Parse(payload);
             if (target.Purpose=="delegated_followup")
                 _=DelegatedBrowserFollowup.Parse(payload,path.EndsWith("/reconcile",StringComparison.Ordinal));
+
+            if (target.Purpose=="closing")
+            {
+                // The plan takes no input. The other steps name one evidence record.
+                var fields=document.RootElement.EnumerateObject().ToArray();
+                if (path.EndsWith("/plan",StringComparison.Ordinal)
+                    ? fields.Length!=0
+                    : fields.Length!=1 || fields[0].Name!="evidenceId" ||
+                        fields[0].Value.ValueKind!=JsonValueKind.String ||
+                        string.IsNullOrWhiteSpace(fields[0].Value.GetString()) ||
+                        fields[0].Value.GetString()!.Length>200 ||
+                        fields[0].Value.GetString()!.Any(char.IsControl))
+                    throw new ArgumentException("Exact closing evidence reference required.");
+            }
 
             // Bind the recovery envelope to the exact contact version.
             // The business tool still checks ownership, case scope,

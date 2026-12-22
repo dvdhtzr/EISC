@@ -521,6 +521,15 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
               </details>
             </Panel>
 
+            {(snapshot.scopes.includes('transition') || snapshot.status === 'open') &&
+              <Panel title="Closing this case">
+                {snapshot.scopes.includes('transition')
+                  ? <Link to={`/cases/${encodeURIComponent(caseId)}/closing`}>
+                      {snapshot.status === 'open' ? 'Review closing steps' : 'Review closing record'}
+                    </Link>
+                  : <Notice>Closing requires a separate transition assignment.</Notice>}
+              </Panel>}
+
             <Panel title="Plans and consents">
               <details>
                 <summary>Plan records ({snapshot.scopes.includes('plans')
