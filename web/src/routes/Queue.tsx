@@ -14,6 +14,7 @@ import type { QueueSnapshot, QueueTask, QueueAttention } from '../queue';
 
 const attentionLabels: Record<string,string> = {
   late_referral_review_required: 'Review late referral and transition routing',
+  late_eligibility_review_required: 'Review late eligibility and transition timing',
   age_boundary_review_required: 'Review referral at age boundary',
   identity_review_required: 'Review referral identity before routing',
   policy_review_required: 'Review original transition policy for referral routing',

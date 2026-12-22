@@ -49,6 +49,8 @@ export async function readQueue(
 export function taskLabel(kind: string): string {
   const labels: Record<string, string> = {
     confirm_first_visit: 'Confirm first visit',
+    mde_packet: 'Evaluation packet submission',
+    referral_day_45: 'Initial plan meeting (day 45)',
     obtain_signed_health_evidence: 'Monitor health-evidence follow-up',
     followup: 'Follow up',
     coordinator_followup: 'Coordinator follow-up'

@@ -63,6 +63,24 @@ internal static partial class Program
             FROM policy_rule WHERE id='R34-ROUTE-POLICY' AND version=1;
             """);
         Check(await Read("R34-LATE")==late,"Later policy silently reclassified original late referral.");
+        await Execute(admin,"""
+            INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,effective_to,
+                rule_json,version,created_by,created_at)
+            SELECT agency_id,'R34-SPLIT-POLICY',jurisdiction,activity,source_doc_id,section,'2026-06-01','2026-06-30',
+                rule_json||'{"late_referral_days_before_birthday":45,"late_eligibility_days_before_birthday":90}',1,'TEST',clock_timestamp()
+            FROM policy_rule WHERE id='R34-ROUTE-POLICY' AND version=1;
+            INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
+            SELECT 'AGY-A','R34-SPLIT-CHILD-'||n,'child',true,'Synthetic split routing '||n,(date '2026-06-10'+n-interval '3 years')::date,'TEST',clock_timestamp()
+            FROM (VALUES (60),(100)) v(n);
+            INSERT INTO "case"(agency_id,id,child_id,referral_date,assigned_coordinator_id,status,created_by,created_at)
+            SELECT 'AGY-A','R34-SPLIT-'||n,'R34-SPLIT-CHILD-'||n,'2026-06-10','OSC-001','open','TEST',clock_timestamp()
+            FROM (VALUES (60),(100)) v(n);
+            INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+            SELECT 'AGY-A','R34-SPLIT-'||n||scope,'R34-SPLIT-'||n,'OSC-001','coordinator',scope,clock_timestamp(),'R34-REVIEWER','TEST',clock_timestamp()
+            FROM (VALUES (60),(100)) v(n) CROSS JOIN (VALUES ('events'),('intake')) s(scope);
+            """);
+        Check((await Read("R34-SPLIT-60"))?.Status=="late_eligibility_review_required" &&
+            (await Read("R34-SPLIT-100"))?.Status=="ordinary_referral","Late eligibility was not separated from late referral.");
         var queue=await repo.ReadWorkQueueAsync(primary);
         Check(queue.Attention.Single(a=>a.CaseId=="R34-LATE" && a.Kind=="late_referral_review_required")
             is {DueOn:null,Priority:"review",RecordedOwnerId:"OSC-001"} &&

@@ -96,7 +96,8 @@ export interface CaseSnapshot {
     packetDueDate: string | null;
   } | null;
   referralRouting?: {
-    status: 'ordinary_referral' | 'late_referral_review_required' | 'age_boundary_review_required'
+    status: 'ordinary_referral' | 'late_referral_review_required'
+      | 'late_eligibility_review_required' | 'age_boundary_review_required'
       | 'identity_review_required' | 'policy_review_required';
     originalReferralDate: string;
     lateReferralCutoff: string | null;

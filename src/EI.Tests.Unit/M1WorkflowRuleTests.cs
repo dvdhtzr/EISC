@@ -580,6 +580,61 @@ public sealed class M1WorkflowRuleTests
                 Policy("wrong_activity", 1, false)));
     }
 
+    private static TransitionSchedule SplitSchedule(
+        DateOnly birth, int daysBeforeBirthday, DateOnly eligibility, string lateEligibility)
+    {
+        var policy = new PolicyRule("POL-SPLIT", "SYNTHETIC", "transition", "SYNTHETIC", "fixture",
+            new DateOnly(2026, 1, 1), null,
+            $$"""
+            {"late_referral_days_before_birthday":45{{lateEligibility}},"cpse_eligibility_bands":[
+              {"birth_start":"2023-07-01","birth_end":"2024-12-31",
+               "eligibility_start":"{{eligibility:yyyy-MM-dd}}","eligibility_end":"2028-01-01"}]}
+            """, 1, Stamp);
+        var record = new CaseRecord(Case.Id, Case.ChildId, Case.EiNumber,
+            birth.AddYears(3).AddDays(-daysBeforeBirthday),
+            Case.AssignedCoordinatorId, Case.Status, Stamp);
+        return TransitionRules.Schedule(record, birth, Today, policy);
+    }
+
+    [Theory]
+    [InlineData(44, true, false)]
+    [InlineData(45, false, true)]
+    [InlineData(89, false, true)]
+    [InlineData(90, false, false)]
+    public void Late_referral_and_late_eligibility_are_separate_windows(
+        int daysBeforeBirthday, bool lateReferral, bool lateEligibility)
+    {
+        var birth = new DateOnly(2024, 3, 4);
+        var split = SplitSchedule(birth, daysBeforeBirthday, new DateOnly(2027, 1, 2),
+            ",\"late_eligibility_days_before_birthday\":90");
+        Assert.Equal(lateReferral, split.LateReferral);
+        Assert.Equal(lateEligibility, split.LateEligibility);
+        Assert.Equal(new DateOnly(2026, 12, 4), split.LateEligibilityCutoff);
+
+        // Policies without the second window keep their single cutoff.
+        var single = SplitSchedule(birth, daysBeforeBirthday, new DateOnly(2027, 1, 2), "");
+        Assert.Equal(lateReferral, single.LateReferral);
+        Assert.False(single.LateEligibility);
+        Assert.Null(single.LateEligibilityCutoff);
+    }
+
+    [Theory]
+    [InlineData(44)]
+    [InlineData(45)]
+    public void Late_eligibility_window_must_be_wider_than_late_referral(int days) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => SplitSchedule(
+            new DateOnly(2024, 3, 4), 100, new DateOnly(2027, 1, 2),
+            $",\"late_eligibility_days_before_birthday\":{days}"));
+
+    [Fact]
+    public void Notification_deadline_is_the_earlier_ninety_day_limit()
+    {
+        Assert.Equal(new DateOnly(2026, 10, 4), SplitSchedule(
+            new DateOnly(2024, 3, 4), 200, new DateOnly(2027, 1, 2), "").NotificationDeadline);
+        Assert.Equal(new DateOnly(2026, 12, 4), SplitSchedule(
+            new DateOnly(2024, 3, 4), 200, new DateOnly(2027, 7, 1), "").NotificationDeadline);
+    }
+
     [Fact]
     public void Transition_opt_out_boundary_is_independent_of_other_work()
     {

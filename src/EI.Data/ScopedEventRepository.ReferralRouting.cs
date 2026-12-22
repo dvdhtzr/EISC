@@ -89,7 +89,8 @@ public sealed partial class ScopedEventRepository
             var schedule = TransitionRules.Schedule(record,birthDate,row.ReferralDate,policy);
             var status = row.ReferralDate >= birthDate.AddYears(3)
                 ? "age_boundary_review_required"
-                : schedule.LateReferral ? "late_referral_review_required" : "ordinary_referral";
+                : schedule.LateReferral ? "late_referral_review_required"
+                : schedule.LateEligibility ? "late_eligibility_review_required" : "ordinary_referral";
             return new(status,row.ReferralDate,schedule.LateReferralCutoff,
                 schedule.PolicyId,schedule.PolicyVersion,schedule.SourceDocumentId,
                 schedule.SourceSection,row.CreatedAt);
