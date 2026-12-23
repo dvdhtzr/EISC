@@ -376,7 +376,7 @@ function DeliveryEditor({
 
     {error && <p role="alert">{error}</p>}
 
-    <button type="submit" disabled={busy || !confirmed}>
+    <button type="submit" className="primary-button" disabled={busy || !confirmed}>
       Save delivery report
     </button>
 

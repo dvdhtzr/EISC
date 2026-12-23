@@ -243,7 +243,7 @@ function OutreachEditor({
 
     {error && <p role="alert">{error}</p>}
 
-    <button type="submit" disabled={!ready || busy}>
+    <button type="submit" className="primary-button" disabled={!ready || busy}>
       Save outreach report
     </button>
 

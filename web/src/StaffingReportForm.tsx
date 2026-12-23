@@ -233,7 +233,7 @@ function ReportEditor({caseId,service,session,timeZone,onSessionExpired,operatio
     <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
       {preference?'I confirm each constraint was assessed; blank categories mean no reported constraint.':'I confirm this records actual reported facts, not a provider assignment or verified visit.'}</label>
     {error && <p role="alert">{error}</p>}
-    <button type="submit" disabled={busy || !confirmed || (offer&&slots.length===0)}>Save staffing report</button>
+    <button type="submit" className="primary-button" disabled={busy || !confirmed || (offer&&slots.length===0)}>Save staffing report</button>
     <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel staffing report</button>
   </form>;
 }

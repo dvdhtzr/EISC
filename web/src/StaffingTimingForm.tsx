@@ -307,7 +307,7 @@ function TimingEditor({
 
     {error && <p role="alert">{error}</p>}
 
-    <button type="submit" disabled={!confirmed || busy}>
+    <button type="submit" className="primary-button" disabled={!confirmed || busy}>
       Save timing report
     </button>
 
