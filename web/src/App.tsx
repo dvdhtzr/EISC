@@ -125,6 +125,8 @@ export default function App() {
           <nav aria-label="Workspace">
             <NavLink to="/queue">Work queue</NavLink>
             {session.roles.includes('admin') &&
+              <NavLink to="/admin/accounts">Accounts</NavLink>}
+            {session.roles.includes('admin') &&
               <NavLink to="/admin/emergency">Emergency grants</NavLink>}
             {session.roles.includes('admin') &&
               <NavLink to="/admin/assignments">Case assignments</NavLink>}

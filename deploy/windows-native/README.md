@@ -9,7 +9,7 @@ content-addressed blob root.
 
 WN4 lifecycle commands:
 
-- `Start-EiscApi.ps1` runs the API in the foreground.
+- `Start-EiscApi.ps1` runs the API in the foreground. Add `-BrowserKeyPath` to serve the browser workspace with normal sign-in; see [account administration](../../docs/M10_ACCOUNT_ADMINISTRATION.md).
 - `Start-EiscWorker.ps1` starts the deterministic worker with PID/log capture.
 - `Stop-EiscRuntime.ps1` stops a captured worker and any captured API process.
 - `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.

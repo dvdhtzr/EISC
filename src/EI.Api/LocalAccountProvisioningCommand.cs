@@ -65,38 +65,6 @@ internal static class LocalAccountProvisioningCommand
         }
     }
 
-    private static string Base32(
-        ReadOnlySpan<byte> input)
-    {
-        const string alphabet =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-        var result = new StringBuilder();
-
-        uint buffer=0;
-        var bits=0;
-
-        foreach (var value in input)
-        {
-            buffer=(buffer<<8)|value;
-            bits+=8;
-
-            while (bits>=5)
-            {
-                bits-=5;
-
-                result.Append(
-                    alphabet[(int)((buffer>>bits)&31)]);
-            }
-        }
-
-        if (bits>0)
-            result.Append(
-                alphabet[(int)((buffer<<(5-bits))&31)]);
-
-        return result.ToString();
-    }
-
     public static async Task RunAsync()
     {
         if (Console.IsInputRedirected ||
@@ -198,7 +166,8 @@ internal static class LocalAccountProvisioningCommand
             Console.WriteLine(
                 "Enter this secret in your authenticator application:");
 
-            Console.WriteLine(Base32(secret));
+            Console.WriteLine(
+                LocalCredentialCrypto.EncodeTotpSecret(secret));
 
             Console.WriteLine(
                 "TOTP: SHA-1, 6 digits, 30-second period.");

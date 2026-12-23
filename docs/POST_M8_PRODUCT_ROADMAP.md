@@ -26,6 +26,8 @@ The first administrator remains an offline operator/bootstrap concern. The brows
 
 Exit criteria include creating disposable role-specific users, signing in with them, verifying role restrictions, and confirming disabled accounts cannot sign in.
 
+Implementation: [M10_ACCOUNT_ADMINISTRATION.md](M10_ACCOUNT_ADMINISTRATION.md). Its acceptance test covers these exit criteria.
+
 ## M11 - Safe disposable database lifecycle
 
 Provide authorized local administration for database status, migration application, backup, restore, reset, DEMO-001 reseeding, blob cleanup, and database/blob consistency checks.

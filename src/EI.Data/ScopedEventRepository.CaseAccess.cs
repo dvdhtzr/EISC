@@ -28,7 +28,11 @@ public sealed partial class ScopedEventRepository
 
     // The database functions authorize the administrator, bound the scopes and
     // audit each call. The runtime role cannot write an assignment directly.
-    private async Task<string> CaseAccessAsync(
+    private Task<string> CaseAccessAsync(
+        RepositoryIdentity identity, FormattableString query,
+        CancellationToken ct) => AdministrationAsync(identity, query, ct);
+
+    private async Task<string> AdministrationAsync(
         RepositoryIdentity identity, FormattableString query,
         CancellationToken ct)
     {
@@ -44,15 +48,15 @@ public sealed partial class ScopedEventRepository
         }
         catch (PostgresException error) when (error.SqlState == "42501")
         {
-            throw new UnauthorizedAccessException("Case access administration denied.");
+            throw new UnauthorizedAccessException("Administration denied.");
         }
         catch (PostgresException error) when (error.SqlState == "22023")
         {
-            throw new ArgumentException("Invalid case assignment request.");
+            throw new ArgumentException("Invalid administration request.");
         }
         catch (PostgresException error) when (error.SqlState is "23514" or "23505")
         {
-            throw new InvalidOperationException("Case assignment request conflict.");
+            throw new InvalidOperationException("Administration request conflict.");
         }
     }
 }

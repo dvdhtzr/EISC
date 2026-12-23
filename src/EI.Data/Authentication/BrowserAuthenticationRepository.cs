@@ -19,7 +19,7 @@ public sealed record BrowserAccount(
 /// Single-agency authentication is serialized using a transaction-scoped
 /// advisory lock, including attempt admission and MFA replay consumption.
 /// </summary>
-public sealed class BrowserAuthenticationRepository : IDisposable
+public sealed partial class BrowserAuthenticationRepository : IDisposable
 {
     private readonly string _connectionString;
     private readonly string _agency;
