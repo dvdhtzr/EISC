@@ -6,7 +6,7 @@
       "../EI.Tests.Integration/EI.Tests.Integration.csproj"
     ],
     "reporters": [
-      "progress",
+      "dots",
       "cleartext",
       "json"
     ],
