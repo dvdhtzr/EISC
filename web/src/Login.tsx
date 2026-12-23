@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, browserRequest, readSession } from './auth';
 import type { Session } from './auth';
+import AccountSetup from './AccountSetup';
 
 interface Props {
   onAuthenticated: (session: Session) => void;
@@ -14,6 +15,8 @@ export default function Login({ onAuthenticated }: Props) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [settingUp, setSettingUp] = useState(false);
+  const [notice, setNotice] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,6 +25,7 @@ export default function Login({ onAuthenticated }: Props) {
 
     setBusy(true);
     setError('');
+    setNotice('');
 
     try {
       if (!challenge) {
@@ -92,6 +96,11 @@ export default function Login({ onAuthenticated }: Props) {
     }
   }
 
+  if (settingUp) return <AccountSetup onFinished={(message = '') => {
+    setNotice(message);
+    setSettingUp(false);
+  }} />;
+
   return (
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
@@ -108,6 +117,7 @@ export default function Login({ onAuthenticated }: Props) {
 
         <form onSubmit={submit}>
           {error && <div className="error-message" role="alert">{error}</div>}
+          {notice && <div className="notice" role="status">{notice}</div>}
 
           {!challenge ? (
             <>
@@ -137,6 +147,13 @@ export default function Login({ onAuthenticated }: Props) {
           <button className="primary-button" type="submit" disabled={busy}>
             {busy ? 'Please wait...' : challenge ? 'Verify and sign in' : 'Continue'}
           </button>
+
+          {!challenge && (
+            <button className="text-button" type="button" disabled={busy}
+              onClick={() => { setError(''); setPassword(''); setSettingUp(true); }}>
+              Set up a new or reset account
+            </button>
+          )}
 
           {challenge && (
             <button className="text-button" type="button" disabled={busy}

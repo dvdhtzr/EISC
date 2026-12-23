@@ -952,3 +952,15 @@ input[type="checkbox"], input[type="radio"] {
 .emergency-summary p {
   margin-bottom: 4px;
 }
+
+.setup-key code {
+  display: block;
+  margin: 4px 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.setup-key small { color: var(--muted); }

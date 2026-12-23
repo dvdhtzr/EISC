@@ -205,6 +205,42 @@ public static class LocalCredentialCrypto
     public static byte[] NewTotpSecret() =>
         RandomNumberGenerator.GetBytes(TotpSecretLength);
 
+    /// <summary>
+    /// Base32 form that authenticator applications accept. Only ever
+    /// shown once, to the person who is enrolling.
+    /// </summary>
+    public static string EncodeTotpSecret(
+        ReadOnlySpan<byte> input)
+    {
+        const string alphabet =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+        var result = new StringBuilder();
+
+        uint buffer=0;
+        var bits=0;
+
+        foreach (var value in input)
+        {
+            buffer=(buffer<<8)|value;
+            bits+=8;
+
+            while (bits>=5)
+            {
+                bits-=5;
+
+                result.Append(
+                    alphabet[(int)((buffer>>bits)&31)]);
+            }
+        }
+
+        if (bits>0)
+            result.Append(
+                alphabet[(int)((buffer<<(5-bits))&31)]);
+
+        return result.ToString();
+    }
+
     private static void RequireTotpSecret(
         ReadOnlySpan<byte> secret)
     {
@@ -430,7 +466,7 @@ public static class LocalCredentialCrypto
         string purpose)
     {
         if (purpose is not (
-            "session" or "challenge" or "csrf"))
+            "session" or "challenge" or "csrf" or "setup"))
         {
             throw new ArgumentException(
                 "Unsupported token purpose.");

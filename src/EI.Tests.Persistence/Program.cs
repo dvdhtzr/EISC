@@ -152,6 +152,7 @@ internal static partial class Program
             await VerifyM7NativeExportAsync(admin);
             await VerifyM7ExportWriterAsync(admin, password);
             await VerifyM9DemoModeAsync(admin, password);
+            await VerifyM10AccountAdministrationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
         }
@@ -159,6 +160,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--demo-mode-only" }))
         {
             await VerifyM9DemoModeAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--account-administration-only" }))
+        {
+            await VerifyM10AccountAdministrationAsync(admin, password);
             return;
         }
 
@@ -330,6 +337,8 @@ internal static partial class Program
         if (Environment.GetEnvironmentVariable(
                 "EISC_M5_BROWSER_EXCHANGE") is null)
             await VerifyM5StaffingFinalAsync(admin,password);
+
+        await VerifyM10AccountAdministrationAsync(admin, password);
 
         Check(await True(admin,
             "SELECT eisc_verify_audit_chain()"),

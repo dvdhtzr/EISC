@@ -158,6 +158,10 @@ internal static class BrowserAuthenticationEndpoints
 
         CaseAccessEndpoints.Install(app,browserContexts,recovery);
 
+        AccountAdministrationEndpoints.Install(app,browserContexts,recovery);
+
+        AccountSetupEndpoints.Install(app,authentication,admission);
+
         EmergencyAccessEndpoints.Install(
             app,browserContexts,recovery);
 

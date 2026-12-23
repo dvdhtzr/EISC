@@ -10,6 +10,8 @@ superuser access to the installed local agency database.
 
 The standard eisc_runtime login cannot provision accounts.
 No browser route calls this provisioning operation.
+Administrators manage later accounts through restricted
+database functions; see M10_ACCOUNT_ADMINISTRATION.md.
 
 Before provisioning:
 

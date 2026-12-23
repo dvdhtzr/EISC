@@ -11,11 +11,12 @@ internal static class CaseAccessEndpoints
 {
     private const string Base = "/api/admin/cases/{caseId}/assignments";
 
-    private static async Task<IResult> RunAsync(
+    internal static async Task<IResult> RunAsync(
         HttpContext http,
         BrowserCallContextAuthenticator authenticator,
         bool mutation,
-        Func<RepositoryIdentity, CancellationToken, Task<string>> action)
+        Func<RepositoryIdentity, CancellationToken, Task<string>> action,
+        string subject = "assignment")
     {
         try
         {
@@ -48,11 +49,11 @@ internal static class CaseAccessEndpoints
         }
         catch (ArgumentException)
         {
-            return Results.BadRequest(new { code = "invalid_assignment_request" });
+            return Results.BadRequest(new { code = $"invalid_{subject}_request" });
         }
         catch (InvalidOperationException)
         {
-            return Results.Conflict(new { code = "assignment_request_conflict" });
+            return Results.Conflict(new { code = $"{subject}_request_conflict" });
         }
     }
 

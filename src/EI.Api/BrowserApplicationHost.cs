@@ -127,6 +127,7 @@ internal static class BrowserApplicationHost
             "/emergency",
             "/admin/emergency",
             "/admin/assignments",
+            "/admin/accounts",
             "/cases/{caseId}/coordinator",
             "/cases/{caseId}/closing",
             "/cases/{caseId}/evaluation",
