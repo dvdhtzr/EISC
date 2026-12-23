@@ -11,6 +11,29 @@ Create the first administrator with the offline command in
 cannot do it. The offline command also recovers an administrator who is locked
 out.
 
+On Windows, from the repository root, after preparing the database and building
+the web workspace:
+
+```powershell
+# Once: create the key file, keep it outside the repository and back it up.
+$keyPath = "$env:LOCALAPPDATA\EISC\browser.key"
+New-Item -ItemType Directory -Force (Split-Path $keyPath) | Out-Null
+if (Test-Path $keyPath) { throw 'The key file already exists. Do not replace it.' }
+$bytes = New-Object byte[] 32
+$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+$random.GetBytes($bytes)
+[IO.File]::WriteAllBytes($keyPath, $bytes)
+
+# Once: create the first administrator. It asks for the agency ID (EISC-LOCAL
+# unless you chose another), the database, and the key path above.
+dotnet run --project src\EI.Api --no-launch-profile -- --provision-local-account
+
+# Each time: start the workspace, then open https://localhost:8443/queue
+.\deploy\windows-native\Start-EiscApi.ps1 -RuntimePassword $runtimePassword -BrowserKeyPath $keyPath -DataMode synthetic
+```
+
+The local certificate is self-signed, so the browser shows a warning first.
+
 ## Creating or resetting an account
 
 1. The administrator enters an account ID, username, role and a temporary

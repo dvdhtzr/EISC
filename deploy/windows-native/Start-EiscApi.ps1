@@ -4,6 +4,11 @@ param(
     [string]$CertificatePassword,
     [string]$AgencyId = 'EISC-LOCAL',
     [int]$Port = 8443,
+    [ValidatePattern('^[a-z_][a-z0-9_]*$')] [string]$Database = 'eisc',
+    # Serves the browser workspace with normal sign-in when supplied. Use the
+    # same protected 32-byte key file as --provision-local-account.
+    [string]$BrowserKeyPath,
+    [ValidateSet('synthetic', 'live', 'unclassified')] [string]$DataMode = 'unclassified',
     [string]$ApiProject = (Join-Path $PSScriptRoot '..\..\src\EI.Api\EI.Api.csproj'),
     [string]$CertificateDirectory = (Join-Path $PSScriptRoot 'runtime')
 )
@@ -11,6 +16,22 @@ param(
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($CertificatePassword)) {
     $CertificatePassword = [Guid]::NewGuid().ToString('N')
+}
+$browserArguments = @()
+if ($BrowserKeyPath) {
+    $webRoot = Join-Path $PSScriptRoot '..\..\web\dist'
+    if (-not (Test-Path -LiteralPath $BrowserKeyPath)) { throw "Browser authentication key was not found: $BrowserKeyPath" }
+    if (-not (Test-Path -LiteralPath (Join-Path $webRoot 'index.html'))) {
+        throw 'Browser assets are missing. Run: cd web; npm ci; npm run build'
+    }
+    $browserArguments = @(
+        '--BrowserAuth:Enabled=true'
+        "--BrowserAuth:Origin=https://localhost:$Port"
+        "--BrowserAuth:KeyPath=$((Resolve-Path -LiteralPath $BrowserKeyPath).Path)"
+        "--BrowserAuth:DataMode=$DataMode"
+        "--BrowserAuth:WebRoot=$((Resolve-Path -LiteralPath $webRoot).Path)"
+    )
+    Write-Output "Browser workspace: https://localhost:$Port/queue"
 }
 New-Item -ItemType Directory -Force -Path $CertificateDirectory | Out-Null
 $pfxPath = Join-Path $CertificateDirectory 'eisc-local.pfx'
@@ -40,7 +61,7 @@ finally {
     Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -Force -ErrorAction SilentlyContinue
 }
 
-$connection = "Host=127.0.0.1;Port=5432;Database=eisc;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
+$connection = "Host=127.0.0.1;Port=5432;Database=$Database;Username=eisc_app;Password=$RuntimePassword;Pooling=true"
 $env:ASPNETCORE_ENVIRONMENT = 'Production'
 
 dotnet run --project $ApiProject --no-launch-profile -- `
@@ -52,4 +73,5 @@ dotnet run --project $ApiProject --no-launch-profile -- `
     '--Api:BindAddress=127.0.0.1' `
     "--Api:Port=$Port" `
     '--Features:AiEnabled=false' `
-    '--Blobs:RootPath=data\blobs'
+    '--Blobs:RootPath=data\blobs' `
+    @browserArguments
