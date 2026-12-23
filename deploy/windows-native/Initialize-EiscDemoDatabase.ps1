@@ -3,8 +3,8 @@
 Creates the separate synthetic database that Demo Mode reads, and seeds DEMO-001.
 
 .DESCRIPTION
-Safe to run again: existing demo data is kept, and anything a newer version adds
-is filled in. Nothing is dropped, and the ordinary 'eisc' database is never
+Safe to run again: existing demo data is kept, and anything a newer version adds,
+including database migrations, is filled in after a backup. Nothing is dropped, and the ordinary 'eisc' database is never
 opened. Requires the .NET SDK.
 
 .PARAMETER RuntimePassword
@@ -17,12 +17,18 @@ param(
     [Parameter(Mandatory = $true)] [string]$AdminPassword,
     [Parameter(Mandatory = $true)] [string]$RuntimePassword,
     [ValidatePattern('^eisc_demo(_[a-z0-9_]+)?$')] [string]$Database = 'eisc_demo',
-    [string]$AdminUser = 'postgres'
+    [string]$AdminUser = 'postgres',
+    [string]$BlobRoot
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
+Assert-EiscDatabaseName $Database
+if (-not $BlobRoot) { $BlobRoot = Get-EiscBlobRoot $Database }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $psql = Join-Path $PostgresBin 'psql.exe'
+$connection = New-EiscConnection $PostgresBin $AdminUser $AdminPassword
+$migrations = New-EiscMigrationScript
 $initialize = Join-Path $PSScriptRoot 'Initialize-EiscPostgres.ps1'
 $common = @{
     PostgresBin = $PostgresBin
@@ -30,6 +36,12 @@ $common = @{
     RuntimePassword = $RuntimePassword
     Database = $Database
     AdminUser = $AdminUser
+    MigrationPath = $migrations
+}
+
+if ((Test-EiscDatabase $connection $Database) -and @(Get-EiscAppliedMigrations $connection $Database).Count -gt 0) {
+    & (Join-Path $PSScriptRoot 'Update-EiscDatabase.ps1') -AdminPassword $AdminPassword -Database $Database -AdminUser $AdminUser `
+        -MigrationPath $migrations -BlobRoot $BlobRoot -PostgresBin $PostgresBin
 }
 
 # The seed requires an empty database, so the worker identity is added afterwards.
@@ -66,5 +78,6 @@ finally {
     Remove-Item Env:PGPASSWORD, Env:ConnectionStrings__RuntimeDb -ErrorAction SilentlyContinue
 }
 
+Copy-EiscSeedBlobs $BlobRoot
 & $initialize @common -AgencyId 'AGY-A'
 Write-Output "EISC_DEMO_DATABASE_READY DATABASE=$Database"
