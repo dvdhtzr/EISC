@@ -212,6 +212,48 @@ internal static partial class Program
 
             Console.WriteLine("M5_EMERGENCY_ADMISSION_SECURITY_PASS");
 
+            // Case assignments share the administrator boundary.
+            const string access="/api/admin/cases/DEMO-001/assignments";
+            var accessBody=new {
+                id=Guid.NewGuid().ToString("N"),
+                scope="documents_review",accountId=recipient
+            };
+            var accessBefore=await Count(admin,
+                "SELECT count(*) FROM assignment");
+
+            await Send(anonymous,HttpMethod.Get,access,
+                HttpStatusCode.Unauthorized);
+            await Send(reader,HttpMethod.Get,access,
+                HttpStatusCode.Forbidden);
+            await Send(reader,HttpMethod.Post,access,
+                HttpStatusCode.Forbidden,accessBody,readerCsrf);
+            await Send(manager,HttpMethod.Post,access,
+                HttpStatusCode.Forbidden,accessBody);
+            await Send(manager,HttpMethod.Post,access,
+                HttpStatusCode.Forbidden,accessBody,
+                managerCsrf,"https://example.invalid");
+            await Send(manager,HttpMethod.Post,access,
+                HttpStatusCode.BadRequest,
+                new { accessBody.id,scope="events",accountId=recipient },
+                managerCsrf);
+            await Send(manager,HttpMethod.Post,access,
+                HttpStatusCode.Conflict,accessBody,managerCsrf);
+            await Send(manager,HttpMethod.Get,
+                "/api/admin/cases/UNKNOWN/assignments",
+                HttpStatusCode.Forbidden);
+
+            var accessView=await Send(manager,HttpMethod.Get,access,
+                HttpStatusCode.OK);
+
+            Check(accessView.EnumerateObject().Select(x=>x.Name).Order()
+                    .SequenceEqual(new[] { "assignments","caseId",
+                        "coordinatorId","reviewers","status" })
+                && await Count(admin,"SELECT count(*) FROM assignment")
+                    ==accessBefore,
+                "Case assignment boundary failed.");
+
+            Console.WriteLine("M5_CASE_ACCESS_BROWSER_BOUNDARY_PASS");
+
             var body=Body(id);
 
             var created=await Send(manager,HttpMethod.Post,grants,

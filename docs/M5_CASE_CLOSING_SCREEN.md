@@ -31,8 +31,8 @@ Requests: `GET /api/workspace/cases/{id}/closing` and
 
 ## Limits
 
-No application command grants the `transition` assignment yet. It must be set up
-in the database. In Demo Mode the coordinator has it, the family has opted out,
+An administrator grants the `transition` assignment on the
+[case assignments page](M5_CASE_ACCESS_ADMINISTRATION.md). In Demo Mode the coordinator has it, the family has opted out,
 and no approval to close is seeded, so DEMO-001 stays open.
 
 Acceptance: `M5_CASE_CLOSING_BROWSER_PASS` (`--demo-mode-only`) closes DEMO-001

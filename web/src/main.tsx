@@ -6,6 +6,7 @@ import RoleQueue from './routes/RoleQueue';
 import Coverage from './routes/Coverage';
 import DelegatedReview from './routes/DelegatedReview';
 import Coordinator from './routes/Coordinator';
+import CaseAccess from './routes/CaseAccess';
 import CaseClosing from './routes/CaseClosing';
 import Evaluation from './routes/Evaluation';
 import BillingLine from './routes/BillingLine';
@@ -24,6 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/delegated-reports" element={<DelegatedReview />} />
           <Route path="emergency" element={<EmergencyAccess />} />
           <Route path="admin/emergency" element={<EmergencyAccess administration />} />
+          <Route path="admin/assignments" element={<CaseAccess />} />
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/closing" element={<CaseClosing />} />
           <Route path="cases/:caseId/evaluation" element={<Evaluation />} />
