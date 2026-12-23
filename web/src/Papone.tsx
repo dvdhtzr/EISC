@@ -45,13 +45,13 @@ export function PaponeFields({ value, onChange, events, noConversation,
     </select>
     <p className="muted">Only previously case-linked, verified people are accepted.
       Do not substitute a person who did not participate.</p>
-    {sections.map(([field,label]) => <div key={field}>
+    <div className="form-columns">{sections.map(([field,label]) => <div key={field}>
       <label htmlFor={`papone-${field}`}>{label}</label>
       <textarea id={`papone-${field}`} rows={3} maxLength={4000}
         disabled={field === 'participantResponse' && noConversation}
         value={field === 'participantResponse' && noConversation ? '' : value[field] ?? ''}
         onChange={e => onChange({ ...value, [field]: e.target.value })} />
-    </div>)}
+    </div>)}</div>
     <label htmlFor="papone-evidence-event">Supporting case event (optional)</label>
     <select id="papone-evidence-event" value={value.evidenceEventId ?? ''}
       onChange={e => onChange({ ...value, evidenceEventId: e.target.value || null })}>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError } from '../auth';
 import ContactForm from '../ContactForm';
@@ -18,6 +19,9 @@ import {
   PageHeading, Panel, Notice, EmptyState,
   LoadingState, ErrorState
 } from '../WorkspaceComponents';
+
+// Acknowledging a saved report remounts the workspace; keep the same rows open.
+const openServicesByCase = new Map<string, string[]>();
 
 export default function Coordinator() {
   const { caseId } = useParams();
@@ -44,6 +48,13 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [writePending, setWritePending] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
+  const [openServices, setOpenServices] = useState(
+    () => openServicesByCase.get(caseId) ?? []);
+  const [openRecords, setOpenRecords] = useState<string[]>([]);
+
+  useEffect(() => {
+    openServicesByCase.set(caseId, openServices);
+  }, [caseId, openServices]);
 
   const refresh = () => setRetry(value => value + 1);
 
@@ -116,14 +127,27 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
   ).slice(0, 6);
 
   function openSource(eventId: string) {
-    const record = document.getElementById(`source-${eventId}`);
-    if (!record) return;
+    // Render the expanded record first so the whole of it scrolls into view.
+    flushSync(() => setOpenRecords(ids =>
+      ids.includes(eventId) ? ids : [...ids, eventId]));
+    reveal(`source-${eventId}`);
+  }
 
-    const details = record.querySelector('details');
-    if (details) details.open = true;
+  function sourceLink(eventId: string, label: string) {
+    return <a href={`#source-${encodeURIComponent(eventId)}`}
+      onClick={event => { event.preventDefault(); openSource(eventId); }}>
+      {label}
+    </a>;
+  }
 
-    record.focus();
-    record.scrollIntoView({ block: 'nearest' });
+  function serviceLink(serviceId: string) {
+    return services?.some(service => service.serviceId === serviceId)
+      ? <a href={`#service-${encodeURIComponent(serviceId)}`}
+          onClick={event => {
+            event.preventDefault();
+            reveal(`service-${serviceId}`);
+          }}>{serviceId}</a>
+      : serviceId;
   }
 
   function hasSource(eventId: string | null | undefined) {
@@ -251,34 +275,35 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
             )}
 
             <section className="next-action panel">
-              <p className="eyebrow">NEXT ACTION</p>
-              <h2>{next ? taskLabel(next.kind) : 'No outstanding commitments'}</h2>
-              {next && <>
-                <p>{next.serviceId && `${next.serviceId} | `}
-                  Due {formatDeadline(next.dueAt, snapshot.timeZone)}</p>
-                <p>Owner: {next.ownerId}</p>
-                <span className="muted">{humanize(next.deadlineBasis)}</span>
-                {canDocument && canCompleteTask(next, snapshot.scopes, snapshot.intakeCompletion) && (
-                  <div className="action-row">
+              <div className="next-action-facts">
+                <p className="eyebrow">NEXT ACTION</p>
+                <h2>{next ? taskLabel(next.kind) : 'No outstanding commitments'}</h2>
+                {next && <>
+                  <p>{next.serviceId && <>{serviceLink(next.serviceId)}{' | '}</>}
+                    Due {formatDeadline(next.dueAt, snapshot.timeZone)}</p>
+                  <p>Owner: {next.ownerId}</p>
+                  <span className="muted">{humanize(next.deadlineBasis)}</span>
+                </>}
+              </div>
+              {canDocument && (
+                <div className="action-row">
+                  {next && canCompleteTask(next, snapshot.scopes, snapshot.intakeCompletion) && (
                     <button className="secondary-button"
                       disabled={writePending || showContact}
                       onClick={() => openTask(next.id)}>
                       Review next task
                     </button>
-                  </div>
-                )}
-              </>}
+                  )}
+                  {!showContact && !selectedTaskId && (
+                    <button className="primary-button"
+                      onClick={() => { setCorrection(undefined); setShowContact(true); }}>
+                      Document contact
+                    </button>
+                  )}
+                </div>
+              )}
               {!canDocument && <Notice>Case is not open for new contact documentation.</Notice>}
             </section>
-
-            {canDocument && !showContact && !selectedTaskId && (
-              <div className="action-row">
-                <button className="primary-button"
-                  onClick={() => { setCorrection(undefined); setShowContact(true); }}>
-                  Document contact
-                </button>
-              </div>
-            )}
 
             {canDocument && showContact && (
               <Panel title={correction ? "Correct PAPONE note" : "Document contact"}>
@@ -367,97 +392,133 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
               ) : services.length === 0 ? (
                 <EmptyState message="No service records available." />
               ) : (
-                <div className="service-grid">
-                  {services.map(service => (
-                    <article className="service-card" key={service.serviceId}>
-                      <h3>{humanize(service.discipline)}</h3>
-                      <small className="muted">{service.serviceId}</small>
-                      <p><strong>{humanize(service.effectiveStatus)}</strong></p>
+                <div className="queue-table-wrap">
+                  <table className="queue-table data-table" aria-label="Services">
+                    <thead>
+                      <tr>
+                        <th scope="col">Service</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Schedule</th>
+                        <th scope="col">Authorization</th>
+                        <th scope="col">First visit</th>
+                        <th scope="col">Needs attention</th>
+                        <th scope="col">Action</th>
+                      </tr>
+                    </thead>
+                    {services.map(service => {
+                      const open = openServices.includes(service.serviceId);
+                      const attention = serviceAttention(service);
+                      const { planning } = service;
+                      const latest = service.staffingHistory.latest;
 
-                      <p>Schedule: {service.frequency},
-                        {' '}{service.durationMinutes} minutes</p>
-                      <p>Location: {humanize(service.location)}</p>
-                      <p>Mode: {humanize(service.mode)}</p>
+                      return <tbody className="service-card" key={service.serviceId}
+                        id={`service-${service.serviceId}`} tabIndex={-1}>
+                        <tr>
+                          <td data-label="Service">
+                            <strong>{humanize(service.discipline)}</strong>
+                            <small>{service.serviceId}</small>
+                          </td>
+                          <td data-label="Status">
+                            {humanize(service.effectiveStatus)}
+                            {latest && <small>
+                              Reported staffing: {humanize(latest.state)}
+                            </small>}
+                          </td>
+                          <td data-label="Schedule">
+                            {service.frequency}, {service.durationMinutes} minutes
+                            <small>
+                              {humanize(service.location)}, mode: {humanize(service.mode)}
+                            </small>
+                            {!planning.originalScheduleStillBound && <small>
+                              Recorded schedule, not current authority
+                            </small>}
+                          </td>
+                          <td data-label="Authorization">
+                            {planning.authorizationId
+                              ? <>
+                                  {planning.authorizationId} v{planning.authorizationVersion}
+                                  <small>
+                                    {planning.authorizationStartOn}
+                                    {' through '}{planning.authorizationEndOn}
+                                  </small>
+                                </>
+                              : 'Not recorded'}
+                          </td>
+                          <td data-label="First visit">
+                            {service.firstVisitConfirmed
+                              ? `Confirmed: ${service.firstVisitOn ?? 'Date unavailable'}`
+                              : 'Not confirmed'}
+                            {hasSource(service.firstVisitEvidenceEventId) && <small>
+                              {sourceLink(service.firstVisitEvidenceEventId!,
+                                'Review first-visit evidence')}
+                            </small>}
+                          </td>
+                          <td data-label="Needs attention">
+                            {attention.length === 0
+                              ? <span className="muted">None recorded</span>
+                              : attention.map(item => <span
+                                  className="attention-item" key={item}>{item}</span>)}
+                          </td>
+                          <td data-label="Action">
+                            <button type="button" className="link-button"
+                              aria-expanded={open}
+                              aria-label={`${open ? 'Hide' : 'Open'} staffing work for ${service.serviceId}`}
+                              onClick={() => setOpenServices(ids => toggle(ids, service.serviceId))}>
+                              {open ? 'Hide staffing work' : 'Open staffing work'}
+                            </button>
+                          </td>
+                        </tr>
+                        {/* Hidden, not removed: an entry in progress survives collapsing. */}
+                        <tr hidden={!open}>
+                          <td className="expanded-cell" colSpan={7}>
+                            <div className="service-detail">
+                              <StaffingAuthority
+                                service={service}
+                                timeZone={snapshot.timeZone}
+                              />
 
-                      <StaffingAuthority
-                        service={service}
-                        timeZone={snapshot.timeZone}
-                      />
+                              <StaffingReportForm caseId={caseId} service={service}
+                                session={session} timeZone={snapshot.timeZone}
+                                onSessionExpired={onSessionExpired}
+                                blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
 
-                      <details>
-                        <summary>Service authority</summary>
-                        <p>Plan: {service.planId} v{service.planVersion}</p>
-                        <p>Authorization: {service.authorizationId ??
-                          'Not recorded'}{
-                          service.authorizationVersion !== null
-                            ? ` v${service.authorizationVersion}` : ''
-                        }</p>
-                        <p className="muted">
-                          A plan or authorization does not establish
-                          that the first visit occurred.
-                        </p>
-                      </details>
-                      <p>{service.firstVisitConfirmed
-                        ? `First visit confirmed: ${service.firstVisitOn ?? 'Date unavailable'}`
-                        : 'First visit not confirmed'}</p>
-                      {(service.needsFirstVisitReview
-                        || service.confirmationRequiresReview
-                        || service.staffingHistory.requiresReview) &&
-                        <Notice>Requires evidence review.</Notice>}
-                      {service.staffingHistory.latest && <>
-                        <p>
-                          Staffing: {humanize(service.staffingHistory.latest.state)}
-                        </p>
-                        {service.staffingHistory.latest.providerId && <p>
-                          Reported provider: {service.staffingHistory.latest.providerId}
-                        </p>}
-                        <p className="muted">
-                          Reported staffing activity does not establish
-                          provider acceptance, current capacity or delivery.
-                        </p>
-                      </>}
+                              <StaffingOutreachForm caseId={caseId} service={service}
+                                session={session} onSessionExpired={onSessionExpired}
+                                blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
 
-                      <StaffingReportForm caseId={caseId} service={service}
-                        session={session} timeZone={snapshot.timeZone}
-                        onSessionExpired={onSessionExpired}
-                        blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
+                              <StaffingTimingForm caseId={caseId} service={service}
+                                session={session} onSessionExpired={onSessionExpired}
+                                blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
 
-                      <StaffingOutreachForm caseId={caseId} service={service}
-                        session={session} onSessionExpired={onSessionExpired}
-                        blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
-
-                      <StaffingTimingForm caseId={caseId} service={service}
-                        session={session} onSessionExpired={onSessionExpired}
-                        blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
-
-                      <StaffingDeliveryForm caseId={caseId} service={service}
-                        session={session} timeZone={snapshot.timeZone}
-                        onSessionExpired={onSessionExpired}
-                        blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
-
-                      {!service.firstVisitConfirmed && <p className="muted">
-                        Keep the first-visit task open until delivery
-                        is independently verified. An offer, appointment
-                        or family choice alone does not establish delivery.
-                      </p>}
-
-                      {hasSource(service.staffingHistory.latest?.evidenceEventId)
-                        && <button type="button" className="text-button"
-                          onClick={() => openSource(
-                            service.staffingHistory.latest!.evidenceEventId
-                          )}>
-                          Review staffing source
-                        </button>}
-
-                      {hasSource(service.firstVisitEvidenceEventId)
-                        && <button type="button" className="text-button"
-                          onClick={() => openSource(
-                            service.firstVisitEvidenceEventId!
-                          )}>
-                          Review first-visit evidence
-                        </button>}
-                    </article>
-                  ))}
+                              <StaffingDeliveryForm caseId={caseId} service={service}
+                                session={session} timeZone={snapshot.timeZone}
+                                onSessionExpired={onSessionExpired}
+                                blocked={!canDocument || writePending || showContact || selectedTaskId!==null}/>
+                            </div>
+                            <div className="fact-line">
+                              {latest && <>
+                                {latest.providerId && <p>
+                                  Reported provider: {latest.providerId}
+                                </p>}
+                                {hasSource(latest.evidenceEventId) && <p>
+                                  {sourceLink(latest.evidenceEventId, 'Review staffing source')}
+                                </p>}
+                                <p className="muted">
+                                  Reported staffing activity does not establish
+                                  provider acceptance, current capacity or delivery.
+                                </p>
+                              </>}
+                              {!service.firstVisitConfirmed && <p className="muted">
+                                Keep the first-visit task open until delivery
+                                is independently verified. An offer, appointment
+                                or family choice alone does not establish delivery.
+                              </p>}
+                            </div>
+                          </td>
+                        </tr>
+                      </tbody>;
+                    })}
+                  </table>
                 </div>
               )}
             </Panel>
@@ -471,53 +532,96 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
 
               {recentContacts.length === 0
                 ? <EmptyState message="No recent contacts recorded." />
-                : recentContacts.map(event => (
-                  <article className="commitment-row" key={event.id}>
-                    <strong>{humanize(event.kind)}</strong>
-                    <p>{formatDeadline(
-                      event.businessEffectiveAt, snapshot.timeZone
-                    )}</p>
-                    <button type="button" className="text-button"
-                      onClick={() => openSource(event.id)}>
-                      Review source {event.id}
-                    </button>
-                  </article>
-                ))}
+                : <div className="queue-table-wrap">
+                  <table className="queue-table data-table" aria-label="Latest contacts">
+                    <thead>
+                      <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Contact</th>
+                        <th scope="col">Recorded facts</th>
+                        <th scope="col">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentContacts.map(event => <tr key={event.id}>
+                        <td data-label="When" className="nowrap">{formatDeadline(
+                          event.businessEffectiveAt, snapshot.timeZone)}</td>
+                        <td data-label="Contact"><strong>{humanize(event.kind)}</strong></td>
+                        <td data-label="Recorded facts">{event.confirmedFacts.length === 0
+                          ? <span className="muted">None recorded</span>
+                          : event.confirmedFacts.map(fact => <Fact key={fact.id} fact={fact} />)}</td>
+                        <td data-label="Source">{sourceLink(event.id, event.id)}</td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>}
             </Panel>
 
             <Panel title="Outstanding commitments">
               {!outstanding.length
                 ? <EmptyState message="No outstanding tasks." />
-                : outstanding.map(task => (
-                  <article className="commitment-row" key={task.id}
-                    data-testid={`task-${task.id}`}>
-                    <strong>{taskLabel(task.kind)}</strong>
-                    <p>{task.serviceId ?? 'Case-level task'} &middot; {
-                      formatDeadline(task.dueAt, snapshot.timeZone)}</p>
-                    <span className="muted">{humanize(task.status)}</span>
-                    <p>Owner: {task.ownerId}</p>
-                    {canDocument && canCompleteTask(task, snapshot.scopes, snapshot.intakeCompletion) ? (
-                      <button className="secondary-button"
-                        disabled={writePending || showContact}
-                        onClick={() => openTask(task.id)}>
-                        Review task
-                      </button>
-                    ) : task.status === 'open' && (
-                      <small className="muted">
-                        Additional authorization or evidence review required.
-                      </small>
-                    )}
-                  </article>
-                ))}
+                : <div className="queue-table-wrap">
+                  <table className="queue-table data-table" aria-label="Outstanding commitments">
+                    <thead>
+                      <tr>
+                        <th scope="col">Commitment</th>
+                        <th scope="col">Service</th>
+                        <th scope="col">Due</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Owner</th>
+                        <th scope="col">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {outstanding.map(task => <tr key={task.id}
+                        data-testid={`task-${task.id}`}>
+                        <td data-label="Commitment"><strong>{taskLabel(task.kind)}</strong></td>
+                        <td data-label="Service">{task.serviceId
+                          ? serviceLink(task.serviceId) : 'Case-level task'}</td>
+                        <td data-label="Due" className="nowrap">{
+                          formatDeadline(task.dueAt, snapshot.timeZone)}</td>
+                        <td data-label="Status">{humanize(task.status)}</td>
+                        <td data-label="Owner">{task.ownerId}</td>
+                        <td data-label="Action">
+                          {canDocument && canCompleteTask(task, snapshot.scopes, snapshot.intakeCompletion) ? (
+                            <button type="button" className="link-button"
+                              disabled={writePending || showContact}
+                              onClick={() => openTask(task.id)}>
+                              Review task
+                            </button>
+                          ) : task.status === 'open' && (
+                            <span className="muted">
+                              Additional authorization or evidence review required.
+                            </span>
+                          )}
+                        </td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>}
               <details>
                 <summary>Completed commitments ({completed.length})</summary>
-                {completed.map(task => (
-                  <article className="commitment-row" key={task.id}>
-                    <strong>{taskLabel(task.kind)}</strong>
-                    <p>{task.serviceId ?? 'Case-level task'}</p>
-                    <small>Closing evidence: {task.closingEvidenceEventId ?? 'Not available'}</small>
-                  </article>
-                ))}
+                {completed.length > 0 && <div className="queue-table-wrap">
+                  <table className="queue-table data-table" aria-label="Completed commitments">
+                    <thead>
+                      <tr>
+                        <th scope="col">Commitment</th>
+                        <th scope="col">Service</th>
+                        <th scope="col">Closing evidence</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {completed.map(task => <tr key={task.id}>
+                        <td data-label="Commitment"><strong>{taskLabel(task.kind)}</strong></td>
+                        <td data-label="Service">{task.serviceId
+                          ? serviceLink(task.serviceId) : 'Case-level task'}</td>
+                        <td data-label="Closing evidence">{hasSource(task.closingEvidenceEventId)
+                          ? sourceLink(task.closingEvidenceEventId!, task.closingEvidenceEventId!)
+                          : task.closingEvidenceEventId ?? 'Not available'}</td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>}
               </details>
             </Panel>
 
@@ -527,71 +631,127 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                   ? snapshot.history.plans.length : 'restricted'})</summary>
                 {!snapshot.scopes.includes('plans')
                   ? <p>Separate plan assignment required.</p>
-                  : snapshot.history.plans.map(plan => (
-                    <p key={plan.id}>{plan.id} v{plan.version}
-                      {' | Effective from '}{plan.effectiveFrom}
-                      {' | Evidence '}{plan.documentBlobId}</p>
-                  ))}
+                  : snapshot.history.plans.length > 0 && <div className="queue-table-wrap">
+                    <table className="queue-table data-table" aria-label="Plan records">
+                      <thead>
+                        <tr>
+                          <th scope="col">Plan</th>
+                          <th scope="col">Effective from</th>
+                          <th scope="col">Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {snapshot.history.plans.map(plan => <tr key={plan.id}>
+                          <td data-label="Plan">{plan.id} v{plan.version}</td>
+                          <td data-label="Effective from">{plan.effectiveFrom}</td>
+                          <td data-label="Evidence">{plan.documentBlobId}</td>
+                        </tr>)}
+                      </tbody>
+                    </table>
+                  </div>}
               </details>
               <details>
                 <summary>Consent records ({snapshot.scopes.includes('consents')
                   ? snapshot.history.consents.length : 'restricted'})</summary>
                 {!snapshot.scopes.includes('consents')
                   ? <p>Separate consent assignment required.</p>
-                  : snapshot.history.consents.map(consent => (
-                    <p key={consent.id}>{consent.purpose} | {consent.serviceId}
-                      {' | '}{consent.revokedAt ? 'Revoked' : 'Revocation not recorded'}
-                      {' | Decision authority: '}{consent.currentAuthorityStatus === 'authority_current'
-                        ? 'Current reviewed authority (not transfer approval)'
-                        : consent.currentAuthorityStatus === 'withdrawn' ? 'Withdrawn'
-                        : 'Review required — do not rely on this consent'}
-                      {' | Evidence '}{consent.evidenceBlobId}</p>
-                  ))}
+                  : snapshot.history.consents.length > 0 && <div className="queue-table-wrap">
+                    <table className="queue-table data-table" aria-label="Consent records">
+                      <thead>
+                        <tr>
+                          <th scope="col">Purpose</th>
+                          <th scope="col">Service</th>
+                          <th scope="col">Revocation</th>
+                          <th scope="col">Decision authority</th>
+                          <th scope="col">Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {snapshot.history.consents.map(consent => <tr key={consent.id}>
+                          <td data-label="Purpose">{consent.purpose}</td>
+                          <td data-label="Service">{serviceLink(consent.serviceId)}</td>
+                          <td data-label="Revocation">{consent.revokedAt
+                            ? 'Revoked' : 'Revocation not recorded'}</td>
+                          <td data-label="Decision authority">{
+                            consent.currentAuthorityStatus === 'authority_current'
+                              ? 'Current reviewed authority (not transfer approval)'
+                              : consent.currentAuthorityStatus === 'withdrawn' ? 'Withdrawn'
+                              : 'Review required — do not rely on this consent'}</td>
+                          <td data-label="Evidence">{consent.evidenceBlobId}</td>
+                        </tr>)}
+                      </tbody>
+                    </table>
+                  </div>}
               </details>
             </Panel>
 
             <Panel title="Case history">
               {!events.length
                 ? <EmptyState message="No recorded events." />
-                : events.map(event => (
-                  <article className="history-event"
-                    key={event.id}
-                    id={`source-${event.id}`} tabIndex={-1}>
-                    <h3>{humanize(event.kind)}</h3>
-                    <p className="muted">{formatDeadline(
-                      event.businessEffectiveAt, snapshot.timeZone)}</p>
-                    {event.confirmedFacts.map(fact => (
-                      <p key={fact.id}>{fact.text}
-                        <small className="fact-attribution">
-                          Reported by: {fact.attributedTo}
-                        </small>
-                      </p>
-                    ))}
-                    <details>
-                      <summary>Record details</summary>
-                      <p>Event: {event.id}</p>
-                      <p>Author: {event.authorId}</p>
-                      <p>Channel: {humanize(event.channel)}</p>
-                      {event.start && <p>
-                        Start: {formatDeadline(event.start, snapshot.timeZone)}
-                      </p>}
-                      {event.end && <p>
-                        End: {formatDeadline(event.end, snapshot.timeZone)}
-                      </p>}
-                      <p>Known at: {formatDeadline(
-                        event.systemKnownAt, snapshot.timeZone)}</p>
-                      {event.sourceBlobId && <p>Evidence: {event.sourceBlobId}</p>}
-                    </details>
-                    <PaponeReview event={event} caseId={caseId} timeZone={snapshot.timeZone}
-                      reviews={snapshot.paponeSigningReviews} />
-                    {event.papone && canDocument && event.authorId === session.actorId &&
-                      !showContact && !selectedTaskId && <button type="button"
-                        className="text-button" disabled={writePending}
-                        onClick={() => { setCorrection(event); setShowContact(true); window.scrollTo(0,0); }}>
-                        Correct PAPONE note
-                      </button>}
-                  </article>
-                ))}
+                : <div className="queue-table-wrap">
+                  <table className="queue-table data-table" aria-label="Case history">
+                    <thead>
+                      <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Recorded facts</th>
+                        <th scope="col">Record</th>
+                      </tr>
+                    </thead>
+                    {events.map(event => {
+                      const open = openRecords.includes(event.id);
+
+                      return <tbody key={event.id}
+                        id={`source-${event.id}`} tabIndex={-1}>
+                        <tr>
+                          <td data-label="When" className="nowrap">{formatDeadline(
+                            event.businessEffectiveAt, snapshot.timeZone)}</td>
+                          <td data-label="Event"><strong>{humanize(event.kind)}</strong></td>
+                          <td data-label="Recorded facts">
+                            {event.confirmedFacts.length === 0
+                              ? <span className="muted">None recorded</span>
+                              : event.confirmedFacts.map(fact =>
+                                <Fact key={fact.id} fact={fact} />)}
+                            <PaponeReview event={event} caseId={caseId} timeZone={snapshot.timeZone}
+                              reviews={snapshot.paponeSigningReviews} />
+                          </td>
+                          <td data-label="Record">
+                            <button type="button" className="link-button"
+                              aria-expanded={open}
+                              aria-label={`Record details for ${event.id}`}
+                              onClick={() => setOpenRecords(ids => toggle(ids, event.id))}>
+                              {open ? 'Hide details' : 'Details'}
+                            </button>
+                            {event.papone && canDocument && event.authorId === session.actorId &&
+                              !showContact && !selectedTaskId && <button type="button"
+                                className="link-button" disabled={writePending}
+                                onClick={() => { setCorrection(event); setShowContact(true); window.scrollTo(0,0); }}>
+                                Correct PAPONE note
+                              </button>}
+                          </td>
+                        </tr>
+                        <tr hidden={!open}>
+                          <td className="expanded-cell" colSpan={4}>
+                            <div className="fact-line">
+                              <p>Event: {event.id}</p>
+                              <p>Author: {event.authorId}</p>
+                              <p>Channel: {humanize(event.channel)}</p>
+                              {event.start && <p>
+                                Start: {formatDeadline(event.start, snapshot.timeZone)}
+                              </p>}
+                              {event.end && <p>
+                                End: {formatDeadline(event.end, snapshot.timeZone)}
+                              </p>}
+                              <p>Known at: {formatDeadline(
+                                event.systemKnownAt, snapshot.timeZone)}</p>
+                              {event.sourceBlobId && <p>Evidence: {event.sourceBlobId}</p>}
+                            </div>
+                          </td>
+                        </tr>
+                      </tbody>;
+                    })}
+                  </table>
+                </div>}
             </Panel>
             {Boolean(snapshot.paponeHistory?.length) && <Panel title="Earlier PAPONE versions">
               {snapshot.paponeHistory?.map(event => <PaponeReview key={event.id}
@@ -604,24 +764,55 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
   );
 }
 
+const authorityReasons: Record<string, string> = {
+  case_not_open: 'Case is not open for new staffing work.',
+  authorization_missing: 'Exact service authorization is missing.',
+  authorization_not_current: 'Authorization is not current.',
+  plan_review_required: 'Current signed plan requires review.',
+  amended_schedule_review_required:
+    'Effective authorization changed. Confirm the approved schedule.',
+  authorization_lineage_review_required:
+    'Authorization successor history requires review.',
+  schedule_review_required:
+    'Recorded frequency or duration requires clarification.'
+};
+
+function serviceAttention(service: StaffingService): string[] {
+  const { planning, delivery } = service;
+  return [
+    !planning.canPrepareStaffing && (authorityReasons[planning.status] ??
+      'Service authority requires review before staffing.'),
+    (service.needsFirstVisitReview || service.confirmationRequiresReview
+      || service.staffingHistory.requiresReview) && 'Requires evidence review.',
+    delivery.replacement.required && 'Replacement follow-up required.',
+    delivery.requiresReview && 'Delivery source corrected. Review required.',
+    service.reports.preferenceRequiresReview && 'Preference source requires review.',
+    service.outreach.sourceReviewRequired && 'Outreach source requires review.',
+    service.timingReports.sourceReviewRequired && 'Timing source corrected. Review required.'
+  ].filter((item): item is string => Boolean(item));
+}
+
+function toggle(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];
+}
+
+function reveal(elementId: string) {
+  const target = document.getElementById(elementId);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
+function Fact({ fact }: { fact: CaseEvent['confirmedFacts'][number] }) {
+  return <p>{fact.text}
+    <small className="fact-attribution">Reported by: {fact.attributedTo}</small>
+  </p>;
+}
+
 function StaffingAuthority({ service, timeZone }: {
   service: StaffingService;
   timeZone: string;
 }) {
   const planning = service.planning;
-
-  const reasons: Record<string, string> = {
-    case_not_open: 'Case is not open for new staffing work.',
-    authorization_missing: 'Exact service authorization is missing.',
-    authorization_not_current: 'Authorization is not current.',
-    plan_review_required: 'Current signed plan requires review.',
-    amended_schedule_review_required:
-      'Effective authorization changed. Confirm the approved schedule.',
-    authorization_lineage_review_required:
-      'Authorization successor history requires review.',
-    schedule_review_required:
-      'Recorded frequency or duration requires clarification.'
-  };
 
   const commitments = service.tasks.filter(
     task => task.status === 'open'
@@ -661,9 +852,21 @@ function StaffingAuthority({ service, timeZone }: {
           </strong>
         </p>
       : <Notice>
-          {reasons[planning.status] ??
+          {authorityReasons[planning.status] ??
             'Service authority requires review before staffing.'}
         </Notice>}
+
+    <details>
+      <summary>Service authority</summary>
+      <p>Plan: {service.planId} v{service.planVersion}</p>
+      <p>Authorization: {service.authorizationId ?? 'Not recorded'}{
+        service.authorizationVersion !== null
+          ? ` v${service.authorizationVersion}` : ''}</p>
+      <p className="muted">
+        A plan or authorization does not establish
+        that the first visit occurred.
+      </p>
+    </details>
 
     {planning.authorizationId && <>
       <p>
