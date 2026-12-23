@@ -319,6 +319,7 @@ internal static partial class Program
                         "/",
                         "/queue",
                         "/cases/DEMO-001/coordinator",
+                        "/cases/DEMO-001/closing",
                         "/cases/DEMO-001/evaluation",
                         "/billing/lines/TEST-LINE",
                         "/cases/DEMO-001/ai/drafts/TEST-DRAFT"

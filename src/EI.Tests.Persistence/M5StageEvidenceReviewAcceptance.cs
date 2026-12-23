@@ -81,6 +81,15 @@ internal static partial class Program
             Task<CompletionResult> Complete(string operation,string evidence)=>repository.CompleteCaseActionAsync(identity,
                 new CompletionCommand(caseId,operation,evidence,"R34-SE-"+operation+evidence,"0"));
 
+            // The closing screen must agree with what each completion accepts.
+            async Task Screen(string operation,bool recorded,string[] blockers,string[]? evidence=null,string target=caseId)
+            {
+                var step=(await repository.ReadCaseClosingAsync(identity,target)).Steps.Single(s=>s.Operation==operation);
+                Check((step.RecordedAt is not null)==recorded && step.Blockers.ToHashSet().SetEquals(blockers)
+                    && step.Evidence.Select(e=>e.EvidenceId).ToHashSet().SetEquals(evidence ?? []),
+                    $"Closing screen mismatch: {target} {operation}: {step.RecordedAt} [{string.Join(',',step.Blockers)}] {step.Evidence.Length}");
+            }
+
             // Only the bound, assigned, independent supervisor may register evidence.
             await Denied("42501",()=>Review("verified_ei_closure","runtime",Verified(),
                 by:new PacketDocumentClient(Connection("eisc_m2_probe",password),store)));
@@ -142,16 +151,27 @@ internal static partial class Program
             await Denied("23514",()=>Review("written_opt_out","opt-out-again",Verified(),1,target:"R34-AMBIG"));
             Check(await Plan("R34-AMBIG") is { State:"planned_notification_blocked", Notification.Reason:"written_opt_out" },
                 "Verified opt-out did not block notification.");
+            await Screen("record_cpse_notification",false,["written_opt_out"],target:"R34-AMBIG");
+            Check(await repository.ReadCaseClosingAsync(identity,"R34-AMBIG") is { OptOutVerified:true } optedOut
+                && !optedOut.Steps.Single(s=>s.Operation=="close_ei").Blockers.Contains("notification_required"),
+                "Verified opt-out still required notification.");
             Console.WriteLine("M5_STAGE_EVIDENCE_OPT_OUT_PASS");
 
             // Notification, approval, and only then the coordinator's closure.
+            await Screen("plan_transition",false,[]);
+            await Screen("record_cpse_notification",false,["transition_plan_required","notification_evidence_required"]);
             await Plan(caseId);
+            await Screen("plan_transition",true,[]);
             var closure=await Review("verified_ei_closure","closure",Verified());
             await Reject<InvalidOperationException>(()=>Complete("close_ei",closure));
             var notification=await Review("verified_cpse_notification","notification",Verified());
             await Reject<InvalidOperationException>(()=>Complete("close_ei",notification));
+            await Screen("record_cpse_notification",false,[],[notification]);
+            await Screen("close_ei",false,["notification_required","open_tasks"],[closure]);
             await Complete("record_cpse_notification",notification);
             Check(await True(admin,$"SELECT status='open' FROM \"case\" WHERE id='{caseId}'"),"Registration alone closed the case.");
+            await Screen("record_cpse_notification",true,[]);
+            await Screen("close_ei",false,["open_tasks"],[closure]);
             // The coordinator's own remaining follow-up still holds closure until it is finished.
             await Reject<InvalidOperationException>(()=>Complete("close_ei",closure));
             foreach (var open in (await repository.ReadCoordinatorCaseAsync(identity,caseId)).History.Tasks
@@ -162,6 +182,10 @@ internal static partial class Program
                     "R34-SE-DONE-"+open.Id,"new");
                 await CloseTask(open.Id,done.Event.Id,"R34-SE-CLOSE-"+open.Id);
             }
+            await Screen("close_ei",false,[],[closure]);
+            await Execute(admin,"UPDATE assignment SET \"end\"=clock_timestamp() WHERE id='R34-SE-"+caseId+"-transition'");
+            await Reject<UnauthorizedAccessException>(()=>repository.ReadCaseClosingAsync(identity,caseId));
+            await Execute(admin,"UPDATE assignment SET \"end\"=NULL WHERE id='R34-SE-"+caseId+"-transition'");
             Check((await Complete("close_ei",closure)).State=="closed" && await True(admin,$"""
                 SELECT status='closed' AND NOT EXISTS (SELECT 1 FROM task WHERE case_id='{caseId}' AND status='open')
                     AND (SELECT count(*)=6 AND bool_and(e.reviewer_id='R34-REVIEWER' AND e.event_id=e.id)
@@ -171,6 +195,7 @@ internal static partial class Program
                     AND eisc_verify_audit_chain()
                 FROM "case" WHERE id='{caseId}'
                 """),"Admitted case could not be closed from registered evidence.");
+            await Screen("close_ei",true,[]);
             await Denied("42501",()=>Review("verified_ei_closure","after-closure",Verified(),1));
             Console.WriteLine("M5_ADMITTED_CASE_CLOSED_END_TO_END_PASS");
         }

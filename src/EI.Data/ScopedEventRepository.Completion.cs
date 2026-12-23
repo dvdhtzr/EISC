@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EI.Data.Records;
 using EI.Domain;
 using EI.Rules;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,7 @@ public sealed record TransitionReadinessResult(
 public sealed partial class ScopedEventRepository
 {
     private sealed record CompletionBinding(
+        string EvidenceId,
         string EventId,
         string? ServiceId);
 
@@ -174,67 +176,13 @@ public sealed partial class ScopedEventRepository
             throw new InvalidOperationException(
                 "Case is not open.");
 
-        var bindingJson =
-            await db.Database.SqlQuery<string>(
-                $"""
-                SELECT jsonb_build_object(
-                    'EventId',e.event_id,
-                    'ServiceId',e.service_id
-                )::text AS "Value"
-                FROM case_stage_evidence e
-                JOIN event v
-                  ON v.agency_id = e.agency_id
-                 AND v.case_id = e.case_id
-                 AND v.id = e.event_id
-                 AND v.source_blob_id = e.blob_id
-                JOIN blob b
-                  ON b.agency_id = e.agency_id
-                 AND b.id = e.blob_id
-                JOIN user_account u
-                  ON u.agency_id = e.agency_id
-                 AND u.id = e.reviewer_id
-                WHERE e.id = {command.EvidenceId}
-                  AND e.case_id = {command.CaseId}
-                  AND e.kind = {evidenceKind}
-                  AND v.kind = {eventKind}
-                  AND v.st_known_at <= {now}
-                  AND v.bt_effective_at <= {now}
-                  AND e.created_at <= {now}
-                  AND b.bucket = 'originals'
-                  AND b.superseded_at IS NULL
-                  AND u.id <> {identity.ActorId}
-                  AND u.disabled_at IS NULL
-                  AND u.argon2_hash IS NOT NULL
-                  AND u.totp_secret IS NOT NULL
-                  AND 'supervisor' = ANY(u.roles)
-                  AND EXISTS (
-                      SELECT 1 FROM assignment a
-                      WHERE a.agency_id = e.agency_id
-                        AND a.case_id = e.case_id
-                        AND a.agency_user_id = u.id
-                        AND a.role = 'supervisor'
-                        AND a.scope = 'documents_review'
-                        AND a."start" <= {now}
-                        AND (
-                            a."end" IS NULL
-                            OR a."end" > {now})
-                  )
-                  AND NOT EXISTS (
-                      SELECT 1 FROM event successor
-                      WHERE successor.agency_id = v.agency_id
-                        AND successor.case_id = v.case_id
-                        AND successor.prev_event_id = v.id)
-                """).SingleOrDefaultAsync(ct);
-
-        if (bindingJson is null)
-            throw new InvalidOperationException(
-                "Exact independent evidence required.");
-
-        var binding =
-            JsonSerializer.Deserialize<CompletionBinding>(
-                bindingJson)
+        var binding = (await ReadCompletionEvidenceAsync(
+                db, identity, command.CaseId,
+                evidenceKind, eventKind,
+                command.EvidenceId, now, ct))
+            .SingleOrDefault()
             ?? throw new InvalidOperationException(
-                "Invalid completion binding.");
+                "Exact independent evidence required.");
 
         var evidence = await db.Events
             .AsNoTracking()
@@ -372,51 +320,8 @@ public sealed partial class ScopedEventRepository
                 throw new InvalidOperationException(
                     "Established transition plan required.");
 
-            var record = new CaseRecord(
-                row.Id, row.ChildId, row.EiNumber,
-                row.ReferralDate,
-                row.AssignedCoordinatorId,
-                row.Status,
-                new RecordStamp(
-                    row.AgencyId,
-                    row.CreatedAt,
-                    row.CreatedBy));
-
-            var optOutEvents = await db.Events
-                .AsNoTracking()
-                .Where(e =>
-                    e.CaseId == command.CaseId &&
-                    e.Kind == "written_opt_out" &&
-                    e.StKnownAt <= now)
-                .ToListAsync(ct);
-
-            var optOuts = new List<WrittenOptOut>();
-
-            foreach (var optOut in optOutEvents)
-            {
-                var registered =
-                    await ReadStageEvidenceAsync(
-                        db, identity,
-                        command.CaseId,
-                        "written_opt_out",
-                        now, optOut.Id, ct);
-
-                optOuts.Add(new WrittenOptOut(
-                    identity.AgencyId,
-                    command.CaseId,
-                    optOut.BtEffectiveAt,
-                    optOut.SourceBlobId,
-                    optOut.SourceBlobId is { } blob &&
-                    registered.Contains(
-                        blob, StringComparer.Ordinal)));
-            }
-
-            var notification =
-                TransitionRules.EvaluateNotification(
-                    record,
-                    now,
-                    optOuts,
-                    Array.Empty<TransitionWork>());
+            var notification = await EvaluateNotificationAsync(
+                db, identity, row, now, ct);
 
             if (command.Operation ==
                 "record_cpse_notification")
@@ -575,28 +480,8 @@ public sealed partial class ScopedEventRepository
                     notification.Reason == "written_opt_out";
 
                 var notificationRecorded =
-                    await db.Database.SqlQuery<bool>(
-                        $"""
-                        SELECT EXISTS (
-                            SELECT 1
-                            FROM case_completion_action r
-                            JOIN event v
-                              ON v.agency_id = r.agency_id
-                             AND v.id = r.event_id
-                             AND v.case_id = r.case_id
-                            WHERE r.case_id = {command.CaseId}
-                              AND r.operation =
-                                  'record_cpse_notification'
-                              AND NOT EXISTS (
-                                  SELECT 1 FROM event successor
-                                  WHERE successor.agency_id =
-                                      v.agency_id
-                                    AND successor.case_id =
-                                      v.case_id
-                                    AND successor.prev_event_id =
-                                      v.id)
-                        ) AS "Value"
-                        """).SingleAsync(ct);
+                    await HasCurrentNotificationAsync(
+                        db, command.CaseId, ct);
 
                 if (!verifiedOptOut &&
                     (!notification.NotificationAllowed ||
@@ -707,6 +592,158 @@ public sealed partial class ScopedEventRepository
 
         return result;
     }
+
+    // The closing screen lists exactly what a completion would accept.
+    private static async Task<CompletionBinding[]>
+        ReadCompletionEvidenceAsync(
+            EiscDbContext db,
+            RepositoryIdentity identity,
+            string caseId,
+            string evidenceKind,
+            string eventKind,
+            string? evidenceId,
+            DateTimeOffset now,
+            CancellationToken ct)
+    {
+        var rows = await db.Database.SqlQuery<string>(
+            $"""
+            SELECT jsonb_build_object(
+                'EvidenceId',e.id,
+                'EventId',e.event_id,
+                'ServiceId',e.service_id
+            )::text AS "Value"
+            FROM case_stage_evidence e
+            JOIN event v
+              ON v.agency_id = e.agency_id
+             AND v.case_id = e.case_id
+             AND v.id = e.event_id
+             AND v.source_blob_id = e.blob_id
+            JOIN blob b
+              ON b.agency_id = e.agency_id
+             AND b.id = e.blob_id
+            JOIN user_account u
+              ON u.agency_id = e.agency_id
+             AND u.id = e.reviewer_id
+            WHERE e.case_id = {caseId}
+              AND ({evidenceId ?? ""} = ''
+                   OR e.id = {evidenceId ?? ""})
+              AND e.kind = {evidenceKind}
+              AND v.kind = {eventKind}
+              AND v.st_known_at <= {now}
+              AND v.bt_effective_at <= {now}
+              AND e.created_at <= {now}
+              AND b.bucket = 'originals'
+              AND b.superseded_at IS NULL
+              AND u.id <> {identity.ActorId}
+              AND u.disabled_at IS NULL
+              AND u.argon2_hash IS NOT NULL
+              AND u.totp_secret IS NOT NULL
+              AND 'supervisor' = ANY(u.roles)
+              AND EXISTS (
+                  SELECT 1 FROM assignment a
+                  WHERE a.agency_id = e.agency_id
+                    AND a.case_id = e.case_id
+                    AND a.agency_user_id = u.id
+                    AND a.role = 'supervisor'
+                    AND a.scope = 'documents_review'
+                    AND a."start" <= {now}
+                    AND (
+                        a."end" IS NULL
+                        OR a."end" > {now})
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM event successor
+                  WHERE successor.agency_id = v.agency_id
+                    AND successor.case_id = v.case_id
+                    AND successor.prev_event_id = v.id)
+            """).ToListAsync(ct);
+
+        return rows.Select(row =>
+            JsonSerializer.Deserialize<CompletionBinding>(row)
+            ?? throw new InvalidOperationException(
+                "Invalid completion binding.")).ToArray();
+    }
+
+    private static async Task<TransitionDecision>
+        EvaluateNotificationAsync(
+            EiscDbContext db,
+            RepositoryIdentity identity,
+            CaseRow row,
+            DateTimeOffset now,
+            CancellationToken ct)
+    {
+        var record = new CaseRecord(
+            row.Id, row.ChildId, row.EiNumber,
+            row.ReferralDate,
+            row.AssignedCoordinatorId,
+            row.Status,
+            new RecordStamp(
+                row.AgencyId,
+                row.CreatedAt,
+                row.CreatedBy));
+
+        var optOutEvents = await db.Events
+            .AsNoTracking()
+            .Where(e =>
+                e.CaseId == row.Id &&
+                e.Kind == "written_opt_out" &&
+                e.StKnownAt <= now)
+            .ToListAsync(ct);
+
+        var optOuts = new List<WrittenOptOut>();
+
+        foreach (var optOut in optOutEvents)
+        {
+            var registered =
+                await ReadStageEvidenceAsync(
+                    db, identity,
+                    row.Id,
+                    "written_opt_out",
+                    now, optOut.Id, ct);
+
+            optOuts.Add(new WrittenOptOut(
+                identity.AgencyId,
+                row.Id,
+                optOut.BtEffectiveAt,
+                optOut.SourceBlobId,
+                optOut.SourceBlobId is { } blob &&
+                registered.Contains(
+                    blob, StringComparer.Ordinal)));
+        }
+
+        return TransitionRules.EvaluateNotification(
+            record,
+            now,
+            optOuts,
+            Array.Empty<TransitionWork>());
+    }
+
+    private static Task<bool> HasCurrentNotificationAsync(
+        EiscDbContext db,
+        string caseId,
+        CancellationToken ct) =>
+        db.Database.SqlQuery<bool>(
+            $"""
+            SELECT EXISTS (
+                SELECT 1
+                FROM case_completion_action r
+                JOIN event v
+                  ON v.agency_id = r.agency_id
+                 AND v.id = r.event_id
+                 AND v.case_id = r.case_id
+                WHERE r.case_id = {caseId}
+                  AND r.operation =
+                      'record_cpse_notification'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM event successor
+                      WHERE successor.agency_id =
+                          v.agency_id
+                        AND successor.case_id =
+                          v.case_id
+                        AND successor.prev_event_id =
+                          v.id)
+            ) AS "Value"
+            """).SingleAsync(ct);
 
     public async Task<TransitionReadinessResult>
         ReadTransitionReadinessAsync(

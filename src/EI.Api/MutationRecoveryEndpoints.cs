@@ -206,6 +206,11 @@ internal static class MutationRecoveryEndpoints
                 return await CoordinatorBrowserEndpoints.ReferralExceptionSourceAsync(coordinator,context,write,caseId,
                     Body<ReferralExceptionSourceBody>(entry),ct);
 
+            if (segments.Length==7 && segments[5]=="closing")
+                return await CoordinatorBrowserEndpoints.ClosingAsync(
+                    coordinator,context,write,caseId,segments[6],
+                    Body<CaseClosingBody>(entry),ct);
+
             if (segments[5]=="contacts")
                 return await CoordinatorBrowserEndpoints.ContactAsync(
                     coordinator,context,write,caseId,

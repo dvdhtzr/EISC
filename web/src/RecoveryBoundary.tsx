@@ -156,6 +156,9 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
     if (isDelegatedReportPath(path)) return 'Delegated activity report';
     if (isDelegatedHandoffPath(path)) return 'Primary delegated report handoff';
     if (isDelegatedFollowupPath(path)) return 'Primary follow-up evidence';
+    if (path.endsWith('/closing/plan')) return 'Transition plan';
+    if (path.endsWith('/closing/notification')) return 'School district notification';
+    if (path.endsWith('/closing/closure')) return 'Case closure';
     if (path.endsWith('/evaluation/complete'))
       return 'Evaluation follow-up completion';
     if (path.endsWith('/evaluation/claim'))

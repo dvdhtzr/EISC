@@ -40,8 +40,8 @@ finding is shown in the case history. The event and the evidence share the ID
 ## What it does not do
 
 It closes nothing. The coordinator closes tasks on the case screen, and records
-the notification and closure with `POST /cases/{id}/workflow/completion`
-(`record_cpse_notification`, then `close_ei`). Closure still requires a
+the notification and closure on the [closing screen](M5_CASE_CLOSING_SCREEN.md).
+Closure still requires a
 transition plan, a recorded notification or verified opt-out, no open tasks, and
 no R3.7 readiness holds.
 

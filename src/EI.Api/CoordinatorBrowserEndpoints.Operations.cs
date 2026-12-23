@@ -19,6 +19,8 @@ public sealed record CoordinatorCompletionBody(
     string Text,
     DateTimeOffset BusinessEffectiveAt);
 
+public sealed record CaseClosingBody(string? EvidenceId = null);
+
 internal static partial class CoordinatorBrowserEndpoints
 {
     internal static void InstallWrites(
@@ -61,6 +63,41 @@ internal static partial class CoordinatorBrowserEndpoints
              TaskCloseBody body) =>
                 WriteAsync(http,authenticator,recovery,
                     (context,write,ct) => CloseAsync(workspace,context,write,caseId,taskId,body,ct)));
+
+        app.MapPost(
+            "/api/workspace/cases/{caseId}/closing/{step}",
+            (HttpContext http,
+             string caseId,
+             string step,
+             CaseClosingBody body) =>
+                WriteAsync(http,authenticator,recovery,
+                    (context,write,ct) => ClosingAsync(workspace,context,write,caseId,step,body,ct)));
+    }
+
+    // The case-level closing sequence: plan, then notification, then closure.
+    // Packet transfers and visit links are not accepted here.
+    internal static async Task<IResult> ClosingAsync(
+        CoordinatorWorkspace workspace,CallContext context,
+        WriteIdentity write,string caseId,string step,
+        CaseClosingBody body,CancellationToken ct)
+    {
+        if (step=="plan" && body.EvidenceId is null)
+            return Results.Ok(await workspace.PlanTransitionAsync(
+                context,new ReviewTransitionCommand(
+                    caseId,"plan_transition",null,null,
+                    write.IdempotencyKey,write.ExpectedVersion),ct));
+
+        var operation = step switch
+        {
+            "notification" => "record_cpse_notification",
+            "closure" => "close_ei",
+            _ => throw new ArgumentException("Unsupported closing step.")
+        };
+
+        return Results.Ok(await workspace.CompleteCaseActionAsync(
+            context,new CompletionCommand(
+                caseId,operation,body.EvidenceId ?? "",
+                write.IdempotencyKey,write.ExpectedVersion),ct));
     }
 
     internal static async Task<IResult> ContactAsync(

@@ -310,6 +310,13 @@ internal static partial class Program
                     .Single().GetProperty("caseId").GetString() == CaseId,
                 "Demo supervision queue did not return DEMO-001.");
 
+            await VerifyCaseClosingBrowserAsync(admin, Save,
+                async (method, path, body, version) =>
+                    await Send(method, path, body,
+                        method == HttpMethod.Post ? csrf : null,
+                        version is null ? null
+                            : (Guid.NewGuid().ToString("N"), version)));
+
             var signedOut = await Send(
                 HttpMethod.Post, "/api/auth/logout", csrf: csrf);
 

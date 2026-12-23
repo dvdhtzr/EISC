@@ -134,6 +134,7 @@ export function isDelegatedFollowupPath(path: string): boolean {
 export function isRecoverableMutation(path: string): boolean {
   return isDelegatedReportPath(path) || isDelegatedHandoffPath(path) || isDelegatedFollowupPath(path)
     || /^\/api\/workspace\/cases\/[^/]+\/(contacts|referral-exception|referral-exception-source)$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/closing\/(plan|notification|closure)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/evaluation\/(claim|complete)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/services\/[^/]+\/staffing\/(preferences|report|delivery|timing|outreach)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/staffing\/monitoring$/.test(path)

@@ -104,6 +104,18 @@ public sealed class CoordinatorWorkspace(
         CallContext context,ReferralExceptionCommand command,CancellationToken ct=default) =>
         StaffingReportWorkflow.ReferralExceptionAsync(repository,context,command,ct);
 
+    public Task<CaseClosingSnapshot> ReadClosingAsync(
+        CallContext context,string caseId,CancellationToken ct=default) =>
+        repository.ReadCaseClosingAsync(context.Require(ToolPurpose.Coordination),caseId,ct);
+
+    public Task<ReviewTransitionResult> PlanTransitionAsync(
+        CallContext context,ReviewTransitionCommand command,CancellationToken ct=default) =>
+        TransitionAgent.ExecuteActionAsync(repository,context,command,ct);
+
+    public Task<CompletionResult> CompleteCaseActionAsync(
+        CallContext context,CompletionCommand command,CancellationToken ct=default) =>
+        TransitionAgent.CompleteAsync(repository,context,command,ct);
+
     public Task<StageReadResult> ReadStaffingAsync(
         CallContext context,
         string caseId,

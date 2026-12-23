@@ -183,4 +183,49 @@ BEGIN
 END;
 $$;
 
+-- Closing steps. The family opted out of the district notification. No approval
+-- to close is seeded, so the demo can record the plan but DEMO-001 stays open.
+DO $$
+DECLARE
+    known_at timestamptz := clock_timestamp();
+BEGIN
+    PERFORM set_config('eisc.agency_id', 'AGY-A', true);
+
+    IF EXISTS (SELECT 1 FROM assignment
+               WHERE agency_id = 'AGY-A'
+                 AND id = 'DEMO-ASGN-TRANSITION-OSC-001') THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO assignment
+        (agency_id,id,case_id,agency_user_id,role,scope,"start",
+         approver_id,created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-ASGN-TRANSITION-OSC-001','DEMO-001','OSC-001',
+         'coordinator','transition',known_at,'DEMO-REVIEWER','DEMO-SEED',known_at);
+
+    INSERT INTO policy_rule
+        (agency_id,id,jurisdiction,activity,source_doc_id,section,
+         effective_from,rule_json,version,created_by,created_at)
+    SELECT 'AGY-A','DEMO-TRANSITION','SYNTHETIC','transition',
+           'SYNTHETIC-NOT-AUTHORITATIVE','demo','2026-01-01',
+           '{"late_referral_days_before_birthday":45,
+             "late_eligibility_days_before_birthday":90,
+             "cpse_eligibility_bands":[{
+                 "birth_start":"2024-01-01","birth_end":"2024-06-30",
+                 "eligibility_start":"2027-01-02","eligibility_end":"2027-08-31"}]}',
+           1,'DEMO-SEED',known_at
+    WHERE NOT EXISTS (SELECT 1 FROM policy_rule
+                      WHERE agency_id = 'AGY-A' AND activity = 'transition');
+
+    -- The seeded family opt-out, verified by the independent reviewer.
+    INSERT INTO case_stage_evidence
+        (agency_id,id,case_id,kind,blob_id,event_id,reviewer_id,created_by,created_at)
+    SELECT 'AGY-A','DEMO-VERIFIED-OPT-OUT','DEMO-001','written_opt_out',
+           source_blob_id,id,'DEMO-REVIEWER','DEMO-REVIEWER',known_at
+    FROM event
+    WHERE agency_id = 'AGY-A' AND id = 'CPSE-OPTOUT';
+END;
+$$;
+
 COMMIT;
