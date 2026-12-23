@@ -1,24 +1,46 @@
+<#
+.SYNOPSIS
+Backs up one EISC database and its blob files, and records a checksum.
+
+.DESCRIPTION
+The browser authentication key is not included. Back it up separately.
+#>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [string]$AdminPassword,
     [string]$BackupRoot = (Join-Path $PSScriptRoot 'backups'),
     [string]$Database = 'eisc',
     [string]$AdminUser = 'postgres',
-    [string]$BlobRoot = (Join-Path $PSScriptRoot '..\..\data\blobs')
+    [string]$BlobRoot,
+    [string]$PostgresBin
 )
 
 $ErrorActionPreference = 'Stop'
-$psql = Get-ChildItem 'C:\Program Files\PostgreSQL' -Filter pg_dump.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $psql) { throw 'pg_dump.exe was not found under C:\Program Files\PostgreSQL.' }
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$destination = Join-Path $BackupRoot $stamp
-New-Item -ItemType Directory -Force -Path $destination | Out-Null
-$env:PGPASSWORD = $AdminPassword
-try {
-    & $psql.FullName -h 127.0.0.1 -U $AdminUser -d $Database -F c -f (Join-Path $destination "$Database.dump")
-    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL backup failed.' }
-} finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
-if (Test-Path -LiteralPath $BlobRoot) {
-    Copy-Item -LiteralPath $BlobRoot -Destination (Join-Path $destination 'blobs') -Recurse
+Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
+Assert-EiscDatabaseName $Database
+if (-not $BlobRoot) { $BlobRoot = Get-EiscBlobRoot $Database }
+$connection = New-EiscConnection $PostgresBin $AdminUser $AdminPassword
+
+$path = Invoke-EiscLifecycleAction 'backup' $Database {
+    if (-not (Test-EiscDatabase $connection $Database)) { throw "Database $Database does not exist." }
+    $destination = Join-Path $BackupRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff') + "-$Database")
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    $dump = Join-Path $destination "$Database.dump"
+
+    # Blobs are added before the rows that use them and are never changed, so
+    # copying them after the dump always includes every file the dump needs.
+    Invoke-EiscPostgres $connection 'pg_dump' @('-d', $Database, '-F', 'c', '-f', $dump) | Out-Null
+    if (Test-Path -LiteralPath $BlobRoot) {
+        Copy-Item -LiteralPath $BlobRoot -Destination (Join-Path $destination 'blobs') -Recurse
+    }
+
+    [ordered]@{
+        schema = 'eisc.backup.v1'
+        database = $Database
+        createdUtc = [DateTime]::UtcNow.ToString('o')
+        lastMigration = Get-EiscAppliedMigrations $connection $Database | Select-Object -Last 1
+        dumpSha256 = (Get-FileHash -LiteralPath $dump -Algorithm SHA256).Hash.ToLowerInvariant()
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $destination 'backup.json') -Encoding ascii
+    $destination
 }
-Write-Output "WINDOWS_NATIVE_BACKUP_PASS PATH=$destination"
+Write-Output "WINDOWS_NATIVE_BACKUP_PASS PATH=$path"
