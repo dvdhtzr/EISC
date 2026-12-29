@@ -247,7 +247,7 @@ internal static partial class Program
 
             Check(accessView.EnumerateObject().Select(x=>x.Name).Order()
                     .SequenceEqual(new[] { "assignments","billers","caseId",
-                        "coordinatorId","reviewers","status" })
+                        "coordinatorId","evaluators","reviewers","status" })
                 && await Count(admin,"SELECT count(*) FROM assignment")
                     ==accessBefore,
                 "Case assignment boundary failed.");

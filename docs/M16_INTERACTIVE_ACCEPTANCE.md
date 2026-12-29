@@ -22,7 +22,7 @@ Screenshots, and the API log after a failure, are in `%LOCALAPPDATA%\EISC-Intera
 | Walkthrough | Checked |
 | --- | --- |
 | Sign-in | wrong password and code, then password and code by keyboard only, skip link |
-| Administrator | create and reset accounts, grant and end case access, disable an account |
+| Administrator | create and reset accounts, grant and end case access (evaluation included), disable an account |
 | Coordinator | queue, contact with a next action, completing it, service-start dates, first-visit task |
 | Supervisor | temporary coverage, confirming a remittance |
 | Evaluator | queue, evaluation page, pages they may not open |
@@ -55,8 +55,6 @@ The run fails on:
 
 ## Limits
 
-- No screen grants a person access to an evaluation. The run adds that one assignment
-  directly in the database.
 - The stopped database is simulated by cutting the connection between EISC and PostgreSQL.
 - The API asks every browser for an optional client certificate. On a PC that has a
   personal certificate, a hidden browser would wait forever at the window to choose one.

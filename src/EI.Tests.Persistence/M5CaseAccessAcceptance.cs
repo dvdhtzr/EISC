@@ -121,10 +121,12 @@ internal static partial class Program
             Check(await Current(scope, caseId) == "access-" + id, scope + " access was not granted.");
         }
 
+        await VerifyEvaluationCaseAccessAsync(admin, repository, caseId, issuer, reviewer);
+
         Check(await True(admin, $"""
             SELECT count(*) FILTER (WHERE action='case_access_granted')
                     = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')
-                AND count(*) FILTER (WHERE action='case_access_ended')=2
+                AND count(*) FILTER (WHERE action='case_access_ended')=3
                 AND (SELECT bool_and(approver_id='{issuer}' AND created_by='{issuer}')
                     FROM assignment WHERE id LIKE 'access-%')
                 AND eisc_verify_audit_chain()
@@ -132,5 +134,60 @@ internal static partial class Program
             """), "Case access audit is incomplete.");
 
         Console.WriteLine("M5_CASE_ACCESS_ADMINISTRATION_PASS");
+    }
+
+    // Evaluation goes to active evaluators other than the coordinator's own
+    // person. The access opens and closes their queue.
+    private static async Task VerifyEvaluationCaseAccessAsync(
+        NpgsqlConnection admin, ScopedEventRepository repository, string caseId,
+        string issuer, string reviewer)
+    {
+        const string evaluator = "R34-EVALUATOR", second = "R34-EVALUATOR-2";
+        var administrator = new RepositoryIdentity("AGY-A", issuer, "administration");
+
+        await Execute(admin, $"""
+            INSERT INTO person(agency_id,id,kind,verified_identity,display_name,created_by,created_at)
+            SELECT 'AGY-A',id||'-PERSON','staff',false,'Synthetic evaluator','TEST',clock_timestamp()
+            FROM (VALUES ('{evaluator}'),('{second}'),('R34-EVAL-DISABLED')) x(id);
+            INSERT INTO user_account(agency_id,id,person_id,username,roles,argon2_hash,totp_secret,disabled_at,created_by,created_at)
+            SELECT 'AGY-A',id,coalesce(person,id||'-PERSON'),lower(id),ARRAY['evaluator'],'synthetic','synthetic',
+                CASE WHEN id='R34-EVAL-DISABLED' THEN clock_timestamp() END,'TEST',clock_timestamp()
+            FROM (VALUES ('{evaluator}',NULL),('{second}',NULL),('R34-EVAL-DISABLED',NULL),
+                ('R34-EVAL-SELF',(SELECT person_id FROM user_account WHERE agency_id='AGY-A' AND id='OSC-001'))) x(id,person);
+            """);
+
+        async Task<string> Grant(string account)
+        {
+            var id = Guid.NewGuid().ToString("N");
+            await repository.GrantCaseAccessAsync(administrator, caseId, id, "evaluation", account);
+            return "access-" + id;
+        }
+
+        async Task<bool> InQueue(string account) =>
+            JsonSerializer.SerializeToElement(await repository.ReadEvaluationQueueAsync(
+                    new RepositoryIdentity("AGY-A", account, "evaluation")))
+                .GetProperty("cases").EnumerateArray()
+                .Any(item => item.GetProperty("caseId").GetString() == caseId);
+
+        foreach (var ineligible in new[] { "OSC-001", reviewer, "R34-EVAL-DISABLED",
+                      "R34-EVAL-SELF", "R34-MISSING" })
+            await Reject<InvalidOperationException>(() => Grant(ineligible));
+
+        var offered = JsonSerializer.Deserialize<JsonElement>(
+                await repository.ReadCaseAccessAsync(administrator, caseId))
+            .GetProperty("evaluators").EnumerateArray().Select(item => item.GetString()).ToArray();
+        Check(offered.Contains(evaluator) && offered.Contains(second) &&
+            !offered.Any(item => item!.StartsWith("R34-EVAL-", StringComparison.Ordinal)),
+            "The wrong evaluators are offered.");
+
+        // An evaluation team can have several people, each with one assignment.
+        Check(!await InQueue(evaluator), "Evaluation access existed before the grant.");
+        var assignment = await Grant(evaluator);
+        await Grant(second);
+        await Reject<InvalidOperationException>(() => Grant(evaluator));
+        Check(await InQueue(evaluator) && await InQueue(second), "Evaluation access was not granted.");
+
+        await repository.EndCaseAccessAsync(administrator, caseId, assignment);
+        Check(!await InQueue(evaluator) && await InQueue(second), "Evaluation access was not ended alone.");
     }
 }

@@ -267,10 +267,16 @@ async function signedIn(run) {
     const { page } = evaluator;
     await evaluator.go('/queue');
     await evaluator.sees('No active evaluation assignments.');
-    // No screen grants evaluation access yet, so the operator does it here.
-    sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
-      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
-      VALUES('AGY-A','M16-EVALUATION','DEMO-001','M16-EVAL','evaluator','evaluation',clock_timestamp(),'DEMO-REVIEWER','M16-FIXTURE',clock_timestamp());`);
+
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill('DEMO-001');
+    await admin.button('Open case').click();
+    const access = admin.page.locator('[data-access-scope=evaluation]');
+    await access.getByLabel('Evaluator').selectOption('M16-EVAL');
+    await admin.button('Grant access', access).click();
+    await admin.sees('Access granted to M16-EVAL.');
+    await admin.accessible('evaluation access');
+
     await evaluator.button('Refresh').click();
     await page.getByRole('link', { name: 'Open evaluation DEMO-001' }).waitFor();
     await evaluator.accessible('evaluation queue');
