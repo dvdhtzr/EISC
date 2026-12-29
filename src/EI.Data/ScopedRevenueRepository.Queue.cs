@@ -199,9 +199,10 @@ public sealed partial class ScopedRevenueRepository
     public Task<RevenueResult> CalculateDayAsync(RepositoryIdentity identity, string caseId,
         string serviceId, DateOnly day, string requestKey, CancellationToken ct = default)
     {
-        if (!Guid.TryParse(requestKey, out var key))
+        if (!Guid.TryParse(requestKey, out _))
             throw new ArgumentException("Exact request identity required.");
-        var lineId = "line-" + key.ToString("N");
+        // A case has one original line for each day.
+        var lineId = $"{caseId}-{day:yyyy-MM-dd}";
 
         return Transaction(identity, caseId, serviceId, async s =>
         {
@@ -209,10 +210,13 @@ public sealed partial class ScopedRevenueRepository
                 """
                 SELECT policy_id,policy_version,rate_id,rate_version FROM revenue_line
                 WHERE id=@id AND case_id=@case AND service_id=@service AND service_date=@day
+                  AND EXISTS (SELECT 1 FROM revenue_request r WHERE r.agency_id=revenue_line.agency_id
+                      AND r.line_id=@id AND r.actor_id=@actor AND r.idempotency_key=@key)
                 """,
                 r => (PolicyId: r.GetString(0), PolicyVersion: r.GetInt32(1),
                     RateId: r.GetString(2), RateVersion: r.GetInt32(3)),
-                ("id", lineId), ("case", caseId), ("service", serviceId), ("day", day));
+                ("id", lineId), ("case", caseId), ("service", serviceId), ("day", day),
+                ("actor", s.Identity.ActorId), ("key", requestKey));
 
             if (existing.Count == 0)
             {

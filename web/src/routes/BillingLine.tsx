@@ -6,6 +6,7 @@ import { billingPath } from '../billing';
 import type { BillingDetail } from '../billing';
 import BillingSummary from '../BillingSummary';
 import BillingActions from '../BillingActions';
+import { PageHeading } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
 
@@ -43,15 +44,16 @@ function BillingPanel({ lineId, context }: { lineId: string; context: Context })
   }, [lineId, retry, context.onSessionExpired]);
 
   return <section>
-    <Link to="/queue">Back to work queue</Link>
-    <h1>Billing review {data ? `- ${data.line.lineId}` : ''}</h1>
-    <button className="secondary-button" disabled={loading}
-      onClick={refresh}>Refresh workspace</button>
+    <p className="case-breadcrumb"><Link to="/queue">Back to work queue</Link></p>
+    <PageHeading title={`Billing review${data ? ` - ${data.line.lineId}` : ''}`}
+      actions={<button type="button" className="secondary-button" disabled={loading}
+        onClick={refresh}>Refresh workspace</button>} />
     {loading && <p role="status">Loading authoritative billing information...</p>}
     {error && <p role="alert" className="error-message">{error}</p>}
-    {data && <BillingSummary data={data} />}
-    {data && <BillingActions data={data} csrf={context.session.csrfToken}
-      ready={!loading && !error} onRefresh={refresh}
-      onSessionExpired={context.onSessionExpired} />}
+    {data && <BillingSummary data={data}>
+      <BillingActions data={data} csrf={context.session.csrfToken}
+        ready={!loading && !error} onRefresh={refresh}
+        onSessionExpired={context.onSessionExpired} />
+    </BillingSummary>}
   </section>;
 }

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace EI.Tests.Integration;
 
-public sealed class M3RevenueScenarios
+public sealed partial class M3RevenueScenarios
 {
     private static DateTimeOffset At(string text) =>
         DateTimeOffset.Parse(

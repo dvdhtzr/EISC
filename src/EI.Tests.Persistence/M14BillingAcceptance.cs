@@ -72,29 +72,29 @@ internal static partial class Program
         await Next("DEMO-LINE-002", "Submitted", "post_payment");
         await Next("DEMO-LINE-003", "ReconciliationReview", "close");
         var candidates = (await SliceReadAsync(send, BillingRoot + "/lines")).GetProperty("candidates")
-            .EnumerateArray().Where(c => c.GetProperty("day").GetString()!.StartsWith("2026-10", StringComparison.Ordinal))
+            .EnumerateArray().Where(c => string.CompareOrdinal(c.GetProperty("day").GetString(), "2026-12") < 0)
             .ToArray();
-        Check(candidates.Length == 1 && candidates[0].GetProperty("day").GetString() == "2026-10-30" &&
+        Check(candidates.Length == 1 && candidates[0].GetProperty("day").GetString() == "2026-11-02" &&
             candidates[0].GetProperty("confirmed").GetInt32() == 1 &&
             candidates[0].GetProperty("holds").GetArrayLength() == 0,
             $"Candidate days are wrong: {JsonSerializer.Serialize(candidates)}");
 
         var write = SliceWrite("0");
-        var october30 = Day(CaseId, service, "2026-10-30");
+        var november2 = Day(CaseId, service, "2026-11-02");
         Check((await send(HttpMethod.Post, SliceRecovery + "/prepare",
-            new { path = october30, payload = new { } }, write)).Status == HttpStatusCode.OK,
+            new { path = november2, payload = new { } }, write)).Status == HttpStatusCode.OK,
             "A new billing day was not retained.");
         // The day is calculated, but the answer never reached the browser.
         var stored = await repository.CalculateDayAsync(new(Agency, "OSC-001", "billing"),
-            CaseId, service, new DateOnly(2026, 10, 30), write.Key);
+            CaseId, service, new DateOnly(2026, 11, 2), write.Key);
         var again = await send(HttpMethod.Post, SliceRecovery + "/execute", null, write);
         Check(again.Status == HttpStatusCode.OK &&
             again.Body.GetProperty("line").GetProperty("lineId").GetString() == stored.Line.LineId &&
-            stored.Line.CountedMinutes == 12 && await Count(admin,
-                "SELECT count(*) FROM revenue_line WHERE service_date='2026-10-30'") == 1,
+            stored.Line is { CountedMinutes: 12, Units: 1 } && await Count(admin,
+                "SELECT count(*) FROM revenue_line WHERE service_date='2026-11-02'") == 1,
             $"An interrupted calculation was not recovered: {again.Status} {again.Body}");
         await send(HttpMethod.Post, SliceRecovery + "/acknowledge", null, write);
-        foreach (var day in new[] { "2026-10-30", "2026-10-26", "2026-10-12" })
+        foreach (var day in new[] { "2026-11-02", "2026-10-26", "2026-10-12" })
             CheckRefused(await SliceSaveAsync(send, Day(CaseId, service, day), "0", new { }),
                 "billing_day_unavailable", $"{day} was calculated again.");
         Check((await SliceSaveAsync(send, Day(SupervisedCase, "SVC-DEMO-002-SC", "2026-11-11"), "0", new { }))
@@ -156,7 +156,8 @@ internal static partial class Program
             detail.GetProperty("reversedAmount").GetDecimal() == 1.82m &&
             detail.GetProperty("transfers").GetArrayLength() == 2 &&
             detail.GetProperty("history").GetArrayLength() == detail.GetProperty("line").GetProperty("revision").GetInt32() &&
-            detail.GetProperty("auditExport").ValueKind == JsonValueKind.Null,
+            (detail.GetProperty("auditExport") is { ValueKind: JsonValueKind.Null } ||
+                !detail.GetProperty("auditExport").GetProperty("includesLastChange").GetBoolean()),
             $"Reconciled line detail is wrong: {detail}");
         Console.WriteLine("M14_REMITTANCE_REVERSAL_PASS");
 

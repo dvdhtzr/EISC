@@ -398,7 +398,7 @@ BEGIN
         ('DEMO-CALL-1028-B','DEMO-001','staffing_call','OSC-001',timestamptz '2026-10-28T13:16:00Z',7),
         ('DEMO-CALL-1029-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-10-29T14:00:00Z',9),
         ('DEMO-CALL-1029-B','DEMO-001','staffing_call','OSC-001',timestamptz '2026-10-29T14:20:00Z',7),
-        ('DEMO-CALL-1030-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-10-30T13:30:00Z',12),
+        ('DEMO-CALL-1102-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-11-02T14:30:00Z',12),
         ('DEMO-CALL-1110-A','DEMO-002','service_coordination','DEMO-COORD-A',timestamptz '2026-11-10T15:00:00Z',9),
         ('DEMO-CALL-1110-B','DEMO-002','staffing_call','DEMO-COORD-A',timestamptz '2026-11-10T15:15:00Z',7),
         ('DEMO-CALL-1111-A','DEMO-002','service_coordination','DEMO-COORD-A',timestamptz '2026-11-11T15:00:00Z',14)
@@ -421,7 +421,7 @@ BEGIN
     CROSS JOIN (VALUES ('interval'),('allocation')) AS source(kind)
     WHERE e.agency_id = 'AGY-A'
       AND e.id IN ('DEMO-CALL-1028-A','DEMO-CALL-1028-B','DEMO-CALL-1029-A',
-                   'DEMO-CALL-1029-B','DEMO-CALL-1030-A','DEMO-CALL-1110-A',
+                   'DEMO-CALL-1029-B','DEMO-CALL-1102-A','DEMO-CALL-1110-A',
                    'DEMO-CALL-1110-B');
 END;
 $$;

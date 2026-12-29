@@ -21,6 +21,24 @@ const reasons: Record<string, string> = {
     'The deadline cannot be calculated yet. Record the service-start dates for this service first.',
   supervision_case_changed:
     'The case changed, or its current records do not allow this. Refresh and review the case before trying again.',
+  billing_line_changed:
+    'The billing line changed, or no longer needs this. Refresh and review the current record.',
+  billing_day_unavailable: 'This day is already calculated or billed, or has no billable activity.',
+  billing_day_held: 'This day cannot be calculated yet. Refresh to see what is missing.',
+  billing_attempt_unresolved:
+    'The last delivery has no rejection, so a second one could create a double claim. Record its outcome first.',
+  billing_reference_used: 'This reference is already recorded on another entry.',
+  billing_decision_outdated:
+    'The line changed after the supervisor decided. The supervisor must review the current record.',
+  billing_correction_held:
+    'The corrected day is still on hold. A supervisor must confirm the time of the corrected activity first.',
+  billing_activity_changed: 'This activity was corrected. Refresh and review the current version.',
+  billing_activity_confirmed: 'This activity is already confirmed.',
+  billing_activity_unconfirmed: 'Confirm the time of both activities first.',
+  billing_activity_incomplete: 'This activity has no complete start and end time. It must be corrected first.',
+  billing_own_work: 'You recorded this work yourself. Another supervisor must review it.',
+  billing_time_too_early: 'The time is earlier than the record it belongs to.',
+  billing_reversal_too_large: 'The reversal is larger than the payments that are recorded.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

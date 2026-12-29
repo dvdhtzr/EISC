@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { billingPath } from './billing';
+import { rejectionMessage } from './rejections';
 import type { BillingOperation, BillingResult } from './billing';
 
 export interface BillingActionBody {
   evidenceId?: string; newLineId?: string; reason?: string;
+  approvalId?: string; transferAction?: string; attemptId?: string; destination?: string;
 }
 
 interface Pending {
@@ -69,7 +71,7 @@ export function useBillingMutation(
 
       setMessage(uncertain
         ? 'Outcome not confirmed. Retry the identical request; do not start a replacement.'
-        : 'Request rejected. Refresh and review the current revision before editing.');
+        : rejectionMessage(error as ApiError));
 
       if (status === 409) onRefresh();
       if (status === 401) onSessionExpired();

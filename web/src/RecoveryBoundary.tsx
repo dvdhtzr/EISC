@@ -30,8 +30,16 @@ function operationLabel(path: string) {
     return 'Monthly family monitoring report';
   if (path.endsWith('/contacts')) return 'Contact documentation';
   if (path.endsWith('/completion-evidence')) return 'Task completion evidence';
+  if (/\/billing\/lines\/[^/]+\/close$/.test(path)) return 'Closed billing review';
   if (path.endsWith('/close')) return 'Task closure';
   if (path.endsWith('/correct')) return 'Financial correction';
+  if (path.endsWith('/billing-review/decisions')) return 'Billing decision';
+  if (/\/billing\/cases\/.+\/days\/[^/]+$/.test(path)) return 'Billing day calculation';
+  if (/\/billing\/lines\/[^/]+\/submit$/.test(path)) return 'Submission record';
+  if (path.endsWith('/post_payment')) return 'Payment record';
+  if (/\/billing\/lines\/[^/]+\/transfer$/.test(path)) return 'Claim delivery record';
+  if (/\/billing\/lines\/[^/]+\/reverse$/.test(path)) return 'Payment reversal';
+  if (/\/billing\/lines\/[^/]+\/reconcile$/.test(path)) return 'Reconciliation';
   return 'Billing review';
 }
 

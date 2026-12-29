@@ -1,7 +1,7 @@
 # Case assignment administration
 
-`/admin/assignments` lets an administrator grant and end the four case
-assignments that closing and supervising a case need. Before this page they could only be set
+`/admin/assignments` lets an administrator grant and end the six case
+assignments that closing, supervising and billing a case need. Before this page they could only be set
 in the database.
 
 | Scope | Who can hold it | Why it is needed |
@@ -10,6 +10,8 @@ in the database.
 | `staffing` | the case's assigned coordinator | close first-visit tasks |
 | `documents_review` | an independent supervisor | verify the evidence |
 | `coordination_assignment` | an independent supervisor | see the case in the supervision queue, [cover or reassign it](M13_SUPERVISION_SLICE.md) (added by M13) |
+| `billing` | a biller who is not the coordinator's own person | [calculate and record the case's claims](M14_BILLING_SLICE.md) (added by M14) |
+| `billing_review` | an independent supervisor | [confirm activity, approve claims and payments](M14_BILLING_SLICE.md) (added by M14) |
 
 ## Rules
 

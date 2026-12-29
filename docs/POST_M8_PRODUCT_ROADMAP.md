@@ -60,6 +60,8 @@ Complete synthetic financial operations: billable-event review, candidate units,
 
 No real claims or payment transmission is authorized.
 
+Implementation: [M14_BILLING_SLICE.md](M14_BILLING_SLICE.md).
+
 ## M15 - Production-mode separation and hardening
 
 Make Demo Mode technically local-only and visibly distinct. Reject unsafe configuration combinations. Require HTTPS and normal authentication outside Demo Mode. Separate demo, test, and live database profiles and requalify browser/API authorization.
