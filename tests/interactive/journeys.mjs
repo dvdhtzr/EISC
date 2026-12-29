@@ -519,7 +519,7 @@ const origin = `${isDemo ? 'http' : 'https'}://127.0.0.1:${port}`;
 const api = new Api({
   origin,
   args: ['--Agency:Id=AGY-A', '--Features:AiEnabled=false', `--DemoMode=${isDemo}`,
-    '--Api:BindAddress=127.0.0.1', `--Api:Port=${port}`,
+    '--Api:BindAddress=127.0.0.1',
     '--BrowserAuth:Enabled=true', `--BrowserAuth:Origin=${origin}`, '--BrowserAuth:DataMode=synthetic',
     `--BrowserAuth:KeyPath=${join(work, 'browser.key')}`, `--BrowserAuth:WebRoot=${setting('EISC_INTERACTIVE_WEB_ROOT')}`,
     ...isDemo ? [] : [`--Api:ServerCertificatePath=${join(work, 'server.pfx')}`,

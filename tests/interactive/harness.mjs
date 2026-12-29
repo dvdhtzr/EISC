@@ -7,6 +7,7 @@ import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
+import { connect as connectTls, createServer as createTlsServer } from 'node:tls';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
@@ -47,14 +48,13 @@ export function sql(text) {
   return result.stdout.trim();
 }
 
-// The API reaches PostgreSQL through this local relay. Closing it looks to the
-// API exactly like a stopped PostgreSQL, without touching the real service.
-class DatabaseRelay {
-  constructor(target) { Object.assign(this, { target, port: 0, sockets: new Set() }); }
+// Passes connections on to another local port.
+class Relay {
+  constructor(port, listen, dial) { Object.assign(this, { port, listen, dial, sockets: new Set() }); }
 
   async connect() {
-    this.server = createServer(client => {
-      const upstream = createConnection({ host: '127.0.0.1', port: this.target });
+    this.server = this.listen(client => {
+      const upstream = this.dial();
       for (const [from, to] of [[client, upstream], [upstream, client]]) {
         from.setNoDelay(true);
         this.sockets.add(from);
@@ -77,16 +77,48 @@ class DatabaseRelay {
   }
 }
 
+async function freePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const { port } = server.address();
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
 export class Api {
   constructor({ origin, args }) {
+    const { port, protocol } = new URL(origin);
     const connection = setting('ConnectionStrings__RuntimeDb');
-    const database = new DatabaseRelay(Number(connection.match(/Port=(\d+)/)[1]));
-    Object.assign(this, { origin, args, connection, database, process: null });
+    const databasePort = Number(connection.match(/Port=(\d+)/)[1]);
+    // The API reaches PostgreSQL through a relay. Closing it looks to the API
+    // exactly like a stopped PostgreSQL, without touching the real service.
+    const database = new Relay(0, createServer, () => createConnection({ host: '127.0.0.1', port: databasePort }));
+    Object.assign(this, { origin, port: Number(port), secure: protocol === 'https:', args, connection, database, process: null });
+  }
+
+  // The API asks every client for an optional certificate. If this computer has
+  // a personal one, the browser stops at a window to choose it, which nobody can
+  // answer here. So the browser reaches the API through HTTPS that does not ask.
+  async open() {
+    await this.database.connect();
+    this.apiPort = this.secure ? await freePort() : this.port;
+    if (!this.secure) return;
+    const file = name => readFileSync(join(setting('EISC_INTERACTIVE_DIRECTORY'), name));
+    const own = { cert: file('browser.pem'), key: file('browser-key.pem'), passphrase: setting('EISC_INTERACTIVE_CERTIFICATE_PASSWORD') };
+    const ca = file('server.pem');
+    this.front = new Relay(this.port, accept => createTlsServer(own, accept),
+      () => connectTls({ host: '127.0.0.1', port: this.apiPort, ca }));
+    await this.front.connect();
+  }
+
+  async close() {
+    await this.stop();
+    for (const relay of [this.front, this.database]) await relay?.disconnect().catch(() => undefined);
   }
 
   async start() {
     const log = openSync(join(setting('EISC_INTERACTIVE_DIRECTORY'), 'api.log'), 'a');
-    this.process = spawn(setting('EISC_INTERACTIVE_DOTNET'), [setting('EISC_INTERACTIVE_API'), ...this.args], {
+    this.process = spawn(setting('EISC_INTERACTIVE_DOTNET'), [setting('EISC_INTERACTIVE_API'), ...this.args, `--Api:Port=${this.apiPort}`], {
       stdio: ['ignore', log, log], windowsHide: true,
       env: { ...process.env, ConnectionStrings__RuntimeDb: this.connection.replace(/Port=\d+/, `Port=${this.database.port}`) }
     });
@@ -124,7 +156,7 @@ export class Run {
     const executablePath = process.env.EISC_INTERACTIVE_BROWSER_PATH;
     this.browser = await chromium.launch(executablePath ? { executablePath } : { channel: process.env.EISC_INTERACTIVE_BROWSER ?? 'msedge' });
     this.api.probe = (await this.browser.newContext({ ignoreHTTPSErrors: true })).request;
-    await this.api.database.connect();
+    await this.api.open();
     await this.api.start();
   }
 
@@ -162,8 +194,7 @@ export class Run {
     report('Requests outside EISC', this.outside);
     report('Accessibility findings', this.accessibility);
     await this.browser?.close();
-    await this.api.stop();
-    await this.api.database.disconnect().catch(() => undefined);
+    await this.api.close();
     return !failure && !this.unexplained.length && !this.outside.length && !this.accessibility.length;
   }
 }

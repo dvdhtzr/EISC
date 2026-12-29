@@ -58,6 +58,10 @@ The run fails on:
 - No screen grants a person access to an evaluation. The run adds that one assignment
   directly in the database.
 - The stopped database is simulated by cutting the connection between EISC and PostgreSQL.
+- The API asks every browser for an optional client certificate. On a PC that has a
+  personal certificate, a hidden browser would wait forever at the window to choose one.
+  The walkthrough therefore puts a local HTTPS relay in front of the API that does not
+  ask. In everyday use, that window can appear before sign-in.
 - The API is started directly, not through `Start-EiscApi.ps1` or `Start-EiscDemo.ps1`.
 - Automated checks find only part of all accessibility problems. Nobody has tested EISC
   with a screen reader.
