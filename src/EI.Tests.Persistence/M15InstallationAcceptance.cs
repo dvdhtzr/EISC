@@ -35,7 +35,8 @@ internal static partial class Program
                 .GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single();
             var path = Regex.Replace(
                 pattern.Replace("{localDay}", "2026-10-27"),
-                @"\{[^}]+\}", "00000000000000000000000000000015");
+                @"\{[^}]+\}", "00000000000000000000000000000015",
+                RegexOptions.None, TimeSpan.FromSeconds(1));
 
             using var request = new HttpRequestMessage(new HttpMethod(method),
                 path + "?asOf=2026-10-27T00:00:00Z&businessDate=2026-10-27&transitionId=M15");
