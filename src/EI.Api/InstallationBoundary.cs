@@ -127,8 +127,20 @@ internal sealed class DatabaseProfileGate(
                 endpoint.Metadata.GetMetadata<NoDatabase>() is not null ||
                 await VerifyOrStopAsync(http.RequestAborted))
             {
-                await next(http);
-                return;
+                try
+                {
+                    await next(http);
+                    return;
+                }
+                catch (Npgsql.NpgsqlException failure) when (
+                    !http.Response.HasStarted && IsUnreachable(failure))
+                {
+                    logger.LogWarning(
+                        "PostgreSQL cannot be reached: {Reason}",
+                        failure.Message);
+                    http.Response.Clear();
+                    http.Response.Headers["Cache-Control"] = "no-store";
+                }
             }
 
             http.Response.StatusCode = 503;
@@ -136,6 +148,13 @@ internal sealed class DatabaseProfileGate(
                 new { code = "database_unavailable" },
                 http.RequestAborted);
         });
+
+    // PostgreSQL stopped, is starting, or closed the connection. Every other
+    // database error keeps its own handling.
+    private static bool IsUnreachable(Npgsql.NpgsqlException failure) =>
+        failure is not Npgsql.PostgresException error ||
+        error.SqlState is "57P01" or "57P02" or "57P03" ||
+        error.SqlState.StartsWith("08", StringComparison.Ordinal);
 
     private async Task<bool> VerifyOrStopAsync(CancellationToken ct)
     {

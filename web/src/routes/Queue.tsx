@@ -275,7 +275,7 @@ export default function Queue() {
                         <td>
                           <Link className="queue-action"
                             to={casePath(item.caseId)}
-                            aria-label={`Open ${item.caseId} for ${
+                            aria-label={`Open case ${item.caseId} for ${
                               attentionLabels[item.kind] ?? humanize(item.kind)
                             }${item.serviceId ? ` (${item.serviceId})` : ''}`}>
                             Open case

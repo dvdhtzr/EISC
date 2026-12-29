@@ -125,7 +125,9 @@ internal static partial class Program
 
     private static async Task Main(string[] args)
     {
-        EmitM6DPolicyProvenance();
+        if (!args.Contains("--prepare-interactive"))
+            EmitM6DPolicyProvenance();
+
         var password = RequiredEnvironment(
             "EISC_M2_DB_PASSWORD");
 
@@ -141,6 +143,12 @@ internal static partial class Program
         Check(await True(admin,
             "SELECT EXISTS (SELECT 1 FROM database_profile WHERE profile='test')"),
             "Acceptance requires a disposable test database.");
+
+        if (args.SequenceEqual(new[] { "--prepare-interactive" }))
+        {
+            await PrepareM16InteractiveAsync(password);
+            return;
+        }
 
         await ResetSyntheticAccountStateAsync(admin);
 

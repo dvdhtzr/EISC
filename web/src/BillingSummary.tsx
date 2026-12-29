@@ -38,7 +38,7 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
         <p>Next: <strong>{stepLabel(data.nextStep)}</strong></p>
         <p>Case {l.caseId}</p><p>Service {l.serviceId}</p><p>Service day {l.serviceDate}</p>
         {l.previousLineId && <p>Corrects <Link to={lineLink(l.previousLineId)}
-          aria-label="View original revenue line">{l.previousLineId}</Link></p>}
+          aria-label={`View original revenue line ${l.previousLineId}`}>{l.previousLineId}</Link></p>}
         {data.correctionLineId && <p>Corrected by <Link to={lineLink(data.correctionLineId)}>
           {data.correctionLineId}</Link></p>}
       </div>

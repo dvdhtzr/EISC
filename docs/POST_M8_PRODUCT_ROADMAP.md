@@ -72,6 +72,8 @@ Implementation: [M15_INSTALLATION_SEPARATION.md](M15_INSTALLATION_SEPARATION.md)
 
 Run complete coordinator, evaluator, supervisor, billing, administrator, reset/restore, refresh/restart, session-expiry, accessibility, and error-state walkthroughs. AI remains disabled and unexplained console errors are release blockers.
 
+Implementation: [M16_INTERACTIVE_ACCEPTANCE.md](M16_INTERACTIVE_ACCEPTANCE.md).
+
 ## Recommended sequence
 
 Implement M9, then M10, then M11, followed by M12, M13, M14, M15, and M16. Do not expand into model-backed execution, external claims, real payment transmission, or production data processing without a new explicit scope decision.
