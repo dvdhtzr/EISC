@@ -68,3 +68,6 @@ deploy/windows-native/runtime/
 **/.vs/
 
 deploy/windows-native/backups/
+
+# Local blob storage
+/data/

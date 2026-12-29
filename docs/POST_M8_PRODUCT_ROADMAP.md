@@ -36,6 +36,8 @@ Reset must be unavailable in live/production mode, require explicit confirmation
 
 Exit criteria: reset, rebuild from migrations, reseed DEMO-001, reopen the queue, restore a backup, and verify database/blob consistency.
 
+Implementation: [M11_DATABASE_LIFECYCLE.md](M11_DATABASE_LIFECYCLE.md). Its acceptance script covers these exit criteria.
+
 ## M12 - Real coordinator vertical slice
 
 Complete the persisted coordinator workflow: open DEMO-001, review referral and services, record a contact, assign next action, complete first-visit work, handle missing health evidence, record corrections, and verify audit/idempotent replay behavior.

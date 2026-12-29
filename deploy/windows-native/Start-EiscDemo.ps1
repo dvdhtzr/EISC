@@ -49,7 +49,7 @@ $connection = "Host=127.0.0.1;Port=5432;Database=$Database;Username=eisc_app;Pas
 $arguments = @($apiDll,
     "--ConnectionStrings:RuntimeDb=$connection", "--Agency:Id=$AgencyId",
     '--DemoMode=true', '--Api:BindAddress=127.0.0.1', "--Api:Port=$ApiPort",
-    '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs",
+    '--Features:AiEnabled=false', "--Blobs:RootPath=$repo\data\blobs-$Database",
     '--BrowserAuth:Enabled=true', "--BrowserAuth:Origin=http://127.0.0.1:$ApiPort",
     "--BrowserAuth:KeyPath=$demoKey", '--BrowserAuth:DataMode=synthetic',
     "--BrowserAuth:WebRoot=$webRoot")

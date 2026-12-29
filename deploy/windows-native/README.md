@@ -14,6 +14,7 @@ WN4 lifecycle commands:
 - `Stop-EiscRuntime.ps1` stops a captured worker and any captured API process.
 - `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.
 - `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
+- `Update-EiscDatabase.ps1`, `Reset-EiscDemoDatabase.ps1`, `Get-EiscDatabaseStatus.ps1` and `Clear-EiscOrphanBlobs.ps1` update, reset, check and clean a database; see [database lifecycle](../../docs/M11_DATABASE_LIFECYCLE.md).
 - `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
 - `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
 - `New-EiscRelease.ps1` creates an offline ZIP release with `manifest.json` and `SHA256SUMS`.
