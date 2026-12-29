@@ -160,7 +160,8 @@ Open `http://127.0.0.1:5080/queue` and sign in with `demo` / `demo`. To stop it:
 
 Demo Mode reads and saves synthetic DEMO-001 data in PostgreSQL, but it bypasses normal
 authentication. The API refuses to start in Demo Mode unless it is bound to `127.0.0.1`
-with a loopback origin and synthetic data mode. Never use it with real data.
+with a loopback origin, synthetic data mode and a database labelled as demo
+([details](docs/M15_INSTALLATION_SEPARATION.md)). Never use it with real data.
 
 For the API and worker outside Demo Mode, backups and offline releases, see
 [`deploy/windows-native/README.md`](deploy/windows-native/README.md).

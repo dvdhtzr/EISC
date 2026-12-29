@@ -77,7 +77,8 @@ internal static class BrowserAuthenticationEndpoints
         WebApplication app,
         IConfiguration configuration,
         string connectionString,
-        string agency)
+        string agency,
+        string dataMode)
     {
         if (!configuration.GetValue<bool>(
             "BrowserAuth:Enabled"))
@@ -170,16 +171,15 @@ internal static class BrowserAuthenticationEndpoints
         BrowserApplicationHost.Install(
             app, configuration, origin);
 
-        var dataMode =
-            configuration["BrowserAuth:DataMode"]
-            ?? "unclassified";
-
-        if (dataMode is not (
-            "synthetic" or "live" or "unclassified"))
-        {
-            throw new InvalidOperationException(
-                "Unsupported installation data mode.");
-        }
+        // Anonymous, so that the sign-in page can also show which kind of
+        // installation this is.
+        app.MapGet(
+            "/api/installation",
+            () => Results.Ok(new
+            {
+                demoMode = demoSession is not null,
+                dataMode
+            })).WithMetadata(new NoDatabase());
 
         app.MapPost(
             "/api/auth/password",

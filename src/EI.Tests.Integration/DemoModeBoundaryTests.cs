@@ -140,12 +140,20 @@ public sealed class DemoModeBoundaryTests : IDisposable
                 "X-EISC-Request", "browser");
 
             using var session = JsonDocument.Parse(
-                await client.GetStringAsync("/api/auth/session"));
+                await client.GetStringAsync("/api/installation"));
 
+            Assert.True(session.RootElement
+                .GetProperty("demoMode").GetBoolean());
             Assert.Equal(
                 "synthetic",
                 session.RootElement
                     .GetProperty("dataMode").GetString());
+
+            // No database can be reached here, so its profile is unknown.
+            using var refused =
+                await client.GetAsync("/api/auth/session");
+            Assert.Equal(
+                HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         }
         finally
         {
@@ -174,4 +182,58 @@ public sealed class DemoModeBoundaryTests : IDisposable
             "Api:ClientBindingsPath",
             rejected.Message);
     }
+
+    [Theory]
+    [InlineData("BrowserAuth:DataMode", "Live",
+        "BrowserAuth:DataMode must be")]
+    [InlineData("Kestrel:Endpoints:Extra:Url", "http://0.0.0.0:5081",
+        "EISC does not allow Kestrel:Endpoints")]
+    [InlineData("FORWARDEDHEADERS_ENABLED", "true",
+        "EISC does not allow ASPNETCORE_FORWARDEDHEADERS_ENABLED")]
+    [InlineData("environment", "Development",
+        "Live data requires the Production environment")]
+    public void Unsafe_configuration_is_rejected_outside_demo_mode(
+        string key, string value, string message)
+    {
+        var settings = LauncherSettings();
+        settings["DemoMode"] = "false";
+        settings["BrowserAuth:Enabled"] = "false";
+        settings["BrowserAuth:DataMode"] = "live";
+        settings["environment"] = "Production";
+        settings[key] = value;
+
+        var rejected = Assert.Throws<InvalidOperationException>(
+            () => Build(settings));
+
+        Assert.StartsWith(message, rejected.Message);
+    }
+
+    [Fact]
+    public void Demo_mode_does_not_trust_forwarded_headers()
+    {
+        var settings = LauncherSettings();
+        settings["FORWARDEDHEADERS_ENABLED"] = "true";
+
+        Assert.Throws<InvalidOperationException>(() => Build(settings));
+    }
+
+    [Theory]
+    [InlineData(true, "synthetic", "demo", true)]
+    [InlineData(true, "synthetic", "test", true)]
+    [InlineData(true, "synthetic", "live", false)]
+    [InlineData(true, "synthetic", "unclassified", false)]
+    [InlineData(false, "synthetic", "demo", false)]
+    [InlineData(false, "synthetic", "test", true)]
+    [InlineData(false, "synthetic", "unclassified", true)]
+    [InlineData(false, "synthetic", "live", false)]
+    [InlineData(false, "unclassified", "unclassified", true)]
+    [InlineData(false, "unclassified", "live", false)]
+    [InlineData(false, "live", "live", true)]
+    [InlineData(false, "live", "demo", false)]
+    [InlineData(false, "live", "test", false)]
+    [InlineData(false, "live", "unclassified", false)]
+    public void Installation_accepts_only_its_own_kind_of_database(
+        bool demoMode, string dataMode, string profile, bool accepted) =>
+        Assert.Equal(accepted, InstallationBoundary.FindProfileProblem(
+            demoMode, dataMode, profile) is null);
 }

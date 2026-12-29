@@ -36,6 +36,7 @@ if ($Confirmation -cne "RESET $Database") { throw "Reset replaces all data in $D
 if (-not $BlobRoot) { $BlobRoot = Get-EiscBlobRoot $Database }
 $connection = New-EiscConnection $PostgresBin $AdminUser $AdminPassword
 if (-not (Test-EiscDatabase $connection $Database)) { throw "Database $Database does not exist. Create it with Initialize-EiscDemoDatabase.ps1." }
+Assert-EiscNotLive $connection $Database
 $agency = Invoke-EiscSql $connection $Database 'SELECT id FROM agency;'
 if ($agency -and $agency -ne 'AGY-A') { throw "Refused: $Database belongs to agency $agency, not the synthetic AGY-A." }
 

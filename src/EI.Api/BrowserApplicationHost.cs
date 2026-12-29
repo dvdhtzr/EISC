@@ -140,6 +140,7 @@ internal static class BrowserApplicationHost
         foreach (var route in routes)
             app.MapGet(
                 route,
-                (HttpContext http) => ServeShell(http));
+                (HttpContext http) => ServeShell(http))
+                .WithMetadata(new NoDatabase());
     }
 }

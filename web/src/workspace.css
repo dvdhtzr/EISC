@@ -204,6 +204,21 @@ input, select, textarea {
   margin-bottom: 8px;
 }
 
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 4px 16px;
+  background: #ffd84d;
+  color: #2b2100;
+  font-size: .8rem;
+  text-align: center;
+}
+
+.demo-banner ~ main, .demo-banner ~ .workspace {
+  min-height: calc(100dvh - 32px);
+}
+
 .workspace {
   min-height: 100dvh;
   display: grid;

@@ -463,3 +463,13 @@ TO eisc_runtime;
 -- evidence table itself stays read-only for the web service.
 GRANT EXECUTE ON FUNCTION eisc_billing_review_record(text,text,text,text,text,jsonb,text,text)
 TO eisc_runtime;
+
+-- M15: the runtime reads which kind of database this is and cannot change it.
+-- Demo and acceptance databases are recognised by their reserved names. Any
+-- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
+REVOKE ALL ON database_profile FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT SELECT ON database_profile TO eisc_runtime;
+INSERT INTO database_profile(profile)
+SELECT CASE WHEN current_database() ~ '^eisc_demo(_[a-z0-9_]+)?$' THEN 'demo' ELSE 'test' END
+WHERE current_database() ~ '^(eisc_demo(_[a-z0-9_]+)?|eisc_accept_[0-9a-f]+|eisc_m2)$'
+    AND NOT EXISTS (SELECT 1 FROM database_profile);

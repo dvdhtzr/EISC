@@ -339,6 +339,14 @@ internal static partial class Program
                     == HttpStatusCode.Unauthorized,
                     "Demo Mode remained readable after sign-out.");
 
+            await VerifyRoutesClosedAsync(app, client, origin);
+
+            var installation = await Send(
+                HttpMethod.Get, "/api/installation");
+
+            Check(installation.Body.GetProperty("demoMode").GetBoolean(),
+                "The sign-in page cannot tell that this is Demo Mode.");
+
             await Send(HttpMethod.Post, "/api/auth/password",
                 new { username = "demo", password = "demo" });
 
