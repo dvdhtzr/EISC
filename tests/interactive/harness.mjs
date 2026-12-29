@@ -26,7 +26,7 @@ export function base32(text) {
     assert.ok(value >= 0, 'The setup key is not Base32.');
     bits += value.toString(2).padStart(5, '0');
   }
-  return Buffer.from(bits.match(/.{8}/g).map(byte => parseInt(byte, 2)));
+  return Buffer.from(bits.match(/.{8}/g).map(byte => Number.parseInt(byte, 2)));
 }
 
 function codeAt(secret, step) {
@@ -86,7 +86,7 @@ export class Api {
 
   async start() {
     const log = openSync(join(setting('EISC_INTERACTIVE_DIRECTORY'), 'api.log'), 'a');
-    this.process = spawn('dotnet', [setting('EISC_INTERACTIVE_API'), ...this.args], {
+    this.process = spawn(setting('EISC_INTERACTIVE_DOTNET'), [setting('EISC_INTERACTIVE_API'), ...this.args], {
       stdio: ['ignore', log, log], windowsHide: true,
       env: { ...process.env, ConnectionStrings__RuntimeDb: this.connection.replace(/Port=\d+/, `Port=${this.database.port}`) }
     });

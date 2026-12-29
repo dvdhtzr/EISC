@@ -95,6 +95,7 @@ try {
     Set-Setting 'EISC_INTERACTIVE_DIRECTORY' $work
     Set-Setting 'EISC_INTERACTIVE_RESULTS' $results
     Set-Setting 'EISC_INTERACTIVE_API' $api
+    Set-Setting 'EISC_INTERACTIVE_DOTNET' (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
     Set-Setting 'EISC_INTERACTIVE_WEB_ROOT' (Join-Path $web 'dist')
     $psql = Join-Path $connection.Bin 'psql.exe'
     if (-not (Test-Path -LiteralPath $psql)) { $psql = Join-Path $connection.Bin 'psql' }
