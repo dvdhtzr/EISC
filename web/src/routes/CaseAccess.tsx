@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { ApiError, browserRequest } from '../auth';
+import { ApiError, browserRequest, roleLabel } from '../auth';
 import type { Session } from '../auth';
 import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Scope = 'transition' | 'staffing' | 'documents_review' | 'coordination_assignment'
-  | 'billing' | 'billing_review';
+  | 'evaluation' | 'billing' | 'billing_review';
 
 interface Access {
   caseId: string;
@@ -16,6 +16,7 @@ interface Access {
     startedAt: string; endsAt: string | null; approverId: string }[];
   reviewers: string[];
   billers: string[];
+  evaluators: string[];
 }
 
 const scopes: { scope: Scope; title: string; purpose: string }[] = [
@@ -27,6 +28,8 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
     purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' },
   { scope: 'coordination_assignment', title: 'Coverage and reassignment',
     purpose: 'Lets a supervisor see this case in the supervision queue, start or end temporary coverage, and reassign the case.' },
+  { scope: 'evaluation', title: 'Evaluation',
+    purpose: 'Lets an evaluator see this case in the evaluation queue and work on its evaluation. An evaluation team review counts only while its members keep this assignment.' },
   { scope: 'billing', title: 'Billing',
     purpose: 'Lets a biller calculate the case\'s days, and record submissions, payments and corrections.' },
   { scope: 'billing_review', title: 'Billing review',
@@ -105,7 +108,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
 
   return <>
     <PageHeading eyebrow="ADMINISTRATION" title="Case assignments"
-      description="Grant or end the case access that staffing, closing, review, supervision and billing need." />
+      description="Grant or end the case access that staffing, closing, evaluation, review, supervision and billing need." />
 
     <Panel title="Find a case">
       <form className="operational-form" onSubmit={open}>
@@ -126,9 +129,11 @@ function AccessWorkspace({ session, onSessionExpired }: {
       {scopes.map(({ scope, title, purpose }) => {
         const current = access.assignments.filter(item => item.scope === scope);
         const review = !['transition', 'staffing'].includes(scope);
-        const role = scope === 'billing' ? 'biller' : 'supervisor';
+        const [role, eligible] = scope === 'billing' ? ['biller', access.billers] as const
+          : scope === 'evaluation' ? ['evaluator', access.evaluators] as const
+          : ['supervisor', access.reviewers] as const;
         const reviewer = selected[scope] ?? '';
-        const reviewers = (scope === 'billing' ? access.billers : access.reviewers).filter(id =>
+        const reviewers = eligible.filter(id =>
           !current.some(item => item.accountId === id));
         const covered = current.some(item => item.accountId === access.coordinatorId);
 
@@ -155,7 +160,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
             ? reviewers.length === 0
               ? <p className="muted">No other eligible {role} account is available.</p>
               : <div className="operational-form">
-                  <label htmlFor={`access-reviewer-${scope}`}>{scope === 'billing' ? 'Biller' : 'Supervisor'}</label>
+                  <label htmlFor={`access-reviewer-${scope}`}>{roleLabel(role)}</label>
                   <select id={`access-reviewer-${scope}`} value={reviewer} disabled={busy}
                     onChange={event => setSelected({ ...selected, [scope]: event.target.value })}>
                     <option value="">Select a {role}</option>
