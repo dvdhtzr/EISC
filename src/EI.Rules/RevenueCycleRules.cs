@@ -12,7 +12,8 @@ public enum RevenueState
     RemittanceRecorded,
     Reconciled,
     ReconciliationReview,
-    CorrectionReview
+    CorrectionReview,
+    Closed
 }
 
 public enum PaymentOutcome
@@ -83,7 +84,10 @@ public sealed record SignedBillingCorrection(
     bool SignatureVerified,
     bool SignerAuthorized,
     DateTimeOffset SignedAt,
-    DateTimeOffset KnownAt);
+    DateTimeOffset KnownAt,
+    // A supervisor checked a correction that was already recorded. Without a
+    // review, the signed document itself is the source of the corrected event.
+    bool ReviewedAfterRecording = false);
 
 public sealed record RevenueCorrectionReview(
     SignedBillingCorrection Evidence,
@@ -102,7 +106,7 @@ public sealed record RevenueCorrectionReview(
 
 // Pure immutable revenue-cycle state. No I/O, external transmission,
 // database writes, payment initiation, or model invocation.
-public sealed record RevenueLine
+public sealed partial record RevenueLine
 {
     private const decimal MaximumMoney =
         9999999999999999.99m;
@@ -148,7 +152,7 @@ public sealed record RevenueLine
 
     public decimal? ReconciliationDifference =>
         Submission is { } submission
-            ? submission.Amount - PaidAmount
+            ? submission.Amount - NetPaidAmount
             : null;
 
     public static RevenueLine Create(
@@ -375,11 +379,7 @@ public sealed record RevenueLine
                 "conflicting_payment_retransmission");
         }
 
-        RequireState(
-            RevenueState.Submitted,
-            RevenueState.RemittanceRecorded,
-            RevenueState.Reconciled,
-            RevenueState.ReconciliationReview);
+        RequireSubmittedClaim();
 
         RequireChronology(request.KnownAt);
 
@@ -415,7 +415,8 @@ public sealed record RevenueLine
             request.KnownAt) with
         {
             Payments = Array.AsReadOnly(
-                Payments.Append(request).ToArray())
+                Payments.Append(request).ToArray()),
+            Resolution = null
         };
 
         return new(next, PaymentOutcome.Applied, null);
@@ -423,11 +424,18 @@ public sealed record RevenueLine
 
     public RevenueLine Reconcile(DateTimeOffset knownAt)
     {
-        RequireState(RevenueState.RemittanceRecorded);
+        RequireState(
+            RevenueState.RemittanceRecorded,
+            RevenueState.ReconciliationReview);
 
         if (ReconciliationDifference == 0m)
             return Advance(
                 RevenueState.Reconciled, knownAt);
+
+        // A reversal can settle an overpayment. An open difference stays open.
+        if (State == RevenueState.ReconciliationReview)
+            throw new InvalidOperationException(
+                "The payment difference is not resolved.");
 
         return Advance(
             RevenueState.ReconciliationReview,
@@ -441,11 +449,7 @@ public sealed record RevenueLine
         SignedBillingCorrection evidence,
         RecordStamp stamp)
     {
-        RequireState(
-            RevenueState.Submitted,
-            RevenueState.RemittanceRecorded,
-            RevenueState.Reconciled,
-            RevenueState.ReconciliationReview);
+        RequireSubmittedClaim();
 
         ArgumentException.ThrowIfNullOrWhiteSpace(newId);
         ArgumentNullException.ThrowIfNull(corrected);
@@ -493,8 +497,7 @@ public sealed record RevenueLine
         if (originalEvent is null ||
             correctedEvent is null ||
             correctedEvent.PreviousEventId != originalEvent.Id ||
-            correctedEvent.SourceBlobId != evidence.EvidenceId ||
-            correctedEvent.SystemKnownAt < evidence.KnownAt ||
+            !CorrectionEvidenceMatches(correctedEvent, evidence) ||
             correctedEvent.SystemKnownAt > corrected.KnownAsOf ||
             corrected.SourceSnapshot.Events.Any(
                 e => e.Id == originalEvent.Id))
@@ -504,7 +507,7 @@ public sealed record RevenueLine
         var review = new RevenueCorrectionReview(
             evidence,
             Submission!.Amount,
-            Payments.Count == 0 ? null : PaidAmount,
+            Payments.Count == 0 ? null : NetPaidAmount,
             corrected.Amount!.Value);
 
         // The original line remains unchanged. A separate record

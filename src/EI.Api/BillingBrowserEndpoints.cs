@@ -7,13 +7,16 @@ using Npgsql;
 namespace EI.Api;
 
 public sealed record BillingActionBody(
-    string? EvidenceId,string? NewLineId,string? Reason);
+    string? EvidenceId,string? NewLineId,string? Reason,
+    string? ApprovalId=null,string? TransferAction=null,
+    string? AttemptId=null,string? Destination=null);
 
 internal static class BillingBrowserEndpoints
 {
     private static async Task<IResult> AuthorizeAsync(
         HttpContext http,BrowserCallContextAuthenticator auth,bool write,
-        Func<CallContext,CancellationToken,Task<IResult>> operation)
+        Func<CallContext,CancellationToken,Task<IResult>> operation,
+        ToolPurpose purpose=ToolPurpose.Billing)
     {
         try
         {
@@ -22,14 +25,14 @@ internal static class BillingBrowserEndpoints
             var ct = http.RequestAborted;
 
             var context = await auth.TryAuthenticateAsync(
-                token,csrf,write,ToolPurpose.Billing,ct);
+                token,csrf,write,purpose,ct);
 
             if (context is null)
             {
                 if (!write) return Results.Unauthorized();
 
                 var current = await auth.TryAuthenticateAsync(
-                    token,null,false,ToolPurpose.Billing,ct);
+                    token,null,false,purpose,ct);
 
                 return current is null
                     ? Results.Unauthorized() : Results.StatusCode(403);
@@ -48,6 +51,10 @@ internal static class BillingBrowserEndpoints
         catch (ArgumentException)
         {
             return Results.BadRequest(new { code="invalid_request" });
+        }
+        catch (OperationConflictException e)
+        {
+            return Results.Conflict(new { code=e.Code });
         }
         catch (InvalidOperationException)
         {
@@ -82,6 +89,19 @@ internal static class BillingBrowserEndpoints
                 async (context,ct) =>
                     Results.Ok(await workspace.ReadLineAsync(context,lineId,ct))));
 
+        // Review decisions and new days are saved through the recoverable path.
+        app.MapGet("/api/workspace/billing/reviews",
+            (Func<HttpContext,Task<IResult>>)(http =>
+                AuthorizeAsync(http,auth,false,async (context,ct) =>
+                    Results.Ok(await workspace.ReadReviewQueueAsync(context,ct)),
+                    ToolPurpose.Audit)));
+
+        app.MapGet("/api/workspace/cases/{caseId}/billing-review",
+            (HttpContext http,string caseId) =>
+                AuthorizeAsync(http,auth,false,async (context,ct) =>
+                    Results.Ok(await workspace.ReadReviewAsync(context,caseId,ct)),
+                    ToolPurpose.Audit));
+
         app.MapPost("/api/workspace/billing/lines/{lineId}/{operation}",
             (HttpContext http,string lineId,string operation,BillingActionBody body) =>
                 AuthorizeAsync(http,auth,true,async (context,ct) =>
@@ -107,7 +127,9 @@ internal static class BillingBrowserEndpoints
 
                     var result = await workspace.ExecuteAsync(
                         context,lineId,operation,revision,write.IdempotencyKey,
-                        body.EvidenceId,body.NewLineId,body.Reason,ct);
+                        new BillingActionInput(body.EvidenceId,body.NewLineId,
+                            body.Reason,body.ApprovalId,body.TransferAction,
+                            body.AttemptId,body.Destination),ct);
 
                     if (result.Reason=="conflicting_request_retransmission")
                         return Results.Conflict(new { code="idempotency_conflict" });

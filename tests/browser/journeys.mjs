@@ -1367,8 +1367,8 @@ async function run(phase, cfg) {
       name: 'Billing work queue'
     }));
 
-    await visible(page.getByRole('heading', {
-      name: 'M3-ORIGINAL',
+    await visible(page.getByRole('link', {
+      name: 'Review billing line M3-ORIGINAL',
       exact: true
     }));
 
@@ -1376,16 +1376,9 @@ async function run(phase, cfg) {
 
     at('T04 authoritative calculation');
 
-    const originalCard = page.locator('article')
-      .filter({
-        has: page.getByRole('heading', {
-          name: 'M3-ORIGINAL',
-          exact: true
-        })
-      });
-
-    await originalCard.getByRole('link', {
-      name: 'Review billing line'
+    await page.getByRole('link', {
+      name: 'Review billing line M3-ORIGINAL',
+      exact: true
     }).click();
 
     await visible(page.getByRole('heading', {
@@ -1510,8 +1503,8 @@ async function run(phase, cfg) {
     const originalId = `${prefix}-ORIGINAL`;
     const billingApi = '/api/workspace/billing/lines';
 
-    await visible(page.getByRole('heading', {
-      name: originalId,
+    await visible(page.getByRole('link', {
+      name: `Review billing line ${originalId}`,
       exact: true
     }));
 
@@ -1524,15 +1517,9 @@ async function run(phase, cfg) {
     assert.equal(originalBefore.line.paidAmount, 38.18);
     assert.equal(originalBefore.line.paymentCount, 1);
 
-    const card = page.locator('article').filter({
-      has: page.getByRole('heading', {
-        name: originalId,
-        exact: true
-      })
-    });
-
-    await card.getByRole('link', {
-      name: 'Review billing line'
+    await page.getByRole('link', {
+      name: `Review billing line ${originalId}`,
+      exact: true
     }).click();
 
     await visible(page.getByRole('heading', {
@@ -1617,17 +1604,9 @@ async function run(phase, cfg) {
       name: 'Back to work queue'
     }).click();
 
-    const newCard = page.locator('article').filter({
-      has: page.getByRole('heading', {
-        name: newId,
-        exact: true
-      })
-    });
-
-    await visible(newCard);
-
-    await newCard.getByRole('link', {
-      name: 'Review billing line'
+    await page.getByRole('link', {
+      name: `Review billing line ${newId}`,
+      exact: true
     }).click();
 
     await visible(page.getByRole('heading', {
@@ -1711,22 +1690,9 @@ async function run(phase, cfg) {
         { exact: true }
       ));
 
-      const correctedCard = page.locator('article')
-        .filter({
-          has: page.getByText(
-            `Event ${correctedSource.id}`,
-            { exact: true }
-          )
-        });
-
-      await correctedCard.locator('summary')
-        .filter({ hasText: 'Source interval and provenance' })
-        .click();
-
-      await visible(correctedCard.getByText(
-        `Previous event: ${prefix}-E02`,
-        { exact: true }
-      ));
+      await visible(page
+        .locator(`tr[data-event-id="${correctedSource.id}"]`)
+        .getByText(`Previous event: ${prefix}-E02`, { exact: true }));
 
       pass('original-design-exact-15-minute-correction');
       pass('eleven-excluded-recorded-minutes-preserved');

@@ -52,6 +52,17 @@ BEGIN
     WHERE agency_id = 'AGY-A' AND id = 'DEMO-LINE-001'
     ON CONFLICT DO NOTHING;
 
+    INSERT INTO revenue_evidence
+        (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
+         effective_at,created_at,created_by)
+    SELECT 'AGY-A','DEMO-SUBMISSION-APPROVAL','DEMO-001','SVC-DEMO-SC',NULL,
+           'BLOB-DEMO-BILLING','submission',
+           '{"lineId":"DEMO-LINE-001","submissionId":"DEMO-CLAIM-001","units":2,"amount":38.18,"authorizationVersion":1,"approved":true}',
+           known_at,known_at,'DEMO-REVIEWER'
+    FROM revenue_line
+    WHERE agency_id = 'AGY-A' AND id = 'DEMO-LINE-001'
+    ON CONFLICT DO NOTHING;
+
     IF EXISTS (SELECT 1 FROM user_account
                WHERE agency_id = 'AGY-A' AND id = 'DEMO-REVIEWER') THEN
         RETURN;
@@ -302,6 +313,116 @@ BEGIN
         ('APPOINTMENT','initial_appointment',interval '2 days'),
         ('DAY45','referral_day_45',interval '24 days')
     ) AS tasks(label,kind,due);
+END;
+$$;
+
+-- Billing and reconciliation work. Nobody may approve a claim they worked on, so
+-- a second biller records the claims that the demo identity can only finish, and
+-- the demo identity reviews DEMO-002, which that biller handles. The application
+-- itself then calculates and records these lines (--prepare-demo-billing).
+DO $$
+DECLARE
+    known_at timestamptz := clock_timestamp();
+BEGIN
+    PERFORM set_config('eisc.agency_id', 'AGY-A', true);
+
+    IF EXISTS (SELECT 1 FROM user_account
+               WHERE agency_id = 'AGY-A' AND id = 'DEMO-BILLER') THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO person
+        (agency_id,id,kind,verified_identity,display_name,created_by,created_at)
+    VALUES
+        ('AGY-A','PERSON-DEMO-BILLER','staff',true,
+         'Synthetic Biller','DEMO-SEED',known_at);
+
+    INSERT INTO user_account
+        (agency_id,id,person_id,username,roles,argon2_hash,totp_secret,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-BILLER','PERSON-DEMO-BILLER','demo-biller',
+         ARRAY['biller'],'DEMO-MODE-NO-SIGN-IN','DEMO-MODE-NO-SIGN-IN',
+         'DEMO-SEED',known_at);
+
+    INSERT INTO assignment
+        (agency_id,id,case_id,agency_user_id,role,scope,"start",
+         approver_id,created_by,created_at)
+    SELECT 'AGY-A','DEMO-ASGN-' || case_id || '-' || upper(scope) || '-' || actor,
+           case_id,actor,role,scope,known_at,'DEMO-REVIEWER','DEMO-SEED',known_at
+    FROM (VALUES
+        ('DEMO-001','DEMO-BILLER','biller','billing'),
+        ('DEMO-002','DEMO-BILLER','biller','billing'),
+        ('DEMO-001','DEMO-REVIEWER','supervisor','billing_review'),
+        ('DEMO-002','OSC-001','supervisor','billing_review')
+    ) AS scopes(case_id,actor,role,scope);
+
+    INSERT INTO plan
+        (agency_id,id,case_id,version,signed_at,effective_from,
+         document_blob_id,created_by,created_at)
+    SELECT agency_id,'IFSP-DEMO-002','DEMO-002',1,signed_at,effective_from,
+           document_blob_id,'DEMO-SEED',known_at
+    FROM plan
+    WHERE agency_id = 'AGY-A' AND id = 'IFSP-001'
+    ORDER BY version DESC LIMIT 1;
+
+    INSERT INTO service
+        (agency_id,id,case_id,plan_id,plan_version,discipline,frequency,
+         duration_minutes,mode,location,status,created_by,created_at)
+    SELECT agency_id,'SVC-DEMO-002-SC','DEMO-002','IFSP-DEMO-002',1,discipline,
+           frequency,duration_minutes,mode,location,status,'DEMO-SEED',known_at
+    FROM service
+    WHERE agency_id = 'AGY-A' AND id = 'SVC-SC-001';
+
+    INSERT INTO "authorization"
+        (agency_id,id,version,service_id,start_date,end_date,balance_units,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','AUTH-DEMO-002-SC',1,'SVC-DEMO-002-SC','2026-10-12','2027-01-31',40,
+         'DEMO-SEED',known_at);
+
+    UPDATE service
+    SET authorization_id = 'AUTH-DEMO-002-SC', authorization_version = 1
+    WHERE agency_id = 'AGY-A' AND id = 'SVC-DEMO-002-SC';
+
+    INSERT INTO event
+        (agency_id,id,case_id,kind,author_id,channel,start_ts,end_ts,
+         confirmed_facts,source_blob_id,bt_effective_at,st_known_at,
+         created_by,created_at)
+    SELECT 'AGY-A',id,case_id,kind,author,'live_phone',start_ts,
+           start_ts + minutes * interval '1 minute',
+           '[{"id":"F1","text":"Synthetic billable call.","attributedTo":"osc"}]'::jsonb,
+           'BLOB-DEMO-BILLING',start_ts,known_at,'DEMO-SEED',known_at
+    FROM (VALUES
+        ('DEMO-CALL-1028-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-10-28T13:02:00Z',9),
+        ('DEMO-CALL-1028-B','DEMO-001','staffing_call','OSC-001',timestamptz '2026-10-28T13:16:00Z',7),
+        ('DEMO-CALL-1029-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-10-29T14:00:00Z',9),
+        ('DEMO-CALL-1029-B','DEMO-001','staffing_call','OSC-001',timestamptz '2026-10-29T14:20:00Z',7),
+        ('DEMO-CALL-1102-A','DEMO-001','service_coordination','OSC-001',timestamptz '2026-11-02T14:30:00Z',12),
+        ('DEMO-CALL-1110-A','DEMO-002','service_coordination','DEMO-COORD-A',timestamptz '2026-11-10T15:00:00Z',9),
+        ('DEMO-CALL-1110-B','DEMO-002','staffing_call','DEMO-COORD-A',timestamptz '2026-11-10T15:15:00Z',7),
+        ('DEMO-CALL-1111-A','DEMO-002','service_coordination','DEMO-COORD-A',timestamptz '2026-11-11T15:00:00Z',14)
+    ) AS calls(id,case_id,kind,author,start_ts,minutes);
+
+    -- The calls of November 11 stay unconfirmed, for the billing review page.
+    INSERT INTO revenue_evidence
+        (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
+         effective_at,created_at,created_by)
+    SELECT 'AGY-A',e.id || '-' || upper(source.kind),e.case_id,
+           CASE e.case_id WHEN 'DEMO-001' THEN 'SVC-DEMO-SC' ELSE 'SVC-DEMO-002-SC' END,
+           e.id,'BLOB-DEMO-BILLING',source.kind,
+           CASE source.kind
+               WHEN 'interval' THEN jsonb_build_object(
+                   'start',e.start_ts,'end',e.end_ts)
+               ELSE '{"numerator":1,"denominator":1}'::jsonb
+           END,
+           known_at,known_at,'DEMO-REVIEWER'
+    FROM event e
+    CROSS JOIN (VALUES ('interval'),('allocation')) AS source(kind)
+    WHERE e.agency_id = 'AGY-A'
+      AND e.id IN ('DEMO-CALL-1028-A','DEMO-CALL-1028-B','DEMO-CALL-1029-A',
+                   'DEMO-CALL-1029-B','DEMO-CALL-1102-A','DEMO-CALL-1110-A',
+                   'DEMO-CALL-1110-B');
 END;
 $$;
 

@@ -93,18 +93,52 @@ public sealed partial class ScopedRevenueRepository
                             ? (decimal?)(end-start).TotalMinutes
                             : null
                 }).ToArray();
+            var overview = (await ReadOverviewAsync(
+                s,[binding])).Single();
             var evidence = await EvidenceFor(
                 s,binding.CaseId,binding.ServiceId);
 
             var registeredEvidence = evidence
-                .Where(e => e.Kind is "eligibility" or "correction")
-                .Where(e => e.Payload.TryGetProperty("lineId",out var id) &&
-                    id.ValueKind == System.Text.Json.JsonValueKind.String &&
-                    id.GetString()==line.Id)
+                .Where(e => overview.OpenEvidence.Contains(e.Id))
                 .Select(e => new {
                     e.Id,e.Kind,sourceBlobId=e.BlobId,
-                    e.EventId,e.EffectiveAt,e.CreatedAt
+                    e.EventId,e.EffectiveAt,e.CreatedAt,
+                    amount=e.Payload.TryGetProperty("amount",out var amount)
+                        ? (decimal?)amount.GetDecimal() : null
                 }).ToArray();
+
+            var references = (await s.Query(
+                """
+                SELECT id,source_reference,review_note,created_by
+                FROM revenue_evidence
+                WHERE case_id=@case AND payload->>'lineId'=@line
+                """,
+                r => (Id:r.GetString(0),
+                    Reference:r.IsDBNull(1) ? null : r.GetString(1),
+                    Note:r.IsDBNull(2) ? null : r.GetString(2),
+                    Reviewer:r.GetString(3)),
+                ("case",binding.CaseId),("line",line.Id)))
+                .ToDictionary(x => x.Id,x => new {
+                    x.Reference,x.Note,reviewerId=x.Reviewer },StringComparer.Ordinal);
+
+            var history = await s.Query(
+                """
+                SELECT revision,operation,state,created_at,created_by
+                FROM revenue_revision WHERE line_id=@line
+                ORDER BY revision DESC
+                """,
+                r => new { revision=r.GetInt32(0),operation=r.GetString(1),
+                    state=r.GetString(2),at=Time(r,3),actorId=r.GetString(4) },
+                ("line",line.Id));
+
+            var export = (await s.Query(
+                """
+                SELECT id,created_at,created_by FROM audit_export_receipt
+                WHERE case_id=@case ORDER BY created_at DESC,id LIMIT 1
+                """,
+                r => new { id=r.GetString(0),at=Time(r,1),actorId=r.GetString(2),
+                    includesLastChange=Time(r,1)>=history[0].at },
+                ("case",binding.CaseId))).SingleOrDefault();
 
             s.Audit("billing_workspace_read",line.Id,
                 Hash(new { lineId,line.Revision }));
@@ -119,6 +153,21 @@ public sealed partial class ScopedRevenueRepository
                 timeZone=calculation.IanaTimeZone,
                 currency="USD",
                 registeredEvidence,
+                nextStep=overview.NextStep,
+                netPaidAmount=line.NetPaidAmount,
+                reversedAmount=line.ReversedAmount,
+                difference=line.ReconciliationDifference,
+                correctionLineId=overview.CorrectionLineId,
+                transfers=line.Transfers.Select(t => new {
+                    t.AttemptId,destination=t.DestinationReference,
+                    status=t.Status.ToString(),t.ReceiptReference,t.Reason,t.KnownAt }),
+                payments=line.Payments.Select(p => new {
+                    p.RemittanceId,p.Amount,p.EffectiveAt,p.KnownAt,p.EvidenceId }),
+                reversals=line.Reversals.Select(x => new {
+                    x.ReversalId,x.Amount,x.Reason,x.EffectiveAt,x.KnownAt,x.EvidenceId }),
+                resolution=line.Resolution is { } resolved ? new {
+                    resolved.Disposition,resolved.Reason,resolved.KnownAt,resolved.EvidenceId } : null,
+                references,history,auditExport=export,
                 trace=calculation.Trace,
                 sourceEntries,
                 calculationHolds=calculation.Holds
@@ -142,12 +191,14 @@ public sealed partial class ScopedRevenueRepository
         RepositoryIdentity identity,CancellationToken ct = default) =>
         BillingTransaction<object>(identity,async s =>
         {
-            var lines = await ReadBillingItemsAsync(s,"");
+            var lines = await ReadOverviewAsync(
+                s,await ReadBillingItemsAsync(s,""));
+            var candidates = await ReadCandidatesAsync(s);
 
             foreach (var line in lines)
                 s.Audit("billing_queue_read",line.LineId,
                     Hash(new { line.LineId,line.Revision }));
 
-            return new { lines,knownAt=s.Now };
+            return new { lines,candidates,currency="USD",knownAt=s.Now };
         },ct);
 }

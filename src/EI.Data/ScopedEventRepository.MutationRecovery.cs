@@ -74,6 +74,9 @@ public sealed partial class ScopedEventRepository
                 return ("supervision",Id(segments[4]));
             }
 
+            if (segments.Length==7 && segments[5]=="billing-review" && segments[6]=="decisions")
+                return ("billing_review",Id(segments[4]));
+
             if (segments.Length==8 && segments[5]=="services" &&
                 segments[7]=="first-visit-task")
             {
@@ -118,8 +121,19 @@ public sealed partial class ScopedEventRepository
         if (segments.Length==7 && segments[3]=="billing" &&
             segments[4]=="lines" &&
             segments[6] is "refresh" or "validate" or "hold" or
-                "release" or "correct")
+                "release" or "correct" or "submit" or "post_payment" or "reconcile" or
+                "transfer" or "reverse" or "close")
             return ("billing",Id(segments[5]));
+
+        if (segments.Length==10 && segments[3]=="billing" && segments[4]=="cases" &&
+            segments[6]=="services" && segments[8]=="days")
+        {
+            _=Id(segments[7]);
+            if (!DateOnly.TryParseExact(segments[9],"yyyy-MM-dd",CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,out _))
+                throw new ArgumentException("Exact service day required.");
+            return ("billing_day",Id(segments[5]));
+        }
 
         throw new ArgumentException("Unsupported recovery operation.");
     }
@@ -228,6 +242,20 @@ public sealed partial class ScopedEventRepository
                     a.Scope=="coordination_assignment" && a.CreatedAt<=now &&
                     a.Start<=now && (a.End==null || a.End>now),ct))
                 throw new UnauthorizedAccessException("Supervision recovery scope required.");
+            return;
+        }
+
+        if (target.Purpose is "billing_review" or "billing_day")
+        {
+            var (role,scope)=target.Purpose=="billing_day"
+                ? ("biller","billing") : ("supervisor","billing_review");
+            if (!await db.UserAccounts.AsNoTracking().AnyAsync(u=>u.Id==identity.ActorId &&
+                    u.Roles.Contains(role),ct) ||
+                !await db.Assignments.AsNoTracking().AnyAsync(a=>a.CaseId==target.TargetId &&
+                    a.AgencyUserId==identity.ActorId && a.Role==role &&
+                    a.Scope==scope && a.CreatedAt<=now &&
+                    a.Start<=now && (a.End==null || a.End>now),ct))
+                throw new UnauthorizedAccessException("Billing recovery scope required.");
             return;
         }
 
@@ -354,7 +382,7 @@ public sealed partial class ScopedEventRepository
     {
         var purpose = RecoveryTarget(entry.Path).Purpose;
 
-        AddAudit(db,identity with { Purpose=purpose is "staffing" or "first_visit_task" or "supervision" or "closing" or "health_followup" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
+        AddAudit(db,identity with { Purpose=purpose=="billing_day" ? "billing" : purpose=="billing_review" ? "audit" : purpose is "staffing" or "first_visit_task" or "supervision" or "closing" or "health_followup" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
             "browser_mutation",entry.RequestKey,
             Hash(new {
                 entry.RequestKey,entry.Path,entry.ExpectedVersion,
@@ -392,6 +420,18 @@ public sealed partial class ScopedEventRepository
             if (version!="new" || key.Length!=32 ||
                 key.Any(c=>c is not (>= '0' and <= '9' or >= 'a' and <= 'f')))
                 throw new ArgumentException("Exact new delegated submission identity required.");
+        }
+        else if (target.Purpose=="billing_review")
+        {
+            // The key becomes the identifier of the recorded decision.
+            if (!Guid.TryParseExact(key,"N",out _) || key.Any(char.IsAsciiLetterUpper) ||
+                !int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,out _))
+                throw new ArgumentException("Exact billing decision identity required.");
+        }
+        else if (target.Purpose=="billing_day")
+        {
+            if (version!="0" || !Guid.TryParse(key,out _))
+                throw new ArgumentException("Exact new billing day required.");
         }
         else if (target.Purpose=="supervision")
         {
@@ -466,7 +506,7 @@ public sealed partial class ScopedEventRepository
             if (target.Purpose=="delegated_followup")
                 _=DelegatedBrowserFollowup.Parse(payload,path.EndsWith("/reconcile",StringComparison.Ordinal));
 
-            if ((target.Purpose is "health_followup" or "first_visit_task" ||
+            if ((target.Purpose is "health_followup" or "first_visit_task" or "billing_day" ||
                  (target.Purpose=="supervision" && path.EndsWith("/end",StringComparison.Ordinal))) &&
                 document.RootElement.EnumerateObject().Any())
                 throw new ArgumentException("This action takes no input.");
@@ -625,7 +665,7 @@ public sealed partial class ScopedEventRepository
             // before they report a conflict. A conflict on any attempt therefore
             // proves that no earlier attempt was saved.
             var conclusive = status==409 && RecoveryTarget(current.Path).Purpose
-                is "supervision" or "first_visit_task";
+                is "supervision" or "first_visit_task" or "billing_review" or "billing_day";
 
             var state = status==200 ? "confirmed" :
                 conclusive || attempt==1 && current.Attempts==1 &&

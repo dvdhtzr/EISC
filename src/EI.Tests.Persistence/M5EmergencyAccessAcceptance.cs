@@ -246,7 +246,7 @@ internal static partial class Program
                 HttpStatusCode.OK);
 
             Check(accessView.EnumerateObject().Select(x=>x.Name).Order()
-                    .SequenceEqual(new[] { "assignments","caseId",
+                    .SequenceEqual(new[] { "assignments","billers","caseId",
                         "coordinatorId","reviewers","status" })
                 && await Count(admin,"SELECT count(*) FROM assignment")
                     ==accessBefore,

@@ -149,7 +149,9 @@ export function isRecoverableMutation(path: string): boolean {
     || /^\/api\/workspace\/cases\/[^/]+\/services\/[^/]+\/staffing\/(preferences|report|delivery|timing|outreach)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/staffing\/monitoring$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/tasks\/[^/]+\/(completion-evidence|close)$/.test(path)
-    || /^\/api\/workspace\/billing\/lines\/[^/]+\/(refresh|validate|hold|release|correct)$/.test(path);
+    || /^\/api\/workspace\/billing\/lines\/[^/]+\/(refresh|validate|hold|release|correct|submit|post_payment|reconcile|transfer|reverse|close)$/.test(path)
+    || /^\/api\/workspace\/billing\/cases\/[^/]+\/services\/[^/]+\/days\/\d{4}-\d{2}-\d{2}$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/billing-review\/decisions$/.test(path);
 }
 
 export async function browserRequest<T>(

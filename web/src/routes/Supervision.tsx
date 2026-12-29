@@ -10,6 +10,7 @@ type Task = {taskId:string;kind:string;recordedOwnerId:string;dueAt:string;
 type Case = {caseId:string;referralDate:string;primaryId:string|null;
   assignmentStatus:'assigned'|'unassigned'|'blocked';tasks:Task[]};
 type Snapshot = {knownAt:string;timeZone:string;cases:Case[]};
+type BillingReviewCase = {caseId:string;lines:number;openLines:number};
 const labels:Record<string,string> = {
   initial_contact:'Initial family contact',initial_appointment:'Initial appointment',
   referral_day_45:'Day-45 follow-up',coordinator_followup:'Coordinator follow-up',
@@ -22,6 +23,7 @@ export default function Supervision() {
   const [error,setError]=useState('');
   const [revision,setRevision]=useState(0);
   const [attentionOnly,setAttentionOnly]=useState(true);
+  const [billing,setBilling]=useState<BillingReviewCase[]>([]);
   useEffect(()=>{
     const controller=new AbortController();
     setSnapshot(null);setError('');
@@ -33,6 +35,9 @@ export default function Supervision() {
         if (failure instanceof ApiError && failure.status===401) onSessionExpired();
         else setError('Unable to load authorized supervision work.');
       });
+    browserRequest<{cases:BillingReviewCase[]}>('/api/workspace/billing/reviews',{signal:controller.signal})
+      .then(value=>{if (!controller.signal.aborted) setBilling(value.cases);})
+      .catch(()=>{if (!controller.signal.aborted) setBilling([]);});
     return ()=>controller.abort();
   },[revision,session.actorId,session.roles,onSessionExpired]);
   if (!session.roles.includes('supervisor')) return <ErrorState message="Supervisor access required."/>;
@@ -85,6 +90,17 @@ export default function Supervision() {
               </>:<td colSpan={4} className="muted">No open coordination tasks in this view.</td>}
             </tr>)}
           </tbody>)}
+        </table>
+      </div></Panel>}
+      {billing.length>0&&<Panel title="Billing review"><div className="queue-table-wrap">
+        <table className="queue-table data-table" aria-label="Billing review cases">
+          <thead><tr><th scope="col">Case</th><th scope="col">Open billing lines</th><th scope="col">All billing lines</th></tr></thead>
+          <tbody>{billing.map(c=><tr key={c.caseId}>
+            <td data-label="Case"><Link to={`/cases/${encodeURIComponent(c.caseId)}/billing-review`}
+              aria-label={`Review billing of ${c.caseId}`}>{c.caseId}</Link></td>
+            <td data-label="Open billing lines">{c.openLines}</td>
+            <td data-label="All billing lines">{c.lines}</td>
+          </tr>)}</tbody>
         </table>
       </div></Panel>}
     </>}

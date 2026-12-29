@@ -458,3 +458,8 @@ GRANT EXECUTE ON FUNCTION eisc_supervision_case(text,text),
     eisc_supervision_end_coverage(text,text,text),
     eisc_my_temporary_coverage(text)
 TO eisc_runtime;
+
+-- M14: an assigned supervisor records billing evidence in the browser. The
+-- evidence table itself stays read-only for the web service.
+GRANT EXECUTE ON FUNCTION eisc_billing_review_record(text,text,text,text,text,jsonb,text,text)
+TO eisc_runtime;

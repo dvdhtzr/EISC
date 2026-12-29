@@ -482,6 +482,21 @@ public sealed record RevenueTransfer(
         return Advance(RevenueTransferStatus.Received, Required(receiptReference), null, knownAt);
     }
 
+    // The destination confirmed that an uncertain attempt never arrived, so a
+    // new attempt cannot create a second claim.
+    public RevenueTransfer ConfirmNotReceived(string reason, DateTimeOffset knownAt)
+    {
+        if (Status != RevenueTransferStatus.ReconciliationRequired)
+            throw new InvalidOperationException("Only uncertain transfers can be confirmed as not received.");
+        if (knownAt < KnownAt) throw new InvalidOperationException("Transfer moves backward in known time.");
+        return this with
+        {
+            Status = RevenueTransferStatus.Rejected,
+            Reason = Required(reason),
+            KnownAt = knownAt.ToUniversalTime()
+        };
+    }
+
     private RevenueTransfer Advance(RevenueTransferStatus status, string? receipt, string? reason, DateTimeOffset knownAt)
     {
         if (knownAt < KnownAt) throw new InvalidOperationException("Transfer moves backward in known time.");

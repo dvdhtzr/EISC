@@ -63,7 +63,10 @@ public sealed class AuditExportWriter(string connectionString, WindowsFileBlobSt
             SELECT sequence, id, actor_id, purpose, action, target_kind,
                    target_id, at, request_hash, prev_hash, entry_hash
             FROM audit_event
-            WHERE agency_id=@agency AND target_kind='case' AND target_id=@case
+            WHERE agency_id=@agency AND (
+                target_kind='case' AND target_id=@case
+                OR target_kind='revenue_line' AND target_id IN (
+                    SELECT id FROM revenue_line WHERE agency_id=@agency AND case_id=@case))
             ORDER BY sequence
             """, db, tx))
         {

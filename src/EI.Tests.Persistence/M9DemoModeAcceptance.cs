@@ -283,8 +283,8 @@ internal static partial class Program
                 HttpMethod.Get, "/api/workspace/billing/lines");
 
             Check(billing.Status == HttpStatusCode.OK &&
-                billing.Body.GetProperty("lines").GetArrayLength() == 1,
-                "Demo billing queue did not return its line.");
+                billing.Body.GetProperty("lines").GetArrayLength() == 3,
+                "Demo billing queue did not return its lines.");
 
             var linePath = "/api/workspace/billing/lines/" +
                 DemoBillingPreparation.LineId;
@@ -304,6 +304,9 @@ internal static partial class Program
             Check(validated.Body.GetProperty("line").GetProperty("state")
                     .GetString() == "Validated",
                 "Demo billing line did not pass eligibility review.");
+
+            await VerifyM14BillingAsync(admin, password,
+                (method, path, body, write) => SliceSend(method, path, body, write));
 
             var supervision = await Send(
                 HttpMethod.Get, "/api/workspace/supervision/queue");

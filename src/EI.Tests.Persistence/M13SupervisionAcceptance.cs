@@ -135,11 +135,11 @@ internal static partial class Program
         // Reassignment also moves staffing access and the first-visit task.
         await Execute(admin, """
             INSERT INTO plan(agency_id,id,case_id,version,signed_at,effective_from,document_blob_id,created_by,created_at)
-            SELECT agency_id,'M13-PLAN','DEMO-002',1,signed_at,effective_from,document_blob_id,'M13-TEST',clock_timestamp()
+            SELECT agency_id,'M13-PLAN','DEMO-002',2,signed_at,effective_from,document_blob_id,'M13-TEST',clock_timestamp()
             FROM plan WHERE id='IFSP-001';
             INSERT INTO service(agency_id,id,case_id,plan_id,plan_version,discipline,frequency,duration_minutes,
                 mode,location,status,created_by,created_at)
-            VALUES('AGY-A','M13-SERVICE','DEMO-002','M13-PLAN',1,'speech','2x weekly',30,'home','home',
+            VALUES('AGY-A','M13-SERVICE','DEMO-002','M13-PLAN',2,'speech','2x weekly',30,'home','home',
                 'accepted_no_first_visit','M13-TEST',clock_timestamp());
             INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
             VALUES('AGY-A','M13-STAFFING','DEMO-002','DEMO-COORD-A','coordinator','staffing',
