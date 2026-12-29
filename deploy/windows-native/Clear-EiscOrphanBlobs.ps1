@@ -7,11 +7,14 @@ param(
     [Parameter(Mandatory = $true)] [string]$AdminPassword,
     [string]$Database = 'eisc_demo',
     [string]$AdminUser = 'postgres',
-    [string]$BackupRoot = (Join-Path $PSScriptRoot 'backups'),
+    [string]$BackupRoot,
     [string]$PostgresBin
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $BackupRoot) { $BackupRoot = Join-Path $PSScriptRoot 'backups' }
 Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
 Assert-EiscDatabaseName $Database
 Assert-EiscDisposableDatabase $Database

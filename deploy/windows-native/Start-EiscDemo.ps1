@@ -6,11 +6,14 @@ param(
     [ValidateSet('AGY-A')][string]$AgencyId = 'AGY-A',
     # Prepared by Initialize-EiscDemoDatabase.ps1; never the ordinary 'eisc' runtime database.
     [ValidatePattern('^eisc_demo(_[a-z0-9_]+)?$')][string]$Database = 'eisc_demo',
-    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
+    [string]$RuntimeDirectory,
     [switch]$StartWebDevServer
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $PSScriptRoot 'runtime' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $apiDll = Join-Path $repo 'src\EI.Api\bin\Debug\net9.0\EI.Api.dll'
 $webRoot = Join-Path $repo 'web\dist'

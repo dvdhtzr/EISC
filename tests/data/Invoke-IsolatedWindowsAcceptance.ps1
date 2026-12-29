@@ -2,10 +2,13 @@
 param(
     [Parameter(Mandatory = $true)] [string]$AdminPassword,
     [Parameter(Mandatory = $true)] [string]$RuntimePassword,
-    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    [string]$RepositoryRoot
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $RepositoryRoot) { $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $psql = Get-ChildItem 'C:\Program Files\PostgreSQL' -Filter psql.exe -Recurse | Select-Object -First 1
 if (-not $psql) { throw 'psql.exe not found.' }
 $pgBin = $psql.DirectoryName

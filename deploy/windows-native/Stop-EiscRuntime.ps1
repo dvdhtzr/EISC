@@ -1,7 +1,10 @@
 [CmdletBinding()]
-param([string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'))
+param([string]$RuntimeDirectory)
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $PSScriptRoot 'runtime' }
 foreach ($name in @('api', 'worker')) {
     $pidPath = Join-Path $RuntimeDirectory "$name.pid"
     $pidValue = Get-Content -LiteralPath $pidPath -ErrorAction SilentlyContinue

@@ -1,9 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot 'releases'),
+    [string]$OutputDirectory,
     [string]$Version = 'M8'
 )
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $PSScriptRoot 'releases' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $stage = Join-Path ([IO.Path]::GetTempPath()) "eisc-release-$stamp"

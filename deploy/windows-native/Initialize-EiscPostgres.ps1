@@ -10,10 +10,13 @@ param(
     [string]$AgencyId = 'EISC-LOCAL',
     [string]$WorkerActorId = 'LOCAL-WORKER-001',
     [switch]$SkipWorkerIdentity,
-    [string]$MigrationPath = (Join-Path $PSScriptRoot '..\local-runtime\database-migrations.sql')
+    [string]$MigrationPath
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $MigrationPath) { $MigrationPath = Join-Path $PSScriptRoot '..\local-runtime\database-migrations.sql' }
 $identifierPattern = '^[a-z_][a-z0-9_]*$'
 foreach ($identifier in @($Database, $AdminUser, $RuntimeUser, $RuntimeGroup)) {
     if ($identifier -notmatch $identifierPattern) {

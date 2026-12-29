@@ -54,4 +54,5 @@ updates an existing demo database.
 ```
 
 It creates and removes its own database and prints
-`M11_DATABASE_LIFECYCLE_PASS` and `M11_QUEUE_AFTER_RESET_PASS`.
+`M11_SCRIPT_START_PASS`, `M11_DATABASE_LIFECYCLE_PASS` and
+`M11_QUEUE_AFTER_RESET_PASS`.

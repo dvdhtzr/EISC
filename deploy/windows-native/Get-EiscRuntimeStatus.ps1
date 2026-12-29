@@ -1,8 +1,13 @@
 [CmdletBinding()]
 param(
-    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
-    [string]$BlobRoot = (Join-Path $PSScriptRoot '..\..\data\blobs')
+    [string]$RuntimeDirectory,
+    [string]$BlobRoot
 )
+
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $PSScriptRoot 'runtime' }
+if (-not $BlobRoot) { $BlobRoot = Join-Path $PSScriptRoot '..\..\data\blobs' }
 
 $result = [ordered]@{}
 foreach ($name in @('api', 'worker')) {

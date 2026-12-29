@@ -1,10 +1,13 @@
 [CmdletBinding()]
 param(
     [string]$PostgresBin,
-    [string]$BlobRoot = (Join-Path $PSScriptRoot '..\..\data\blobs')
+    [string]$BlobRoot
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $BlobRoot) { $BlobRoot = Join-Path $PSScriptRoot '..\..\data\blobs' }
 $failures = [System.Collections.Generic.List[string]]::new()
 
 if (-not (Get-Command dotnet.exe -ErrorAction SilentlyContinue)) {
