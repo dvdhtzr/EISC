@@ -1,0 +1,537 @@
+// The complete interactive walkthrough. Invoke-InteractiveAcceptance.ps1
+// prepares disposable synthetic databases and starts this once per part.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { Api, Run, localInput, setting, sql } from './harness.mjs';
+
+const part = process.argv[2];
+const port = setting('EISC_INTERACTIVE_PORT');
+const work = setting('EISC_INTERACTIVE_DIRECTORY');
+const temporary = () => `Temp-${randomBytes(12).toString('hex')}`;
+const refused = (status, path) => new RegExp(`status of ${status} .*${path}`);
+const unreachable = /ERR_(CONNECTION_REFUSED|CONNECTION_RESET|EMPTY_RESPONSE|CONNECTION_CLOSED|SOCKET_NOT_CONNECTED)/;
+
+async function signedIn(run) {
+  const account = username => ({ username, password: `Pass-${randomBytes(12).toString('hex')}` });
+  const admin = await run.person('administrator', {
+    username: 'm16-admin', password: setting('EISC_INTERACTIVE_ADMIN_PASSWORD'),
+    secret: Buffer.from(setting('EISC_INTERACTIVE_ADMIN_SECRET'), 'base64')
+  });
+
+  await run.check('sign-in: wrong password, wrong code, then success by keyboard', async () => {
+    const { page } = admin;
+    await admin.go('/queue');
+    await admin.accessible('sign-in');
+    await page.getByLabel('Username').fill('m16-admin');
+    await page.getByLabel('Password').fill('not the right password');
+    await admin.expecting(refused(401, '/api/auth/password'), () => admin.button('Continue').click());
+    await admin.alert('Sign-in failed.');
+    await page.getByLabel('Password').fill(admin.password);
+    await admin.button('Continue').click();
+    await page.getByLabel('Verification code').fill('000000');
+    await admin.expecting(refused(401, '/api/auth/mfa'), () => admin.button('Verify and sign in').click());
+    await admin.alert('Verification failed or expired.');
+    await admin.accessible('sign-in error');
+
+    await page.getByLabel('Username').focus();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(admin.username);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(admin.password);
+    await page.keyboard.press('Enter');
+    await page.getByLabel('Verification code').waitFor();
+    await page.keyboard.type(await admin.code());
+    await page.keyboard.press('Enter');
+    await admin.button('Sign out').waitFor();
+    await admin.settled();
+
+    await page.reload();
+    await admin.settled();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Skip to content');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'main-content');
+  });
+
+  // The seeded people keep their accounts, but sign in for real from here on.
+  // The demo coordinator has every role. Here each person has only their own.
+  sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
+    UPDATE user_account SET roles=ARRAY['coordinator'] WHERE id='OSC-001';`);
+  const people = {
+    coordinator: { id: 'OSC-001', ...account(sql("SELECT username FROM user_account WHERE id='OSC-001'")) },
+    supervisor: { id: 'DEMO-REVIEWER', ...account('demo-reviewer') },
+    biller: { id: 'DEMO-BILLER', ...account('demo-biller') },
+    second: { id: 'DEMO-COORD-B', ...account('demo-coordinator-b') }
+  };
+  const passwords = {};
+
+  await run.check('administrator: create an account and reset four', async () => {
+    const { page } = admin;
+    await page.getByRole('link', { name: 'Accounts' }).click();
+    await admin.settled();
+    await admin.accessible('accounts');
+    const evaluator = { id: 'M16-EVAL', ...account('m16-evaluator') };
+    people.evaluator = evaluator;
+    passwords.evaluator = temporary();
+    await page.getByLabel('Username').fill(evaluator.username);
+    await page.getByLabel('Account ID (permanent, shown in records)').fill(evaluator.id);
+    await page.getByLabel('Role').selectOption('evaluator');
+    await page.getByLabel(/^Temporary password/).fill(passwords.evaluator);
+    await page.getByLabel('Repeat the temporary password').fill('something else entirely');
+    await admin.button('Create account').click();
+    await admin.alert('do not match');
+    await page.getByLabel(/^Temporary password/).fill(passwords.evaluator);
+    await page.getByLabel('Repeat the temporary password').fill(passwords.evaluator);
+    await admin.button('Create account').click();
+    await admin.sees('m16-evaluator was created.');
+
+    for (const role of ['coordinator', 'supervisor', 'biller', 'second']) {
+      const person = people[role];
+      passwords[role] = temporary();
+      const row = page.locator(`tr[data-account="${person.id}"]`);
+      await row.getByRole('button', { name: /^(Reset credentials|New temporary password)$/ }).click();
+      if (role === 'coordinator') await admin.accessible('account reset form');
+      await page.locator('#reset-temporary').fill(passwords[role]);
+      await page.locator('#reset-repeat').fill(passwords[role]);
+      await page.getByRole('button', { name: /^Confirm:/ }).click();
+      await admin.sees(`${person.username} was reset.`);
+    }
+    await admin.screenshot('administrator-accounts');
+  });
+
+  for (const role of Object.keys(people)) {
+    await run.check(`${role}: set up the account and sign in`, async () => {
+      people[role] = await run.person(role, people[role]);
+      await people[role].setUp(passwords[role]);
+      await people[role].signIn();
+    });
+  }
+  const { coordinator, supervisor, biller, second, evaluator } = people;
+
+  await run.check('administrator: grant and end case assignments', async () => {
+    const { page } = admin;
+    await page.getByRole('link', { name: 'Case assignments' }).click();
+    await page.getByLabel('Exact case ID').fill('NO-SUCH-CASE');
+    await admin.expecting(refused(403, '/assignments'), () => admin.button('Open case').click());
+    await admin.alert('This case is not available.');
+    await page.getByLabel('Exact case ID').fill('DEMO-001');
+    await admin.button('Open case').click();
+    const coverage = page.locator('[data-access-scope=coordination_assignment]');
+    await coverage.getByLabel('Supervisor').selectOption('DEMO-REVIEWER');
+    await admin.button('Grant access', coverage).click();
+    await admin.sees('Access granted to DEMO-REVIEWER.');
+    await admin.accessible('case assignments');
+    // Access that is no longer needed can be ended, and the page says so.
+    const billing = page.locator('[data-access-scope=billing]');
+    const former = billing.locator('div', { hasText: 'OSC-001' }).filter({ has: admin.button('End access') }).last();
+    await admin.button('End access', former).click();
+    await admin.button('Confirm: end access', billing).click();
+    await admin.sees('Access ended for OSC-001.');
+  });
+
+  await run.check('coordinator: queue, case and a contact with a next action', async () => {
+    const { page } = coordinator;
+    await coordinator.sees('Coordination attention');
+    await coordinator.accessible('coordinator queue');
+    await coordinator.screenshot('coordinator-queue');
+    const link = page.getByRole('link', { name: /^Open case DEMO-001/ }).first();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
+    await coordinator.settled();
+    await coordinator.accessible('coordinator case');
+    await coordinator.screenshot('coordinator-case');
+
+    await coordinator.button('Document contact').click();
+    await coordinator.accessible('contact form');
+    await page.getByLabel('Activity date and time').fill(localInput(60));
+    await page.getByLabel('Fact 1').fill('Synthetic interactive acceptance contact.');
+    await coordinator.button('Save confirmed contact').click();
+    await coordinator.alert('Activity times cannot be in the future.');
+    await page.getByLabel('Activity date and time').fill(localInput(-20));
+    await page.getByLabel('What have you agreed to do?').fill('Send the synthetic checklist');
+    await page.locator('#commitment-due').fill(localInput(24 * 60));
+    await coordinator.button('Save confirmed contact').click();
+    await coordinator.acknowledge();
+    await page.reload();
+    await coordinator.settled();
+    await coordinator.sees('Send the synthetic checklist');
+    assert.equal(await contacts('Synthetic interactive acceptance contact.'), 1);
+  });
+
+  await run.check('coordinator: complete the next action', async () => {
+    const { page } = coordinator;
+    await openTask(coordinator, 'Send the synthetic checklist');
+    await page.getByLabel('Confirmed outcome').fill('Synthetic checklist sent.');
+    await page.getByLabel('Activity date and time').fill(localInput(-1));
+    await coordinator.button('Save completion evidence').click();
+    await coordinator.acknowledge();
+    await page.locator('#closing-evidence').selectOption({ index: 1 });
+    await coordinator.accessible('task completion');
+    await coordinator.button('Close task with selected evidence').click();
+    await coordinator.acknowledge();
+    assert.equal(sql("SELECT count(*) FROM task WHERE kind='coordinator_followup' AND status='closed' AND owner_id='OSC-001' AND created_at>now()-interval '1 hour'"), '1');
+  });
+
+  await run.check('coordinator: record service-start dates and open a first-visit task', async () => {
+    const { page } = coordinator;
+    await coordinator.button('Open staffing work for SVC-DEMO-OT').click();
+    const service = page.locator('#service-SVC-DEMO-OT');
+    await coordinator.button('Record timing evidence', service).click();
+    await service.getByLabel('Reported parent signature date').fill('2026-10-12');
+    await service.getByLabel('Reported written consent date').fill('2026-10-12');
+    await service.getByLabel('Reported projected initiation date').fill('2026-10-26');
+    await service.getByLabel('Device applicability').selectOption('ordinary');
+    await service.getByLabel('Reported source reference').fill('Synthetic plan');
+    await service.getByLabel(/^Report occurrence/).fill(new Date(Date.now() - 60000).toISOString());
+    await service.getByLabel('Actual reported timing facts').fill('Synthetic service-start dates.');
+    await service.getByLabel(/^I confirm these are reported facts/).check();
+    await coordinator.accessible('staffing work');
+    await coordinator.button('Save timing report', service).click();
+    await coordinator.acknowledge();
+    await coordinator.button('Open first-visit task for SVC-DEMO-OT').click();
+    await coordinator.acknowledge();
+    assert.equal(sql("SELECT count(*) FROM task WHERE kind='confirm_first_visit' AND service_id='SVC-DEMO-OT'"), '1');
+  });
+
+  await run.check('coordinator: an interrupted save is recovered once', async () => {
+    const { page } = coordinator;
+    const text = 'Synthetic contact with a lost answer.';
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    await coordinator.button('Document contact').click();
+    await page.getByLabel('Activity date and time').fill(localInput(-5));
+    await page.getByLabel('Fact 1').fill(text);
+    // The service receives and stores the save, but its answer never arrives.
+    await page.route('**/api/workspace/recovery/execute', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Save confirmed contact').click());
+    await coordinator.sees('Submission recovery');
+    await coordinator.accessible('submission recovery');
+    await page.reload();
+    await coordinator.settled();
+    await coordinator.acknowledge();
+    await page.reload();
+    await coordinator.settled();
+    assert.equal(await contacts(text), 1);
+
+    // The other case: the request never reached the service.
+    await coordinator.button('Document contact').click();
+    await page.getByLabel('Activity date and time').fill(localInput(-4));
+    await page.getByLabel('Fact 1').fill('Synthetic contact sent twice.');
+    await page.getByLabel('What have you agreed to do?').fill('Call the synthetic family again');
+    await page.locator('#commitment-due').fill(localInput(48 * 60));
+    await page.route('**/api/workspace/recovery/execute', route => route.abort('connectionreset'), { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Save confirmed contact').click());
+    await coordinator.sees('has not yet been executed');
+    assert.equal(await contacts('Synthetic contact sent twice.'), 0);
+    await coordinator.button('Execute saved submission').click();
+    await coordinator.acknowledge();
+    assert.equal(await contacts('Synthetic contact sent twice.'), 1);
+  });
+
+  await run.check('supervisor: start and end temporary coverage', async () => {
+    const { page } = supervisor;
+    await supervisor.go('/queue');
+    await supervisor.sees('Operational attention');
+    await page.getByLabel('Show only cases needing attention').uncheck();
+    await supervisor.accessible('supervision queue');
+    await supervisor.screenshot('supervisor-queue');
+    await page.locator('tbody[data-case-id=DEMO-001]').getByRole('link').click();
+    await supervisor.settled();
+    await supervisor.accessible('coverage and reassignment');
+    const form = page.locator('form').filter({ has: supervisor.button('Start coverage') });
+    await form.getByRole('combobox', { name: 'Coordinator' }).selectOption('DEMO-COORD-B');
+    await form.getByLabel('Coverage ends').fill(localInput(120));
+    await form.getByLabel('Reason').fill('Synthetic absence');
+    await supervisor.button('Start coverage', form).click();
+    await supervisor.acknowledge();
+    await supervisor.sees('covers 1 task');
+
+    await second.page.getByRole('link', { name: 'Temporary coverage' }).click();
+    await second.settled();
+    await second.button('DEMO-001').click();
+    await second.sees('Selected tasks');
+    await second.accessible('temporary coverage');
+
+    await supervisor.button('End coverage').click();
+    await supervisor.button('Confirm: end coverage now').click();
+    await supervisor.acknowledge();
+    await second.page.reload();
+    await second.sees('You cover no case at the moment.');
+  });
+
+  await run.check('evaluator: queue, evaluation and refused pages', async () => {
+    const { page } = evaluator;
+    await evaluator.go('/queue');
+    await evaluator.sees('No active evaluation assignments.');
+    // No screen grants evaluation access yet, so the operator does it here.
+    sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
+      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      VALUES('AGY-A','M16-EVALUATION','DEMO-001','M16-EVAL','evaluator','evaluation',clock_timestamp(),'DEMO-REVIEWER','M16-FIXTURE',clock_timestamp());`);
+    await evaluator.button('Refresh').click();
+    await page.getByRole('link', { name: 'Open evaluation DEMO-001' }).waitFor();
+    await evaluator.accessible('evaluation queue');
+    await page.getByRole('link', { name: 'Open evaluation DEMO-001' }).click();
+    await page.getByRole('heading', { name: 'Evaluation pathway' }).waitFor();
+    await evaluator.accessible('evaluation');
+    await evaluator.screenshot('evaluator-evaluation');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Evaluation pathway' }).waitFor();
+    await evaluator.expecting(refused(403, '/coordinator'), () => evaluator.go('/cases/DEMO-001/coordinator'));
+    await evaluator.alert('You do not have access to this case.');
+    await evaluator.accessible('refused case');
+    await evaluator.go('/admin/accounts');
+    await evaluator.alert('Administrator access required.');
+  });
+
+  await run.check('billing: submit, deliver, refuse an outdated decision, pay and reconcile', async () => {
+    const { page } = biller;
+    await biller.go('/queue');
+    await biller.sees('Billing lines');
+    await biller.accessible('billing queue');
+    await biller.screenshot('biller-queue');
+    await page.getByRole('link', { name: 'Review billing line DEMO-LINE-001' }).click();
+    await biller.sees('Authorized next action');
+    await biller.accessible('billing line');
+
+    const act = async (action, fill = {}) => {
+      await page.getByRole('combobox', { name: 'Action', exact: true }).selectOption({ label: action });
+      for (const [label, value] of Object.entries(fill)) {
+        if (typeof value === 'number')
+          await page.getByRole('combobox', { name: label, exact: true }).selectOption({ index: value });
+        else await page.getByRole('textbox', { name: label, exact: true }).fill(value);
+      }
+      await biller.button(action).click();
+      await biller.acknowledge();
+      await biller.sees('Authorized next action');
+    };
+    await act('Validate eligibility', { 'Registered evidence': 1 });
+    await act('Review for release', { 'Registered evidence': 1 });
+    await act('Record submission', { 'Registered evidence': 1, 'Submission approval': 1 });
+    await supervisor.go('/queue');
+    await supervisor.page.getByRole('link', { name: 'Review billing of DEMO-001' }).click();
+    await supervisor.settled();
+    await act('Record delivery', { 'Delivery reference': 'M16-DELIVERY', 'Sent to': 'Synthetic payer portal' });
+    await act('Record delivery', { 'Receipt reference': 'M16-RECEIPT' });
+
+    const line = supervisor.page.locator('tbody[data-line-id=DEMO-LINE-001]');
+    const confirmRemittance = async () => {
+      await supervisor.button('Confirm remittance', line).click();
+      await line.getByLabel('Remittance reference').fill('M16-REMITTANCE');
+      await line.getByLabel('Amount paid').fill('38.18');
+      await line.getByLabel('Source reference').fill('Synthetic remittance advice');
+      await supervisor.accessible('billing review');
+      await line.locator('button[type=submit]').click();
+    };
+    // The page is older than the deliveries, so nothing may be saved from it.
+    await supervisor.expecting(refused(409, '/recovery/execute'), confirmRemittance);
+    await supervisor.sees(/Nothing was saved\. The billing line changed/);
+    await supervisor.accessible('refused save');
+    await supervisor.screenshot('supervisor-refused-save');
+    await supervisor.acknowledge(/was not saved\.$/);
+    await supervisor.button('Refresh').click();
+    await line.locator('form').waitFor({ state: 'detached' });
+    await supervisor.settled();
+    await confirmRemittance();
+    await supervisor.acknowledge();
+
+    await biller.button('Refresh workspace').click();
+    await biller.settled();
+    await act('Post payment', { 'Registered evidence': 1 });
+    await act('Reconcile');
+    await page.reload();
+    await biller.sees(/^Reconciled$/);
+  });
+
+  await run.check('emergency access: issue, read and revoke', async () => {
+    const { page } = admin;
+    await admin.go('/admin/emergency');
+    await page.getByLabel('Case reference').fill('DEMO-001');
+    await page.getByLabel('Recipient account ID').fill('DEMO-COORD-B');
+    await page.getByLabel('Justification').fill('Synthetic emergency walkthrough');
+    await admin.button('Issue emergency grant').click();
+    await admin.button('Revoke grant').waitFor();
+    await admin.accessible('emergency grants');
+    await second.page.bringToFront();
+    await second.go('/emergency');
+    await second.button('Open restricted summary').click();
+    await second.sees('Restricted coordination summary');
+    await second.accessible('emergency summary');
+    await admin.button('Revoke grant').click();
+    await admin.button('Confirm revocation').click();
+    await admin.sees('revoked');
+    await second.button('Refresh grants').click();
+    await second.sees('No emergency grants found.');
+  });
+
+  await run.check('every page survives a reload, for the person who uses it', async () => {
+    const pages = [
+      [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency']],
+      [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
+      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review']],
+      [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
+      [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
+    ];
+    await Promise.all(pages.map(async ([person, paths]) => {
+      for (const path of paths) {
+        await person.go(path);
+        await person.button('Sign out').waitFor();
+        assert.equal(new URL(person.page.url()).pathname, path);
+        assert.equal(await person.page.locator('.error-message').count(), 0, `${path} shows an error.`);
+        await person.accessible(path);
+      }
+    }));
+  });
+
+  await run.check('restart: a stopped service is explained and the session survives', async () => {
+    const { page } = coordinator;
+    await coordinator.go('/queue');
+    await run.api.stop();
+    await Promise.all(run.people.filter(person => person !== coordinator).map(person => person.page.goto('about:blank')));
+    await coordinator.expecting(unreachable, () => coordinator.button('Refresh').click());
+    await coordinator.alert(/Unable to load your assigned work/);
+    await coordinator.accessible('service stopped');
+    await coordinator.expecting([], () => run.api.start());
+    await coordinator.button('Try again').first().click();
+    await page.getByRole('heading', { name: 'Your tasks' }).waitFor();
+    await page.reload();
+    await coordinator.settled();
+    await coordinator.sees('Your tasks');
+  });
+
+  await run.check('database unavailable: explained, then recovered', async () => {
+    const { page } = coordinator;
+    await run.api.database.disconnect();
+    await coordinator.expecting(/status of 503 .*\/api\//, () => page.reload());
+    await coordinator.alert('The local database cannot be reached.');
+    await coordinator.accessible('database unavailable');
+    await run.api.database.connect();
+    await coordinator.button('Try again').click();
+    await coordinator.button('Sign out').waitFor();
+    await coordinator.settled();
+    await coordinator.sees('Your tasks');
+  });
+
+  await run.check('session expiry: asks for sign-in and keeps the page', async () => {
+    const { page } = coordinator;
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
+      UPDATE browser_session SET created_at=created_at-interval '40 minutes', last_seen_at=last_seen_at-interval '31 minutes'
+      WHERE actor_id='OSC-001' AND revoked_at IS NULL;`);
+    await coordinator.expecting(refused(401, '/api/workspace/'), () => coordinator.button('Refresh').first().click());
+    await page.getByLabel('Username').waitFor();
+    await coordinator.signIn();
+    assert.equal(new URL(page.url()).pathname, '/cases/DEMO-001/coordinator');
+    await coordinator.sees('Outstanding commitments');
+  });
+
+  await run.check('administrator: a disabled account is signed out and refused', async () => {
+    const { page } = admin;
+    await evaluator.go('/queue');
+    await admin.go('/admin/accounts');
+    await admin.button('Disable', page.locator('tr[data-account=M16-EVAL]')).click();
+    await admin.button('Confirm: disable').click();
+    await admin.sees('m16-evaluator was disabled.');
+    await evaluator.expecting(refused(401, '/api/workspace/'), () => evaluator.button('Refresh').click());
+    await evaluator.page.getByLabel('Username').fill(evaluator.username);
+    await evaluator.page.getByLabel('Password').fill(evaluator.password);
+    await evaluator.expecting(refused(401, '/api/auth/password'), () => evaluator.button('Continue').click());
+    await evaluator.alert('Sign-in failed.');
+    await admin.sees('Administrative history');
+    await admin.signOut();
+  });
+
+  await run.check('the audit chain is still intact', async () => {
+    assert.match(sql("SELECT set_config('eisc.agency_id','AGY-A',false); SELECT eisc_verify_audit_chain();"), /\nt$/);
+  });
+}
+
+function contacts(text) {
+  return Number(sql(`SELECT count(*) FROM event WHERE confirmed_facts::text LIKE '%${text}%'`));
+}
+
+async function openTask(person, title) {
+  const row = person.page.getByRole('table', { name: 'Outstanding commitments' }).locator('tr', { hasText: title });
+  await row.getByRole('button').click();
+  await person.page.locator('#completion-workspace').waitFor();
+}
+
+// Demo Mode, before a reset, after it, and after restoring the backup.
+const demoText = 'Synthetic contact before the reset.';
+
+async function demo(run, phase) {
+  const person = await run.person('demo');
+  const { page } = person;
+  await run.check(`demo ${phase}: open the queue from the database`, async () => {
+    await person.go('/queue');
+    await person.sees('DEMO MODE');
+    await person.sees('Your tasks');
+    assert.equal(await page.title(), 'DEMO | EISC');
+  });
+
+  if (phase === 'before') await run.check('demo before: work in all four queues', async () => {
+    for (const [tab, proof] of [['Evaluation work', 'Packet deadline'], ['Billing work', 'Days not calculated yet'],
+      ['Supervision', 'Operational attention'], ['Coordinator work', 'Your tasks']]) {
+      await person.button(tab).click();
+      await person.sees(proof);
+      await person.accessible(`demo ${tab}`);
+    }
+    await person.go('/cases/DEMO-001/coordinator');
+    await person.button('Document contact').click();
+    await page.getByLabel('Activity date and time').fill(localInput(-5));
+    await page.getByLabel('Fact 1').fill(demoText);
+    await person.button('Save confirmed contact').click();
+    await person.acknowledge();
+    await person.screenshot('demo-case');
+  });
+
+  await run.check(`demo ${phase}: the case shows the right history`, async () => {
+    await person.go('/cases/DEMO-001/coordinator');
+    await person.sees('Latest contacts');
+    const shown = await page.getByRole('table', { name: 'Latest contacts' }).getByText(demoText).count();
+    assert.equal(shown > 0, phase !== 'after-reset');
+  });
+
+  await run.check(`demo ${phase}: sign out and sign in again`, async () => {
+    await person.signOut();
+    await page.getByLabel('Username').fill('demo');
+    await page.getByLabel('Password').fill('demo');
+    await person.button('Continue').click();
+    await person.button('Sign out').waitFor();
+  });
+}
+
+const parts = {
+  'signed-in': signedIn,
+  'demo-before': run => demo(run, 'before'),
+  'demo-after-reset': run => demo(run, 'after-reset'),
+  'demo-after-restore': run => demo(run, 'after-restore')
+};
+assert.ok(parts[part], 'Unknown part.');
+const isDemo = part.startsWith('demo');
+const origin = `${isDemo ? 'http' : 'https'}://127.0.0.1:${port}`;
+
+// Passwords reach the API through its environment, never its command line.
+const api = new Api({
+  origin,
+  args: ['--Agency:Id=AGY-A', '--Features:AiEnabled=false', `--DemoMode=${isDemo}`,
+    '--Api:BindAddress=127.0.0.1', `--Api:Port=${port}`,
+    '--BrowserAuth:Enabled=true', `--BrowserAuth:Origin=${origin}`, '--BrowserAuth:DataMode=synthetic',
+    `--BrowserAuth:KeyPath=${join(work, 'browser.key')}`, `--BrowserAuth:WebRoot=${setting('EISC_INTERACTIVE_WEB_ROOT')}`,
+    ...isDemo ? [] : [`--Api:ServerCertificatePath=${join(work, 'server.pfx')}`,
+      `--Api:ClientBindingsPath=${join(work, 'client-bindings.json')}`]]
+});
+
+const run = new Run(part, api);
+let failure;
+try {
+  await run.open();
+  await parts[part](run);
+} catch (error) { failure = error; }
+const passed = await run.finish(failure);
+if (passed) console.log(`M16_${part.toUpperCase().replaceAll('-', '_')}_PASS: ${run.checked.size} screens checked for accessibility`);
+process.exit(passed ? 0 : 1);

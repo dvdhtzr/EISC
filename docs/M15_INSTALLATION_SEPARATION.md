@@ -38,7 +38,8 @@ In addition to the Demo Mode rules in the
   request used HTTPS or came from another host.
 
 If PostgreSQL is not running yet, the API starts but answers `database_unavailable`. It
-checks the profile once PostgreSQL answers, and stops if the profile is wrong.
+checks the profile once PostgreSQL answers, and stops if the profile is wrong. Since
+[M16](M16_INTERACTIVE_ACCEPTANCE.md) it gives the same answer when PostgreSQL stops later.
 
 ## Demo Mode in the browser
 

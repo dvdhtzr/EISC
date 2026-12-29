@@ -687,7 +687,6 @@ button.queue-metric:hover {
   font-size: .75rem;
   margin-bottom: 4px;
 }
-.case-breadcrumb a { text-decoration: none; }
 
 .next-action {
   display: flex;
@@ -744,6 +743,7 @@ button.queue-metric:hover {
 .data-table .expanded-cell { background: #f8fafb; }
 
 .link-button {
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -753,6 +753,11 @@ button.queue-metric:hover {
   text-decoration: underline;
 }
 .link-button + .link-button { margin-left: 10px; }
+/* The button is taller than a line of text, so it takes the place of the cell's
+   padding. That keeps rows dense and its text level with the rest of the row. */
+@media (min-width: 761px) {
+  .data-table td:has(> .link-button:first-child) { padding-block: 0; }
+}
 
 .attention-item {
   display: block;
@@ -795,8 +800,11 @@ button.queue-metric:hover {
   color: var(--accent);
   font-weight: 600;
   padding: 2px 0;
+  min-height: 24px;
 }
 .workspace-main details p { margin: 3px 0; }
+/* Long references must not make a narrow page scroll sideways. */
+.workspace-main p { overflow-wrap: anywhere; }
 
 .operational-form {
   max-width: 1100px;

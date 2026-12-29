@@ -62,6 +62,7 @@ web/node_modules/
 web/dist/
 web/*.tsbuildinfo
 tests/browser/node_modules/
+tests/interactive/node_modules/
 deploy/certs/
 deploy/local-runtime/
 deploy/windows-native/runtime/
