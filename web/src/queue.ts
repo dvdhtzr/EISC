@@ -17,6 +17,7 @@ export interface QueueTask {
   status: string;
   priority: 'overdue' | 'due_soon' | 'upcoming'
     | 'completed' | 'review';
+  commitment: string | null;
 }
 
 export interface QueueAttention {
@@ -57,6 +58,12 @@ export function taskLabel(kind: string): string {
   };
 
   return labels[kind] ?? humanize(kind);
+}
+
+export function deadlineLabel(basis: string): string {
+  if (basis.startsWith('event_commitment:')) return 'Agreed during a recorded contact';
+  const policy = /^policy:([^:]+):/.exec(basis);
+  return policy ? `Deadline set by policy ${policy[1]}` : humanize(basis);
 }
 
 export function humanize(value: string): string {

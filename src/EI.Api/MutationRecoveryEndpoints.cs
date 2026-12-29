@@ -211,6 +211,10 @@ internal static class MutationRecoveryEndpoints
                     coordinator,context,write,caseId,segments[6],
                     Body<CaseClosingBody>(entry),ct);
 
+            if (segments.Length==6 && segments[5]=="health-followup")
+                return Results.Ok(await coordinator.AssignHealthFollowupAsync(context,
+                    new StageTaskCommand(caseId,write.IdempotencyKey,write.ExpectedVersion),ct));
+
             if (segments[5]=="contacts")
                 return await CoordinatorBrowserEndpoints.ContactAsync(
                     coordinator,context,write,caseId,
@@ -237,6 +241,10 @@ internal static class MutationRecoveryEndpoints
         catch (UnauthorizedAccessException)
         {
             return Results.StatusCode(403);
+        }
+        catch (OperationConflictException e)
+        {
+            return Results.Conflict(new { code=e.Code });
         }
         catch (InvalidOperationException)
         {

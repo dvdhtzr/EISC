@@ -7,7 +7,7 @@ import {
   EmptyState, LoadingState, ErrorState
 } from '../WorkspaceComponents';
 import {
-  readQueue, taskLabel, humanize,
+  readQueue, taskLabel, humanize, deadlineLabel,
   formatDeadline, casePath
 } from '../queue';
 import type { QueueSnapshot, QueueTask, QueueAttention } from '../queue';
@@ -332,7 +332,8 @@ export default function Queue() {
                     {visible.map(task => (
                       <tr key={task.taskId}>
                         <td>
-                          <strong>{taskLabel(task.kind)}</strong>
+                          <strong>{task.commitment ?? taskLabel(task.kind)}</strong>
+                          {task.commitment && <small>{taskLabel(task.kind)}</small>}
                           {task.serviceId && (
                             <small>{task.serviceId}</small>
                           )}
@@ -348,7 +349,7 @@ export default function Queue() {
                           <time dateTime={task.dueAt}>
                             {formatDeadline(task.dueAt, snapshot.timeZone)}
                           </time>
-                          <small>{humanize(task.deadlineBasis)}</small>
+                          <small>{deadlineLabel(task.deadlineBasis)}</small>
                         </td>
                         <td>
                           <span className={`task-status ${task.priority}`}>
@@ -358,7 +359,7 @@ export default function Queue() {
                         <td>
                           <Link className="queue-action"
                             to={casePath(task.caseId)}
-                            aria-label={`Open case ${task.caseId} for ${taskLabel(task.kind)}`}>
+                            aria-label={`Open case ${task.caseId} for ${task.commitment ?? taskLabel(task.kind)}`}>
                             Open case
                           </Link>
                         </td>

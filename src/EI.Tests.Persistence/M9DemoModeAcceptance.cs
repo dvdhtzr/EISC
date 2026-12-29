@@ -125,6 +125,22 @@ internal static partial class Program
                     "Inactive demo account was not explained.");
             }
 
+            string? sliceCsrf = null;
+
+            async Task<(HttpStatusCode Status, JsonElement Body)> SliceSend(
+                HttpMethod method, string path, object? body,
+                (string Key, string Version)? write)
+            {
+                sliceCsrf ??= (await Send(HttpMethod.Get, sessionPath))
+                    .Body.GetProperty("csrfToken").GetString();
+
+                return await Send(method, path, body,
+                    method == HttpMethod.Post ? sliceCsrf : null, write);
+            }
+
+            await VerifyM12MissingHealthEvidenceAsync(admin,
+                (method, path, body, write) => SliceSend(method, path, body, write));
+
             // The second pass records the eligibility review of the line
             // calculated in the first, and proves both steps can repeat.
             var preparation = string.Join('\n',
@@ -260,21 +276,8 @@ internal static partial class Program
                 }
             }
 
-            foreach (var (task, evidence) in new[]
-            {
-                ("TASK-SPCH-FIRST", "DEMO-SPEECH-FIRST"),
-                ("TASK-HEALTH", "DEMO-HEALTH-RECEIVED")
-            })
-                await Save(
-                    $"/api/workspace/cases/{CaseId}/tasks/{task}/close",
-                    "1", new { evidenceEventId = evidence });
-
-            Check(await Count(admin, """
-                SELECT count(*) FROM task
-                WHERE id IN ('TASK-SPCH-FIRST','TASK-HEALTH')
-                  AND status = 'closed'
-                """) == 2,
-                "Seeded demo tasks were not closed.");
+            await VerifyM12CoordinatorSliceAsync(admin,
+                (method, path, body, write) => SliceSend(method, path, body, write));
 
             var billing = await Send(
                 HttpMethod.Get, "/api/workspace/billing/lines");

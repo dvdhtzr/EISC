@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { workspacePath } from './coordinator';
 import type { CaseTask, CaseEvent, IntakeCompletionItem } from './coordinator';
-import { formatDeadline, humanize, taskLabel } from './queue';
+import { rejectionMessage } from './rejections';
+import { formatDeadline, humanize } from './queue';
 import { Notice } from './WorkspaceComponents';
 
 interface PendingWrite {
@@ -22,6 +23,7 @@ interface Props {
   actorId: string;
   csrf: string;
   task: CaseTask;
+  title: string;
   events: CaseEvent[];
   timeZone: string;
   intakeCompletion?: IntakeCompletionItem[] | null;
@@ -48,7 +50,7 @@ export function canCompleteTask(
 }
 
 export default function TaskCompletion({
-  caseId, actorId, csrf, task, events, timeZone, intakeCompletion,
+  caseId, actorId, csrf, task, title, events, timeZone, intakeCompletion,
   onPendingChange, onSessionExpired, onSaved
 }: Props) {
   const [text, setText] = useState('');
@@ -150,11 +152,7 @@ export default function TaskCompletion({
         if (failure.status === 401) {
           onSessionExpired();
         } else {
-          setError(failure.status === 409
-            ? 'The task or evidence did not meet the current requirements. Refresh and review the records.'
-            : failure.status === 403
-              ? 'The required assignment or evidence authorization is missing.'
-              : 'The request was rejected. Review your entries.');
+          setError(rejectionMessage(failure));
         }
       } else {
         setError('The outcome is uncertain. Retry the same request before submitting another operation.');
@@ -205,7 +203,7 @@ export default function TaskCompletion({
 
   return (
     <div className="task-completion">
-      <h3>{taskLabel(task.kind)}</h3>
+      <h3>{title}</h3>
       <p className="muted">
         Due {formatDeadline(task.dueAt, timeZone)}
       </p>

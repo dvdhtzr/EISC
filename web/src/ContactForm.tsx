@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { ApiError, browserRequest, recoveryAcknowledged } from './auth';
 import { workspacePath } from './coordinator';
 import type { CaseEvent, Fact, PaponeContent } from './coordinator';
+import { rejectionMessage } from './rejections';
 import { emptyPapone, PaponeFields } from './Papone';
 
 const activities = [
@@ -90,7 +91,7 @@ export default function ContactForm({
 
   const noConversation = ['contact_attempt','voicemail','filing'].includes(activities[activity][0]);
   const allowsFollowup = !correction && [
-    'service_coordination', 'voicemail', 'contact_attempt'
+    'service_coordination', 'staffing_call', 'voicemail', 'contact_attempt'
   ].includes(activities[activity][0]);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -154,11 +155,7 @@ export default function ContactForm({
         if (failure.status === 401) {
           onSessionExpired();
         } else {
-          setError(failure.status === 403
-            ? 'This operation is not authorized.'
-            : failure.status === 409
-              ? 'The service rejected this operation because of a conflict.'
-              : 'The service rejected the request. Review your entries and retry.');
+          setError(rejectionMessage(failure));
         }
       } else {
         setError('Save could not be confirmed. Retry the same submission. Do not create another contact until the outcome is known.');
@@ -190,6 +187,15 @@ export default function ContactForm({
         throw new Error(
           'An unanswered call must contain coordinator-reported facts.'
         );
+
+      if (!correction) {
+        if ([effective, start, end].some(value => value && Date.parse(value) > Date.now()))
+          throw new Error('Activity times cannot be in the future.');
+        if (start && end && Date.parse(end) <= Date.parse(start))
+          throw new Error('The end time must follow the start time.');
+        if (!papone.participantId && confirmed.some(fact => fact.attributedTo !== 'osc'))
+          throw new Error('Select the actual participant who reported each parent or staffer fact.');
+      }
 
       if (isAttempt && !correction && (!commitment.trim() || !due))
         throw new Error('Enter the retry action and deadline.');
@@ -432,7 +438,7 @@ export default function ContactForm({
         <fieldset disabled={busy || pending !== null}>
           <legend>{isAttempt
             ? 'Retry commitment (required)'
-            : 'Follow-up commitment (optional)'}</legend>
+            : 'Next action (optional)'}</legend>
           <label htmlFor="commitment">What have you agreed to do?</label>
           <textarea id="commitment" rows={3} maxLength={4000}
             required={isAttempt} value={commitment}

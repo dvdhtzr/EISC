@@ -16,7 +16,8 @@ public sealed record QueueTask(
     DateTimeOffset DueAt,
     string DeadlineBasis,
     string Status,
-    string Priority);
+    string Priority,
+    string? Commitment = null);
 
 public sealed record CoordinatorQueueSnapshot(
     DateTimeOffset KnownAt,
@@ -101,6 +102,9 @@ public sealed partial class ScopedEventRepository
             })
             .ToArrayAsync(ct);
 
+        var commitments = await ReadCommitmentsAsync(
+            db, rows.Select(t => t.DeadlineBasis), ct);
+
         // Operational presentation priority only.
         // No statutory deadline or business-rule calculation
         // is changed by this categorization.
@@ -120,7 +124,8 @@ public sealed partial class ScopedEventRepository
                         ? "overdue"
                         : t.DueAt <= now.AddHours(48)
                             ? "due_soon"
-                            : "upcoming"))
+                            : "upcoming",
+            commitments.GetValueOrDefault(t.DeadlineBasis)))
             .ToArray();
 
         var timezone = await db.Agencies

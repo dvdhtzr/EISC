@@ -1,8 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError, browserRequest, demoSetupMessage, recoveryPath,
-  recoveryChanged, recoveryAcknowledged, isDelegatedReportPath, isDelegatedHandoffPath, isDelegatedFollowupPath } from './auth';
+  recoveryChanged, recoveryAcknowledged, isDelegatedReportPath, isDelegatedHandoffPath, isDelegatedFollowupPath, rejectionCode } from './auth';
 import type { Session, RecoveryEntry, RecoverySnapshot } from './auth';
+import { rejectionReason } from './rejections';
+
+function operationLabel(path: string) {
+  if (isDelegatedReportPath(path)) return 'Delegated activity report';
+  if (isDelegatedHandoffPath(path)) return 'Primary delegated report handoff';
+  if (isDelegatedFollowupPath(path)) return 'Primary follow-up evidence';
+  if (path.endsWith('/closing/plan')) return 'Transition plan';
+  if (path.endsWith('/closing/notification')) return 'School district notification';
+  if (path.endsWith('/closing/closure')) return 'Case closure';
+  if (path.endsWith('/evaluation/complete'))
+    return 'Evaluation follow-up completion';
+  if (path.endsWith('/evaluation/claim'))
+    return 'Evaluation follow-up responsibility';
+  if (path.endsWith('/health-followup')) return 'Health-evidence follow-up';
+  if (path.endsWith('/staffing/preferences')) return 'Family staffing preferences';
+  if (path.endsWith('/staffing/report')) return 'Reported staffing activity';
+  if (path.endsWith('/staffing/delivery')) return 'Reported service delivery activity';
+  if (path.endsWith('/staffing/timing')) return 'Reported service-start timing';
+  if (path.endsWith('/staffing/outreach')) return 'Reported generic capacity outreach';
+  if (path.endsWith('/staffing/monitoring'))
+    return 'Monthly family monitoring report';
+  if (path.endsWith('/contacts')) return 'Contact documentation';
+  if (path.endsWith('/completion-evidence')) return 'Task completion evidence';
+  if (path.endsWith('/close')) return 'Task closure';
+  if (path.endsWith('/correct')) return 'Financial correction';
+  return 'Billing review';
+}
 
 interface Props {
   session: Session;
@@ -70,7 +97,11 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
           ? 'Delegated report recorded for primary coordinator review. Coverage and task ownership are unchanged.'
           : isDelegatedHandoffPath(old.path) && old.state === 'confirmed'
             ? 'Primary handoff recorded. Review the report disposition; the original task is unchanged.'
-            : 'Recovery cleared. Review the current workspace records.');
+            : old.state === 'confirmed'
+              ? `${operationLabel(old.path)} saved.`
+              : old.state === 'rejected'
+                ? `${operationLabel(old.path)} was not saved.`
+                : 'Recovery cleared. Review the current workspace records.');
       }
 
       previous.current = next;
@@ -152,31 +183,6 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
   const blocked = entry !== null || Boolean(error);
   const settled = entry?.state === 'confirmed' || entry?.state === 'rejected';
 
-  function operationLabel(path: string) {
-    if (isDelegatedReportPath(path)) return 'Delegated activity report';
-    if (isDelegatedHandoffPath(path)) return 'Primary delegated report handoff';
-    if (isDelegatedFollowupPath(path)) return 'Primary follow-up evidence';
-    if (path.endsWith('/closing/plan')) return 'Transition plan';
-    if (path.endsWith('/closing/notification')) return 'School district notification';
-    if (path.endsWith('/closing/closure')) return 'Case closure';
-    if (path.endsWith('/evaluation/complete'))
-      return 'Evaluation follow-up completion';
-    if (path.endsWith('/evaluation/claim'))
-      return 'Evaluation follow-up responsibility';
-    if (path.endsWith('/staffing/preferences')) return 'Family staffing preferences';
-    if (path.endsWith('/staffing/report')) return 'Reported staffing activity';
-    if (path.endsWith('/staffing/delivery')) return 'Reported service delivery activity';
-    if (path.endsWith('/staffing/timing')) return 'Reported service-start timing';
-    if (path.endsWith('/staffing/outreach')) return 'Reported generic capacity outreach';
-    if (path.endsWith('/staffing/monitoring'))
-      return 'Monthly family monitoring report';
-    if (path.endsWith('/contacts')) return 'Contact documentation';
-    if (path.endsWith('/completion-evidence')) return 'Task completion evidence';
-    if (path.endsWith('/close')) return 'Task closure';
-    if (path.endsWith('/correct')) return 'Financial correction';
-    return 'Billing review';
-  }
-
   return <>
     {notice && <p role="status">{notice}</p>}
 
@@ -213,8 +219,8 @@ function RecoveryPanel({ session, onSessionExpired, children }: Props) {
       </p>}
 
       {entry.state === 'rejected' && <p>
-        The server recorded a rejection. Review your original entries
-        and the current records before making another submission.
+        Nothing was saved. {rejectionReason(rejectionCode(entry.requestKey))
+          ?? 'Review your original entries and the current records before making another submission.'}
       </p>}
 
       <div className="action-row">

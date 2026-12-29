@@ -112,6 +112,14 @@ export interface RecoveryEntry {
   createdAt: string;
 }
 
+// The recovery record keeps only the status of a rejection. The reason is
+// remembered here until the coordinator acknowledges it.
+let lastRejection: { key: string; code: string } | null = null;
+
+export function rejectionCode(requestKey: string): string | null {
+  return lastRejection?.key === requestKey ? lastRejection.code : null;
+}
+
 export interface RecoverySnapshot {
   pending: RecoveryEntry | null;
 }
@@ -133,7 +141,7 @@ export function isDelegatedFollowupPath(path: string): boolean {
 
 export function isRecoverableMutation(path: string): boolean {
   return isDelegatedReportPath(path) || isDelegatedHandoffPath(path) || isDelegatedFollowupPath(path)
-    || /^\/api\/workspace\/cases\/[^/]+\/(contacts|referral-exception|referral-exception-source)$/.test(path)
+    || /^\/api\/workspace\/cases\/[^/]+\/(contacts|health-followup|referral-exception|referral-exception-source)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/closing\/(plan|notification|closure)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/evaluation\/(claim|complete)$/.test(path)
     || /^\/api\/workspace\/cases\/[^/]+\/services\/[^/]+\/staffing\/(preferences|report|delivery|timing|outreach)$/.test(path)
@@ -180,6 +188,11 @@ export async function browserRequest<T>(
       method: 'POST', csrf: options.csrf, write,
       signal: options.signal
     });
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.code) {
+      lastRejection = { key: write.key, code: failure.code };
+    }
+    throw failure;
   } finally {
     window.dispatchEvent(new Event(recoveryChanged));
   }

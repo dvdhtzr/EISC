@@ -141,7 +141,8 @@ public sealed partial class ScopedEventRepository
         // Replay must be resolved before checking whether
         // the current case permits new operational writes.
         if (row.Status != "open")
-            throw new InvalidOperationException(
+            throw new OperationConflictException(
+                "case_closed",
                 "Closed case does not accept new task schedules.");
 
         if (command.ExpectedVersion != "0")
@@ -157,7 +158,8 @@ public sealed partial class ScopedEventRepository
                       AND operation = {operation}
                 ) AS "Value"
                 """).SingleAsync(ct))
-            throw new InvalidOperationException(
+            throw new OperationConflictException(
+                "followup_already_assigned",
                 "Stage task schedule already established.");
 
         var record = new CaseRecord(
@@ -223,7 +225,8 @@ public sealed partial class ScopedEventRepository
                     identity.ActorId);
 
             if (!decision.Blocked)
-                throw new InvalidOperationException(
+                throw new OperationConflictException(
+                    "health_evidence_already_verified",
                     "Signed health evidence already sufficient.");
 
             var policyKnownAt = await ReferralClockKnownAtAsync(db, record.Id, record.Stamp.CreatedAt, now, ct);
