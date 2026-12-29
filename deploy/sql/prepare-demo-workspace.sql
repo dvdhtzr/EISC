@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
--- Demo Mode only. Extends the DEMO-001 seed so that the coordinator, billing
--- and supervision screens have authorized synthetic work. Safe to run again: the
+-- Demo Mode only. Extends the DEMO-001 seed so that the coordinator, billing,
+-- evaluation and supervision screens have authorized synthetic work. Safe to run again: the
 -- initializer runs it before and after calculating the demo billing line.
 --
 -- DEMO-001.sql stays unchanged because the acceptance suites assert its exact
@@ -19,17 +19,17 @@ BEGIN
 
     PERFORM set_config('eisc.agency_id', 'AGY-A', true);
 
-    -- One demo identity works all three queues.
+    -- One demo identity works all four queues.
     UPDATE user_account
     SET disabled_at = NULL,
         argon2_hash = 'DEMO-MODE-NO-SIGN-IN',
         totp_secret = 'DEMO-MODE-NO-SIGN-IN',
-        roles = ARRAY['coordinator','supervisor','biller']
+        roles = ARRAY['coordinator','supervisor','biller','evaluator']
     WHERE agency_id = 'AGY-A'
       AND id = 'OSC-001'
       AND created_by = 'SYNTHETIC-SEED'
       AND (disabled_at IS NOT NULL
-           OR NOT roles @> ARRAY['coordinator','supervisor','biller']);
+           OR NOT roles @> ARRAY['coordinator','supervisor','biller','evaluator']);
 
     IF NOT EXISTS (
         SELECT 1 FROM user_account
@@ -225,6 +225,83 @@ BEGIN
            source_blob_id,id,'DEMO-REVIEWER','DEMO-REVIEWER',known_at
     FROM event
     WHERE agency_id = 'AGY-A' AND id = 'CPSE-OPTOUT';
+END;
+$$;
+
+-- Evaluation, first-visit and supervision work. A supervisor cannot decide on a
+-- case they coordinate, so DEMO-002 belongs to another coordinator, and a second
+-- one can cover it or take it over. Neither account can sign in.
+DO $$
+DECLARE
+    known_at timestamptz := clock_timestamp();
+BEGIN
+    PERFORM set_config('eisc.agency_id', 'AGY-A', true);
+
+    IF EXISTS (SELECT 1 FROM "case"
+               WHERE agency_id = 'AGY-A' AND id = 'DEMO-002') THEN
+        RETURN;
+    END IF;
+
+    -- Its first-visit task is opened from the screen, after the service-start
+    -- dates are recorded.
+    INSERT INTO service
+        (agency_id,id,case_id,plan_id,plan_version,discipline,frequency,
+         duration_minutes,mode,location,status,created_by,created_at)
+    SELECT agency_id,'SVC-DEMO-OT',case_id,plan_id,plan_version,
+           'occupational_therapy',frequency,duration_minutes,mode,location,
+           'accepted_no_first_visit','DEMO-SEED',known_at
+    FROM service
+    WHERE agency_id = 'AGY-A' AND id = 'SVC-SPCH-001';
+
+    INSERT INTO person
+        (agency_id,id,kind,verified_identity,display_name,birth_date,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','PERSON-DEMO-COORD-A','staff',true,
+         'Synthetic Coordinator A',NULL,'DEMO-SEED',known_at),
+        ('AGY-A','PERSON-DEMO-COORD-B','staff',true,
+         'Synthetic Coordinator B',NULL,'DEMO-SEED',known_at),
+        ('AGY-A','CHD-DEMO-002','child',true,
+         'Synthetic Child Two','2025-03-01','DEMO-SEED',known_at);
+
+    INSERT INTO user_account
+        (agency_id,id,person_id,username,roles,argon2_hash,totp_secret,
+         created_by,created_at)
+    SELECT 'AGY-A','DEMO-COORD-' || letter,'PERSON-DEMO-COORD-' || letter,
+           'demo-coordinator-' || lower(letter),ARRAY['coordinator'],
+           'DEMO-MODE-NO-SIGN-IN','DEMO-MODE-NO-SIGN-IN','DEMO-SEED',known_at
+    FROM (VALUES ('A'),('B')) AS accounts(letter);
+
+    INSERT INTO "case"
+        (agency_id,id,child_id,referral_date,assigned_coordinator_id,status,
+         created_by,created_at)
+    VALUES
+        ('AGY-A','DEMO-002','CHD-DEMO-002',(known_at - interval '20 days')::date,
+         'DEMO-COORD-A','open','DEMO-SEED',known_at);
+
+    INSERT INTO assignment
+        (agency_id,id,case_id,agency_user_id,role,scope,"start",
+         approver_id,created_by,created_at)
+    SELECT 'AGY-A','DEMO-ASGN-' || case_id || '-' || upper(scope) || '-' || role,
+           case_id,actor,role,scope,known_at,'DEMO-REVIEWER','DEMO-SEED',known_at
+    FROM (VALUES
+        ('DEMO-001','OSC-001','evaluator','evaluation'),
+        ('DEMO-002','DEMO-COORD-A','coordinator','events'),
+        ('DEMO-002','DEMO-COORD-A','coordinator','intake'),
+        ('DEMO-002','OSC-001','supervisor','coordination_assignment')
+    ) AS scopes(case_id,actor,role,scope);
+
+    INSERT INTO task
+        (agency_id,id,case_id,kind,owner_id,due_at,deadline_basis,status,
+         created_by,created_at)
+    SELECT 'AGY-A','TASK-DEMO-002-' || label,'DEMO-002',kind,'DEMO-COORD-A',
+           date_trunc('hour',known_at) + due,'synthetic_followup','open',
+           'DEMO-SEED',known_at
+    FROM (VALUES
+        ('CONTACT','initial_contact',interval '-1 day'),
+        ('APPOINTMENT','initial_appointment',interval '2 days'),
+        ('DAY45','referral_day_45',interval '24 days')
+    ) AS tasks(label,kind,due);
 END;
 $$;
 

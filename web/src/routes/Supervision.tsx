@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
+import { deadlineLabel } from '../queue';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Task = {taskId:string;kind:string;recordedOwnerId:string;dueAt:string;
-  deadlineBasis:string;overdue:boolean;blocked:boolean};
+  deadlineBasis:string;overdue:boolean;blocked:boolean;serviceId:string|null};
 type Case = {caseId:string;referralDate:string;primaryId:string|null;
   assignmentStatus:'assigned'|'unassigned'|'blocked';tasks:Task[]};
 type Snapshot = {knownAt:string;timeZone:string;cases:Case[]};
 const labels:Record<string,string> = {
   initial_contact:'Initial family contact',initial_appointment:'Initial appointment',
-  referral_day_45:'Day-45 follow-up',coordinator_followup:'Coordinator follow-up'
+  referral_day_45:'Day-45 follow-up',coordinator_followup:'Coordinator follow-up',
+  confirm_first_visit:'Confirm first visit'
 };
 
 export default function Supervision() {
@@ -53,20 +55,38 @@ export default function Supervision() {
       </Panel>
       {cases.length===0&&<EmptyState message="No currently authorized supervision cases."/>}
       {cases.length>0&&attentionOnly&&attention.length===0&&<EmptyState message="No assignment or deadline attention identified."/>}
-      {(attentionOnly?attention:cases).map(c=><Panel key={c.caseId} title={'Case '+c.caseId}>
-        <p>Original referral: {c.referralDate}</p>
-        {c.assignmentStatus==='unassigned'?<p role="status">Unassigned primary coordinator</p>:
-          <p>Primary: {c.primaryId} {c.assignmentStatus==='blocked'&&<strong> — Assignment blocked</strong>}</p>}
-        {c.tasks.length===0?<p>No open coordination tasks in this view.</p>:<ul>
-          {c.tasks.map(t=><li key={t.taskId} className="commitment-row">
-            <strong>{labels[t.kind]??t.kind}</strong>
-            <p>Task reference: {t.taskId}</p>
-            <p>Recorded owner: {t.recordedOwnerId} | Due: {format(t.dueAt)}</p>
-            <p>{t.deadlineBasis}</p>
-            {t.overdue&&<strong>Overdue </strong>}{t.blocked&&<strong>Blocked — review assignment</strong>}
-          </li>)}
-        </ul>}
-      </Panel>)}
+      {(attentionOnly?attention:cases).length>0&&<Panel title="Cases"><div className="queue-table-wrap">
+        <table className="queue-table data-table" aria-label="Supervised cases">
+          <thead><tr>
+            <th scope="col">Case</th><th scope="col">Primary coordinator</th><th scope="col">Task</th>
+            <th scope="col">Due</th><th scope="col">Recorded owner</th><th scope="col">Status</th>
+          </tr></thead>
+          {(attentionOnly?attention:cases).map(c=><tbody key={c.caseId} data-case-id={c.caseId}>
+            {(c.tasks.length?c.tasks:[null]).map((t,index)=><tr key={t?.taskId??'none'}>
+              {index===0&&<>
+                <td data-label="Case" rowSpan={c.tasks.length||1}>
+                  <Link to={`/cases/${encodeURIComponent(c.caseId)}/supervision`}>{c.caseId}</Link>
+                  <small>Referral {c.referralDate}</small>
+                </td>
+                <td data-label="Primary" rowSpan={c.tasks.length||1}>
+                  {c.primaryId??<span className="attention-item">Unassigned primary coordinator</span>}
+                  {c.assignmentStatus==='blocked'&&<span className="attention-item">Assignment blocked</span>}
+                </td>
+              </>}
+              {t?<>
+                <td data-label="Task"><strong>{labels[t.kind]??t.kind}</strong><small>{t.serviceId??t.taskId}</small></td>
+                <td data-label="Due" className="nowrap">{format(t.dueAt)}<small>{deadlineLabel(t.deadlineBasis)}</small></td>
+                <td data-label="Owner">{t.recordedOwnerId}</td>
+                <td data-label="Status">
+                  {t.overdue&&<span className="task-status overdue">Overdue</span>}
+                  {t.blocked&&<span className="attention-item">Blocked: review assignment</span>}
+                  {!t.overdue&&!t.blocked&&'On time'}
+                </td>
+              </>:<td colSpan={4} className="muted">No open coordination tasks in this view.</td>}
+            </tr>)}
+          </tbody>)}
+        </table>
+      </div></Panel>}
     </>}
   </>;
 }

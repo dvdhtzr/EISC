@@ -52,6 +52,8 @@ Complete evaluation packet review, evidence holds, staffing outreach, first-visi
 
 Role-specific views and cross-role handoffs must be persisted, authorized, and auditable.
 
+Implementation: [M13_SUPERVISION_SLICE.md](M13_SUPERVISION_SLICE.md).
+
 ## M14 - Billing and reconciliation workflow
 
 Complete synthetic financial operations: billable-event review, candidate units, hold/release, submission records, remittance, corrections, reversals, retransmission handling, reconciliation, and audit/export linkage.

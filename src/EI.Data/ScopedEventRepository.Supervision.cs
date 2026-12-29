@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EI.Data;
 
 public sealed record SupervisionTask(string TaskId,string Kind,string RecordedOwnerId,
-    DateTimeOffset DueAt,string DeadlineBasis,bool Overdue,bool Blocked);
+    DateTimeOffset DueAt,string DeadlineBasis,bool Overdue,bool Blocked,string? ServiceId);
 public sealed record SupervisionCase(string CaseId,DateOnly ReferralDate,string? PrimaryId,
     string AssignmentStatus,SupervisionTask[] Tasks);
 public sealed record SupervisionSnapshot(DateTimeOffset KnownAt,string TimeZone,SupervisionCase[] Cases);
@@ -39,20 +39,21 @@ public sealed partial class ScopedEventRepository
                     a.Start<=now && (a.End==null || a.End>now))
         }).ToArrayAsync(ct);
         var tasks=await db.Tasks.AsNoTracking().Where(t=>t.Status=="open" && t.CreatedAt<=now &&
-            t.ServiceId==null && (t.Kind=="initial_contact" || t.Kind=="initial_appointment" ||
-            t.Kind=="referral_day_45" || t.Kind=="coordinator_followup") &&
+            (t.Kind=="confirm_first_visit" || t.ServiceId==null && (t.Kind=="initial_contact" || t.Kind=="initial_appointment" ||
+            t.Kind=="referral_day_45" || t.Kind=="coordinator_followup")) &&
             assigned.Any(c=>c.Id==t.CaseId))
             .OrderBy(t=>t.DueAt).ThenBy(t=>t.Id).Select(t=>new {
-                t.CaseId,t.Id,t.Kind,t.OwnerId,t.DueAt,t.DeadlineBasis,
+                t.CaseId,t.Id,t.Kind,t.ServiceId,t.OwnerId,t.DueAt,t.DeadlineBasis,
                 HasScope=db.Assignments.Any(a=>a.CaseId==t.CaseId && a.AgencyUserId==t.OwnerId &&
-                    a.Role=="coordinator" && a.Scope==(t.Kind=="coordinator_followup"?"events":"intake") &&
+                    a.Role=="coordinator" && a.Scope==(t.Kind=="coordinator_followup"?"events":
+                        t.Kind=="confirm_first_visit"?"staffing":"intake") &&
                     a.CreatedAt<=now && a.Start<=now && (a.End==null || a.End>now))
             }).ToArrayAsync(ct);
         var rows=cases.Select(c=>new SupervisionCase(c.CaseId,c.ReferralDate,c.PrimaryId,
             c.PrimaryId==null?"unassigned":c.Authorized?"assigned":"blocked",
             tasks.Where(t=>t.CaseId==c.CaseId).Select(t=>new SupervisionTask(t.Id,t.Kind,t.OwnerId,
                 t.DueAt,t.DeadlineBasis,t.DueAt<=now,
-                !c.Authorized || t.OwnerId!=c.PrimaryId || !t.HasScope)).ToArray())).ToArray();
+                !c.Authorized || t.OwnerId!=c.PrimaryId || !t.HasScope,t.ServiceId)).ToArray())).ToArray();
         var zone=await db.Agencies.AsNoTracking().Where(a=>a.Id==identity.AgencyId)
             .Select(a=>a.IanaTz).SingleAsync(ct);
         AddAudit(db,identity,"supervision_queue_read","agency",identity.AgencyId,

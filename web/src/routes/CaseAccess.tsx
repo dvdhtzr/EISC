@@ -5,7 +5,7 @@ import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
 
-type Scope = 'transition' | 'staffing' | 'documents_review';
+type Scope = 'transition' | 'staffing' | 'documents_review' | 'coordination_assignment';
 
 interface Access {
   caseId: string;
@@ -22,7 +22,9 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
   { scope: 'staffing', title: 'Staffing',
     purpose: 'Lets the case\'s coordinator work on staffing and close first-visit tasks.' },
   { scope: 'documents_review', title: 'Evidence review',
-    purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' }
+    purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' },
+  { scope: 'coordination_assignment', title: 'Coverage and reassignment',
+    purpose: 'Lets a supervisor see this case in the supervision queue, start or end temporary coverage, and reassign the case.' }
 ];
 
 export default function CaseAccess() {
@@ -40,7 +42,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
 }) {
   const [caseId, setCaseId] = useState('');
   const [access, setAccess] = useState<Access | null>(null);
-  const [reviewer, setReviewer] = useState('');
+  const [selected, setSelected] = useState<Partial<Record<Scope, string>>>({});
   const [ending, setEnding] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -61,7 +63,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
         ? { method: 'POST', csrf: session.csrfToken, body } : {}));
       setNotice(done);
       setEnding('');
-      setReviewer('');
+      setSelected({});
       retained.current = null;
     } catch (failure) {
       if (!body) setAccess(null);
@@ -97,7 +99,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
 
   return <>
     <PageHeading eyebrow="ADMINISTRATION" title="Case assignments"
-      description="Grant or end the case access that closing a case needs." />
+      description="Grant or end the case access that staffing, closing, review and supervision need." />
 
     <Panel title="Find a case">
       <form className="operational-form" onSubmit={open}>
@@ -117,7 +119,8 @@ function AccessWorkspace({ session, onSessionExpired }: {
       <p>Status: {access.status}. Coordinator: {access.coordinatorId}.</p>
       {scopes.map(({ scope, title, purpose }) => {
         const current = access.assignments.filter(item => item.scope === scope);
-        const review = scope === 'documents_review';
+        const review = scope === 'documents_review' || scope === 'coordination_assignment';
+        const reviewer = selected[scope] ?? '';
         const reviewers = access.reviewers.filter(id =>
           !current.some(item => item.accountId === id));
         const covered = current.some(item => item.accountId === access.coordinatorId);
@@ -145,9 +148,9 @@ function AccessWorkspace({ session, onSessionExpired }: {
             ? reviewers.length === 0
               ? <p className="muted">No other eligible supervisor account is available.</p>
               : <div className="operational-form">
-                  <label htmlFor="access-reviewer">Supervisor</label>
-                  <select id="access-reviewer" value={reviewer} disabled={busy}
-                    onChange={event => setReviewer(event.target.value)}>
+                  <label htmlFor={`access-reviewer-${scope}`}>Supervisor</label>
+                  <select id={`access-reviewer-${scope}`} value={reviewer} disabled={busy}
+                    onChange={event => setSelected({ ...selected, [scope]: event.target.value })}>
                     <option value="">Select a supervisor</option>
                     {reviewers.map(id => <option key={id}>{id}</option>)}
                   </select>

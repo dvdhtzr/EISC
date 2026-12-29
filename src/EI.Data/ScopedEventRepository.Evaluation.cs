@@ -12,6 +12,12 @@ public sealed partial class ScopedEventRepository
         string Id,string Label,string Kind,
         string Status,string[] SourceBlobIds);
 
+    // Holds are the reasons why the packet is not ready for final review. The
+    // case page and the queue read them from the same projection.
+    private sealed record EvaluationProjection(
+        object View,object Audited,string[] Holds,
+        DateOnly? PacketDue,bool PacketOverdue,string? FollowupOwnerId);
+
     public async Task<object> ReadEvaluationAsync(
         RepositoryIdentity identity, string caseId,
         CancellationToken ct = default)
@@ -21,6 +27,22 @@ public sealed partial class ScopedEventRepository
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var now = await InitializeAsync(db, ct);
 
+        var projection = await ReadEvaluationProjectionAsync(
+            db,identity,caseId,now,ct);
+
+        AddAudit(db,identity,"evaluation_workspace_read","case",
+            caseId,Hash(projection.Audited),now);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return projection.View;
+    }
+
+    private static async Task<EvaluationProjection>
+        ReadEvaluationProjectionAsync(
+            EiscDbContext db,RepositoryIdentity identity,string caseId,
+            DateTimeOffset now,CancellationToken ct)
+    {
         var active = await db.UserAccounts.AsNoTracking().AnyAsync(
             u => u.Id == identity.ActorId && u.DisabledAt == null &&
                  u.Argon2Hash != null && u.TotpSecret != null &&
@@ -293,33 +315,34 @@ public sealed partial class ScopedEventRepository
             ? await ReadEvaluationPacketReceiptAsync(db,identity,caseId,now,ct)
             : null;
 
-        var packetReadyForReview =
-            row.Status=="open" &&
-            pathway.Status=="mde" &&
-            team.Ready &&
-            access.Ready &&
-            domainReviewReady &&
-            baseItemsVerified &&
-            conditionalRequirementsResolved &&
-            familyChoice.Ready &&
-            !responsibility.hasOpenTask &&
-            packetDeadline is not null;
+        var packetHolds = new (bool Held,string Code)[]
+        {
+            (pathway.Status!="mde","pathway_review"),
+            (packetDeadline is null,"packet_deadline_policy"),
+            (!team.Ready,"team_review"),
+            (!access.Ready,"access_review"),
+            (!consentAccess,"consent_access"),
+            (consentAccess && !domainReviewReady,"domain_review"),
+            (!baseItemsVerified,"packet_documents"),
+            (!conditionalRequirementsResolved,"conditional_documents"),
+            (!familyChoice.Ready,"family_choice"),
+            (responsibility.hasOpenTask,"health_followup")
+        }.Where(hold=>hold.Held).Select(hold=>hold.Code).ToArray();
 
-        AddAudit(db,identity,"evaluation_workspace_read","case",
-            caseId,Hash(new {
-                caseId,consentAccess,pathway,team,access,responsibility,followupHistory,
-                checklist=checklist.Select(item=>new {
-                    item.Id,item.Status,item.SourceBlobIds
-                }),
-                packetHistory,conditionalItems,familyChoice,
-                domainEvidence,domainReviewReady,sourceEvidence,sourceEvidenceReady,teamConclusion,packetReceipt,
-                conditionalRequirementsResolved,
-                packetReadyForReview
-            }),now);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        var packetReadyForReview = row.Status=="open" && packetHolds.Length==0;
 
-        return new {
+        var audited = new {
+            caseId,consentAccess,pathway,team,access,responsibility,followupHistory,
+            checklist=checklist.Select(item=>new {
+                item.Id,item.Status,item.SourceBlobIds
+            }),
+            packetHistory,conditionalItems,familyChoice,
+            domainEvidence,domainReviewReady,sourceEvidence,sourceEvidenceReady,teamConclusion,packetReceipt,
+            conditionalRequirementsResolved,
+            packetReadyForReview
+        };
+
+        var view = new {
             caseId,knownAt=now,timeZone=agency.IanaTz,
             referralDate=row.ReferralDate,decision,consentAccess,consents,pathway,team,access,
             packetChecklist=pathway.MdeCollectionAllowed ? checklist.ToArray() : Array.Empty<EvaluationChecklistItem>(),
@@ -335,6 +358,7 @@ public sealed partial class ScopedEventRepository
             evaluationPacketReceipt=packetReceipt,
             conditionalRequirementsResolved,
             packetReadyForReview,
+            packetHolds,
             packetDeadline,
             packetOverdue,
             packetReviewRequired=true,
@@ -346,6 +370,9 @@ public sealed partial class ScopedEventRepository
             responsibility,
             followups = followupHistory
         };
+
+        return new(view,audited,packetHolds,packetDeadline?.Due,packetOverdue,
+            responsibility.hasOpenTask ? activeOwner : null);
     }
 
     private static Task<string[]> ReadEligibleEvaluationOwnersAsync(

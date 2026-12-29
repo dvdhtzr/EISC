@@ -4308,8 +4308,8 @@ async function run(phase, cfg) {
     const path='/api/workspace/supervision/queue';
     await login('/queue');
     await visible(page.getByRole('heading',{name:'Supervision work queue',exact:true}));
-    await visible(page.getByRole('heading',{name:'Case R34-GOOD',exact:true}));
-    await visible(page.getByRole('heading',{name:'Case R34-AMBIG',exact:true}));
+    await visible(page.getByRole('link',{name:'R34-GOOD',exact:true}));
+    await visible(page.getByRole('link',{name:'R34-AMBIG',exact:true}));
     await visible(page.getByText('Unassigned primary coordinator',{exact:true}));
     assert.ok(await page.getByText('Overdue',{exact:true}).count()>0);
     const read=await api(path);
@@ -4317,15 +4317,15 @@ async function run(phase, cfg) {
     for (const c of read.cases) {
       assert.deepEqual(Object.keys(c).sort(),['assignmentStatus','caseId','primaryId','referralDate','tasks'].sort());
       for (const t of c.tasks) assert.deepEqual(Object.keys(t).sort(),
-        ['blocked','deadlineBasis','dueAt','kind','overdue','recordedOwnerId','taskId'].sort());
+        ['blocked','deadlineBasis','dueAt','kind','overdue','recordedOwnerId','serviceId','taskId'].sort());
     }
     assert.equal(await page.getByRole('button',{name:/close task|assign coordinator/i}).count(),0);
     await screenshot('scoped-attention');
     pass('supervision-scoped-overdue-unassigned');
     await fixtureCheckpoint('revoke-supervision-scope');
     await button('Refresh supervision queue').click();
-    await page.getByRole('heading',{name:'Case R34-AMBIG',exact:true}).waitFor({state:'detached'});
-    await visible(page.getByRole('heading',{name:'Case R34-GOOD',exact:true}));
+    await page.getByRole('link',{name:'R34-AMBIG',exact:true}).waitFor({state:'detached'});
+    await visible(page.getByRole('link',{name:'R34-GOOD',exact:true}));
     assert.deepEqual((await api(path)).cases.map(c=>c.caseId),['R34-GOOD']);
     await screenshot('revoked-scope');
     pass('supervision-refresh-removes-revoked-case');

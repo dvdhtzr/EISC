@@ -145,16 +145,18 @@ internal static class BrowserAuthenticationEndpoints
         BillingBrowserEndpoints.Install(
             app,browserContexts,billingWorkspace,recovery);
 
+        var supervision = new SupervisionWorkspace(recovery);
+
         MutationRecoveryEndpoints.Install(
             app,browserContexts,
-            recovery,coordinator,billingWorkspace);
+            recovery,coordinator,billingWorkspace,supervision);
 
         DraftingBrowserEndpoints.Install(
             app,browserContexts,
             new DraftingAvailabilityWorkspace(
                 new ScopedEventRepository(connectionString,agency)));
 
-        SupervisionBrowserEndpoints.Install(app,browserContexts,new SupervisionWorkspace(recovery));
+        SupervisionBrowserEndpoints.Install(app,browserContexts,supervision);
 
         CaseAccessEndpoints.Install(app,browserContexts,recovery);
 

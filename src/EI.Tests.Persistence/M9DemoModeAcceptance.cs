@@ -310,8 +310,12 @@ internal static partial class Program
 
             Check(supervision.Status == HttpStatusCode.OK &&
                 supervision.Body.GetProperty("cases").EnumerateArray()
-                    .Single().GetProperty("caseId").GetString() == CaseId,
-                "Demo supervision queue did not return DEMO-001.");
+                    .Select(c => c.GetProperty("caseId").GetString())
+                    .ToHashSet().SetEquals([CaseId, SupervisedCase]),
+                "Demo supervision queue did not return its two cases.");
+
+            await VerifyM13SupervisionAsync(admin, password,
+                (method, path, body, write) => SliceSend(method, path, body, write));
 
             await VerifyCaseClosingBrowserAsync(admin, Save,
                 async (method, path, body, version) =>

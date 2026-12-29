@@ -450,3 +450,11 @@ GRANT EXECUTE ON FUNCTION eisc_account_list(text),
     eisc_account_end_sessions(text,text),
     eisc_account_complete_setup(text,text)
 TO eisc_runtime;
+
+-- M13: an assigned supervisor covers or reassigns a case in the browser. The
+-- functions apply the offline operator's rules; the tables stay function-only.
+GRANT EXECUTE ON FUNCTION eisc_supervision_case(text,text),
+    eisc_supervision_assign(text,text,text,integer,text,text,text,timestamptz,text[],text),
+    eisc_supervision_end_coverage(text,text,text),
+    eisc_my_temporary_coverage(text)
+TO eisc_runtime;

@@ -66,6 +66,21 @@ public sealed partial class ScopedEventRepository
                 return ("delegated_work",Id(segments[4]));
             }
 
+            if (segments[5]=="supervision" &&
+                ((segments.Length==7 && segments[6] is "coverage" or "reassignment") ||
+                 (segments.Length==9 && segments[6]=="coverage" && segments[8]=="end")))
+            {
+                if (segments.Length==9) _=Id(segments[7]);
+                return ("supervision",Id(segments[4]));
+            }
+
+            if (segments.Length==8 && segments[5]=="services" &&
+                segments[7]=="first-visit-task")
+            {
+                _=Id(segments[6]);
+                return ("first_visit_task",Id(segments[4]));
+            }
+
             if (segments.Length==7 &&
                 segments[5]=="evaluation" &&
                 segments[6] is "claim" or "complete")
@@ -124,6 +139,7 @@ public sealed partial class ScopedEventRepository
                 u.TotpSecret!=null &&
                 (u.Roles.Contains("coordinator") ||
                  u.Roles.Contains("biller") ||
+                 u.Roles.Contains("supervisor") ||
                  u.Roles.Contains("evaluator")),ct);
 
         if (!active)
@@ -203,7 +219,19 @@ public sealed partial class ScopedEventRepository
             return;
         }
 
-        if (target.Purpose=="staffing")
+        if (target.Purpose=="supervision")
+        {
+            if (!await db.UserAccounts.AsNoTracking().AnyAsync(u=>u.Id==identity.ActorId &&
+                    u.Roles.Contains("supervisor"),ct) ||
+                !await db.Assignments.AsNoTracking().AnyAsync(a=>a.CaseId==target.TargetId &&
+                    a.AgencyUserId==identity.ActorId && a.Role=="supervisor" &&
+                    a.Scope=="coordination_assignment" && a.CreatedAt<=now &&
+                    a.Start<=now && (a.End==null || a.End>now),ct))
+                throw new UnauthorizedAccessException("Supervision recovery scope required.");
+            return;
+        }
+
+        if (target.Purpose is "staffing" or "first_visit_task")
         {
             await AuthorizeAsync(db,identity,target.TargetId,now,ct);
             if (path.EndsWith("/staffing/monitoring",
@@ -326,7 +354,7 @@ public sealed partial class ScopedEventRepository
     {
         var purpose = RecoveryTarget(entry.Path).Purpose;
 
-        AddAudit(db,identity with { Purpose=purpose is "staffing" or "closing" or "health_followup" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
+        AddAudit(db,identity with { Purpose=purpose is "staffing" or "first_visit_task" or "supervision" or "closing" or "health_followup" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
             "browser_mutation",entry.RequestKey,
             Hash(new {
                 entry.RequestKey,entry.Path,entry.ExpectedVersion,
@@ -365,15 +393,23 @@ public sealed partial class ScopedEventRepository
                 key.Any(c=>c is not (>= '0' and <= '9' or >= 'a' and <= 'f')))
                 throw new ArgumentException("Exact new delegated submission identity required.");
         }
+        else if (target.Purpose=="supervision")
+        {
+            // The key becomes the identifier of the recorded decision.
+            if (!Guid.TryParseExact(key,"N",out _) || key.Any(char.IsAsciiLetterUpper) ||
+                !int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,out var decided) ||
+                (path.EndsWith("/end",StringComparison.Ordinal) && decided!=0))
+                throw new ArgumentException("Exact supervision decision identity required.");
+        }
         else if (target.Purpose=="staffing")
         {
             if (!int.TryParse(version,NumberStyles.None,CultureInfo.InvariantCulture,
                     out var staffingVersion) || staffingVersion<0)
                 throw new ArgumentException("Invalid staffing version.");
         }
-        else if (target.Purpose is "closing" or "health_followup")
+        else if (target.Purpose is "closing" or "health_followup" or "first_visit_task")
         {
-            // Each of these is recorded once per case.
+            // Each of these is recorded once per case or service.
             if (version!="0")
                 throw new ArgumentException("Invalid initial version.");
         }
@@ -430,9 +466,10 @@ public sealed partial class ScopedEventRepository
             if (target.Purpose=="delegated_followup")
                 _=DelegatedBrowserFollowup.Parse(payload,path.EndsWith("/reconcile",StringComparison.Ordinal));
 
-            if (target.Purpose=="health_followup" &&
+            if ((target.Purpose is "health_followup" or "first_visit_task" ||
+                 (target.Purpose=="supervision" && path.EndsWith("/end",StringComparison.Ordinal))) &&
                 document.RootElement.EnumerateObject().Any())
-                throw new ArgumentException("Health follow-up takes no input.");
+                throw new ArgumentException("This action takes no input.");
 
             if (target.Purpose=="closing")
             {
@@ -584,8 +621,14 @@ public sealed partial class ScopedEventRepository
 
             await RequireRecoveryScope(db,identity,current.Path,now,ct);
 
+            // These operations look for an earlier receipt of the same request
+            // before they report a conflict. A conflict on any attempt therefore
+            // proves that no earlier attempt was saved.
+            var conclusive = status==409 && RecoveryTarget(current.Path).Purpose
+                is "supervision" or "first_visit_task";
+
             var state = status==200 ? "confirmed" :
-                attempt==1 && current.Attempts==1 &&
+                conclusive || attempt==1 && current.Attempts==1 &&
                 status is 400 or 403 or 409 or 415 or 428 or 429
                     ? "rejected" : null;
 

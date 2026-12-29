@@ -16,6 +16,11 @@ const reasons: Record<string, string> = {
   first_visit_already_confirmed: 'The first visit for this service is already confirmed.',
   health_evidence_already_verified:
     'Signed health evidence is already verified. No follow-up is needed.',
+  first_visit_task_exists: 'This service already has a first-visit task. Refresh to see it.',
+  service_start_dates_missing:
+    'The deadline cannot be calculated yet. Record the service-start dates for this service first.',
+  supervision_case_changed:
+    'The case changed, or its current records do not allow this. Refresh and review the case before trying again.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

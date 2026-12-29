@@ -48,11 +48,13 @@ internal static partial class Program
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: selfIssuer));
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, target: "R34-MISSING"));
         await Reject<ArgumentException>(() => Grant("events", coordinator));
-        await Reject<ArgumentException>(() => Grant("coordination_assignment", reviewer));
+        await Reject<ArgumentException>(() => Grant("consents", reviewer));
         await Reject<ArgumentException>(() => Grant("transition", coordinator, id: "not-an-id"));
         await Reject<InvalidOperationException>(() => Grant("transition", reviewer));
         await Reject<InvalidOperationException>(() => Grant("documents_review", coordinator));
         await Reject<InvalidOperationException>(() => Grant("documents_review", selfIssuer));
+        await Reject<InvalidOperationException>(() => Grant("coordination_assignment", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("coordination_assignment", selfIssuer));
 
         Check(await True(admin, """
             SELECT NOT has_table_privilege('eisc_runtime','assignment','UPDATE')
@@ -91,10 +93,17 @@ internal static partial class Program
             if (await Current("documents_review", target) is null)
                 await Grant("documents_review", reviewer, target: target);
 
+        // Coverage and reassignment belong to an independent supervisor, and end the same way.
+        var coverage = Id();
+        await Grant("coordination_assignment", reviewer, coverage);
+        Check(await Current("coordination_assignment", caseId) == "access-" + coverage,
+            "Coverage and reassignment access was not granted.");
+        await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + coverage);
+
         Check(await True(admin, $"""
             SELECT count(*) FILTER (WHERE action='case_access_granted')
                     = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')
-                AND count(*) FILTER (WHERE action='case_access_ended')=1
+                AND count(*) FILTER (WHERE action='case_access_ended')=2
                 AND (SELECT bool_and(approver_id='{issuer}' AND created_by='{issuer}')
                     FROM assignment WHERE id LIKE 'access-%')
                 AND eisc_verify_audit_chain()

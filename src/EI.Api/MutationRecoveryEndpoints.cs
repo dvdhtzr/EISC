@@ -48,7 +48,7 @@ internal static class MutationRecoveryEndpoints
     private static async Task<IResult> ExecuteBusiness(
         PendingBrowserMutation entry,CallContext context,
         CoordinatorWorkspace coordinator,BillingWorkspace billing,
-        EvaluationWorkspace evaluation,CancellationToken ct)
+        EvaluationWorkspace evaluation,SupervisionWorkspace supervision,CancellationToken ct)
     {
         var segments = entry.Path.Split('/');
         var write = new WriteIdentity(
@@ -63,6 +63,21 @@ internal static class MutationRecoveryEndpoints
                     Body<BillingActionBody>(entry),ct);
 
             var caseId = Uri.UnescapeDataString(segments[4]);
+
+            if (segments[5]=="supervision")
+                return Results.Content(segments.Length==9
+                    ? await supervision.EndCoverageAsync(context,caseId,
+                        Uri.UnescapeDataString(segments[7]),ct)
+                    : await supervision.AssignAsync(context,new SupervisionAssignCommand(
+                        caseId,write.IdempotencyKey,
+                        int.Parse(write.ExpectedVersion,NumberStyles.None,CultureInfo.InvariantCulture),
+                        segments[6]=="reassignment",Body<SupervisionAssignBody>(entry)),ct),
+                    "application/json",statusCode:200);
+
+            if (segments.Length==8 && segments[7]=="first-visit-task")
+                return Results.Ok(await coordinator.OpenFirstVisitTaskAsync(context,
+                    new FirstVisitTaskCommand(caseId,Uri.UnescapeDataString(segments[6]),
+                        write.IdempotencyKey,write.ExpectedVersion),ct));
 
             if (segments.Length==8 && segments[3]=="cases" &&
                 segments[5]=="delegated-reports" && segments[7]=="handoff")
@@ -265,7 +280,8 @@ internal static class MutationRecoveryEndpoints
         WebApplication app,
         BrowserCallContextAuthenticator contexts,
         ScopedEventRepository repository,
-        CoordinatorWorkspace coordinator,BillingWorkspace billing)
+        CoordinatorWorkspace coordinator,BillingWorkspace billing,
+        SupervisionWorkspace supervision)
     {
         // Serialize browser mutations within the existing single
         // API host. This closes the check-then-execute race between
@@ -323,6 +339,7 @@ internal static class MutationRecoveryEndpoints
 
                 if (!account.Roles.Contains("coordinator") &&
                     !account.Roles.Contains("biller") &&
+                    !account.Roles.Contains("supervisor") &&
                     !account.Roles.Contains("evaluator"))
                     return Results.StatusCode(403);
 
@@ -396,7 +413,9 @@ internal static class MutationRecoveryEndpoints
                            || current.Path.EndsWith(
                             "/evaluation/complete",StringComparison.Ordinal))
                             ? ToolPurpose.Evaluation
-                            : ToolPurpose.Coordination;
+                            : current.Path.Split('/')[5]=="supervision"
+                                ? ToolPurpose.Audit
+                                : ToolPurpose.Coordination;
 
                     var context = await contexts.AuthenticateAsync(
                         http.Request.Cookies[BrowserRequestBoundary.SessionCookie],
@@ -407,7 +426,7 @@ internal static class MutationRecoveryEndpoints
                         identity,write.IdempotencyKey,ct);
 
                     var result = await ExecuteBusiness(
-                        entry,context,coordinator,billing,evaluation,ct);
+                        entry,context,coordinator,billing,evaluation,supervision,ct);
 
                     if (result is IStatusCodeHttpResult {
                         StatusCode: int status })

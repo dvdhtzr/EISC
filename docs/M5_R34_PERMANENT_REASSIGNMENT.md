@@ -1,5 +1,8 @@
 # R3.4D4 — Permanent coordinator reassignment
 
+Since [M13](M13_SUPERVISION_SLICE.md) a supervisor can also do this in the browser,
+under the same rules. The rest of this page describes the original offline step.
+
 A recorded permanent coverage proposal may now be activated by the same
 dedicated, restricted coverage operator, using `coverage-reassign` in
 EI.Ingest. Enter the exact case ID, proposal ID, and
