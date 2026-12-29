@@ -244,10 +244,40 @@ internal static partial class Program
                     ("reset", new { temporaryPassword = temporary }),
                     ("status", new { disabled = true }),
                     ("role", new { role = "biller" }),
-                    ("end-sessions", new { })
+                    ("end-sessions", new { }),
+                    ("identity", new { verified = true, basis = "Synthetic check in person" })
                 })
                     await Send(managerClient, $"{accounts}/{protectedId}/{action}",
                         HttpStatusCode.Forbidden, body, csrf);
+
+            // An administrator records the identity check of an evaluator, once each way.
+            var identityPath = $"{accounts}/{evaluator}/identity";
+            object IdentityCheck(bool verified, string basis = "Synthetic check in person") =>
+                new { verified, basis };
+            await Send(evaluatorClient, identityPath, HttpStatusCode.Forbidden, IdentityCheck(true));
+            await Send(managerClient, identityPath, HttpStatusCode.Forbidden, IdentityCheck(true));
+            await Send(managerClient, identityPath, HttpStatusCode.BadRequest, IdentityCheck(true, "  short   "), csrf);
+            await Send(managerClient, identityPath, HttpStatusCode.BadRequest, new { basis = "Synthetic check" }, csrf);
+            await Send(managerClient, identityPath, HttpStatusCode.Conflict, IdentityCheck(false), csrf);
+            await Send(managerClient, $"{accounts}/{coordinator}/identity",
+                HttpStatusCode.Conflict, IdentityCheck(true), csrf);
+            JsonElement Identity(JsonElement source) => Row(source, evaluator).GetProperty("identity");
+            Check(!Identity(await Send(managerClient, accounts, HttpStatusCode.OK))
+                .GetProperty("verified").GetBoolean(), "A new evaluator was already verified.");
+            foreach (var verified in new[] { true, false, true })
+            {
+                var checkedView = Identity(await Send(managerClient, identityPath,
+                    HttpStatusCode.OK, IdentityCheck(verified), csrf));
+                Check(checkedView.GetProperty("verified").GetBoolean() == verified &&
+                    checkedView.GetProperty("checkedBy").GetString() == manager &&
+                    checkedView.GetProperty("basis").GetString() == "Synthetic check in person",
+                    "The identity check was not recorded.");
+                await Send(managerClient, identityPath, HttpStatusCode.Conflict, IdentityCheck(verified), csrf);
+            }
+            Check(await Count(admin,
+                $"SELECT count(*) FROM identity_verification WHERE actor_id='{evaluator}'") == 3 &&
+                await Count(admin, $"SELECT count(*) FROM audit_event WHERE target_id='{evaluator}' AND action LIKE 'account_identity_%'") == 3,
+                "Identity checks are missing from the history.");
 
             // Ending sessions signs the user out but leaves the account usable.
             view = await Send(managerClient, accounts, HttpStatusCode.OK);
@@ -337,6 +367,8 @@ internal static partial class Program
                     AND NOT has_any_column_privilege('eisc_runtime','user_account','UPDATE')
                     AND NOT has_table_privilege('eisc_runtime','account_setup','INSERT')
                     AND NOT has_table_privilege('eisc_runtime','account_setup','DELETE')
+                    AND NOT has_table_privilege('eisc_runtime','identity_verification','SELECT,INSERT,UPDATE,DELETE')
+                    AND NOT has_any_column_privilege('eisc_runtime','person','UPDATE')
                     AND NOT has_column_privilege('eisc_runtime','account_setup','temporary_hash','UPDATE')
                     AND NOT has_column_privilege('eisc_runtime','account_setup','expires_at','UPDATE')
                     AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname LIKE 'eisc\_account\_%'

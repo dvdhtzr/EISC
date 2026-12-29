@@ -22,7 +22,7 @@ Screenshots, and the API log after a failure, are in `%LOCALAPPDATA%\EISC-Intera
 | Walkthrough | Checked |
 | --- | --- |
 | Sign-in | wrong password and code, then password and code by keyboard only, skip link |
-| Administrator | create and reset accounts, grant and end case access (evaluation included), disable an account |
+| Administrator | create and reset accounts, verify an evaluator, grant and end case access (evaluation included), disable an account |
 | Coordinator | queue, contact with a next action, completing it, service-start dates, first-visit task |
 | Supervisor | temporary coverage, confirming a remittance |
 | Evaluator | queue, evaluation page, pages they may not open |

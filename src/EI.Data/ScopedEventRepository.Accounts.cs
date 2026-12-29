@@ -39,6 +39,12 @@ public sealed partial class ScopedEventRepository
         AdministrationAsync(identity,
             $"SELECT eisc_account_set_role({identity.ActorId},{accountId},{role})::text AS \"Value\"", ct);
 
+    public Task<string> VerifyAccountIdentityAsync(
+        RepositoryIdentity identity, string accountId, bool verified, string basis,
+        CancellationToken ct = default) =>
+        AdministrationAsync(identity,
+            $"SELECT eisc_account_verify_identity({identity.ActorId},{accountId},{verified},{basis})::text AS \"Value\"", ct);
+
     public Task<string> EndAccountSessionsAsync(
         RepositoryIdentity identity, string accountId,
         CancellationToken ct = default) =>

@@ -6,7 +6,7 @@ import type { Session } from '../auth';
 import { ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Status = 'active' | 'awaiting_setup' | 'setup_expired' | 'no_credentials' | 'disabled';
-type Action = 'reset' | 'role' | 'disable' | 'enable' | 'sessions';
+type Action = 'reset' | 'role' | 'disable' | 'enable' | 'sessions' | 'identity';
 
 interface Account {
   accountId: string;
@@ -18,6 +18,8 @@ interface Account {
   setupExpiresAt: string | null;
   activeSessions: number;
   openCases: number;
+  // Accounts prepared outside the browser can be verified without a record of the check.
+  identity: { verified: boolean; checkedBy: string | null; checkedAt: string | null; basis: string | null };
 }
 
 interface Entry {
@@ -208,6 +210,8 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
   const [role, setRole] = useState(account.roles[0] ?? 'coordinator');
   const path = `${root}/${encodeURIComponent(account.accountId)}`;
   const name = account.username;
+  const evaluator = account.roles.includes('evaluator');
+  const { identity } = account;
   const disabled = account.status === 'disabled' || account.status === 'no_credentials'
     || account.status === 'setup_expired';
 
@@ -217,7 +221,8 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
     ['role', 'Change role', true],
     ['sessions', 'End sessions', account.activeSessions > 0],
     ['disable', 'Disable', !disabled],
-    ['enable', 'Enable', account.status === 'disabled']
+    ['enable', 'Enable', account.status === 'disabled'],
+    ['identity', identity.verified ? 'Withdraw verification' : 'Verify identity', evaluator]
   ];
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -234,6 +239,12 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
     } else if (action === 'sessions') {
       void run(`${path}/end-sessions`, {}, `${name} was signed out.`,
         'The sessions could not be ended.');
+    } else if (action === 'identity') {
+      const basis = String(new FormData(event.currentTarget).get('basis')).trim();
+      if (basis.length < 10) { onInvalid('Describe the check in at least 10 characters.'); return; }
+      void run(`${path}/identity`, { verified: !identity.verified, basis },
+        identity.verified ? `The verification of ${name} was withdrawn.` : `The identity of ${name} is verified.`,
+        `The identity of ${name} was changed meanwhile. Reload the page.`);
     } else {
       void run(`${path}/status`, { disabled: action === 'disable' },
         `${name} was ${action}d.`, 'This account needs a new temporary password first.');
@@ -244,7 +255,10 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
     <tr data-account={account.accountId}>
       <td><strong>{name}</strong></td>
       <td>{account.accountId}</td>
-      <td>{account.roles.map(roleLabel).join(', ')}</td>
+      <td>{account.roles.map(roleLabel).join(', ')}
+        {evaluator && <small>{!identity.verified ? 'Identity not verified'
+          : identity.checkedAt ? `Identity verified by ${identity.checkedBy}, ${time(identity.checkedAt)}`
+          : 'Identity verified'}</small>}</td>
       <td>{statusLabels[account.status]}
         {account.status === 'awaiting_setup' && account.setupExpiresAt &&
           <small>until {time(account.setupExpiresAt)}</small>}</td>
@@ -273,6 +287,16 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
           {account.openCases > 0 &&
             ` They still coordinate ${account.openCases} open case${account.openCases === 1 ? '' : 's'}, which need a new coordinator.`}</p>}
         {action === 'enable' && <p>{name} can sign in again with their existing password and authenticator.</p>}
+        {action === 'identity' && <>
+          <p>{identity.verified
+            ? `${name} can no longer join a reviewed evaluation team, and a team review that includes them stops counting until they are verified again.`
+            : `Confirm this only after you checked who ${name} is. They can then join a reviewed evaluation team. This does not verify a licence or credentials.`}
+            {identity.verified && identity.basis && ` Recorded check: ${identity.basis}`}</p>
+          <label htmlFor="identity-basis">{identity.verified ? 'Why it is withdrawn' : 'What you checked, and when'}</label>
+          <input id="identity-basis" name="basis" required minLength={10} maxLength={500}
+            autoComplete="off" disabled={busy} />
+          <p className="muted">Kept permanently with your account ID. Do not enter document numbers.</p>
+        </>}
         <div className="action-row">
           <button className="primary-button" disabled={busy}>
             Confirm: {actions.find(([key]) => key === action)![1].toLowerCase()}</button>
