@@ -195,7 +195,10 @@ public sealed partial class ScopedRevenueRepository
         string? ParentLineId = null,
         int ParentRevision = 0,
         string? Reason = null,
-        string? Actor = null);
+        string? Actor = null,
+        RevenueTransferRequest? Transfer = null,
+        RevenueReversalRequest? Reversal = null,
+        RevenueResolution? Resolution = null);
 
     private sealed record StoredRevision(
         int Revision,
@@ -366,7 +369,8 @@ public sealed partial class ScopedRevenueRepository
         public void Audit(
             string action,
             string target,
-            string hash)
+            string hash,
+            string kind = "revenue_line")
         {
             Db.AuditEvents.Add(new AuditEventRow
             {
@@ -375,7 +379,7 @@ public sealed partial class ScopedRevenueRepository
                 ActorId = Identity.ActorId,
                 Purpose = Identity.Purpose,
                 Action = action,
-                TargetKind = "revenue_line",
+                TargetKind = kind,
                 TargetId = target,
                 RequestHash = hash,
                 At = Now,
@@ -388,12 +392,14 @@ public sealed partial class ScopedRevenueRepository
     private async Task<T> BillingTransaction<T>(
         RepositoryIdentity identity,
         Func<Session, Task<T>> action,
-        CancellationToken ct)
+        CancellationToken ct,
+        string purpose = "billing",
+        string role = "biller")
     {
         ArgumentNullException.ThrowIfNull(identity);
 
         if (identity.AgencyId != _agencyId ||
-            identity.Purpose != "billing" ||
+            identity.Purpose != purpose ||
             string.IsNullOrWhiteSpace(identity.ActorId))
             throw new UnauthorizedAccessException(
                 "Revenue access denied.");
@@ -459,7 +465,7 @@ public sealed partial class ScopedRevenueRepository
                 x.DisabledAt == null &&
                 x.Argon2Hash != null &&
                 x.TotpSecret != null &&
-                x.Roles.Contains("biller"), ct);
+                x.Roles.Contains(role), ct);
 
         if (!account)
             throw new UnauthorizedAccessException(
@@ -526,14 +532,15 @@ public sealed partial class ScopedRevenueRepository
     private static async Task<List<Evidence>> EvidenceFor(
         Session s,
         string caseId,
-        string serviceId)
+        string serviceId,
+        bool includeOwn = false)
     {
         return await s.Query(
             """
-            SELECT e.id,e.kind,e.event_id,e.source_blob_id,
+            SELECT e.id,e.kind,e.event_id,coalesce(e.source_blob_id,e.id),
                    e.payload::text,e.effective_at,e.created_at
             FROM revenue_evidence e
-            JOIN blob b
+            LEFT JOIN blob b
               ON b.agency_id = e.agency_id
              AND b.id = e.source_blob_id
             JOIN user_account u
@@ -542,14 +549,15 @@ public sealed partial class ScopedRevenueRepository
             WHERE e.case_id = @case
               AND e.service_id = @service
               AND e.created_at <= @now
-              AND b.created_at <= e.created_at
-              AND b.superseded_at IS NULL
-              AND b.bucket = 'originals'
+              AND (e.source_blob_id IS NULL
+                   OR (b.created_at <= e.created_at
+                       AND b.superseded_at IS NULL
+                       AND b.bucket = 'originals'))
               AND u.disabled_at IS NULL
               AND u.argon2_hash IS NOT NULL
               AND u.totp_secret IS NOT NULL
               AND 'supervisor' = ANY(u.roles)
-              AND u.id <> @actor
+              AND (@own OR u.id <> @actor)
             ORDER BY e.id
             """,
             r => new Evidence(
@@ -563,6 +571,7 @@ public sealed partial class ScopedRevenueRepository
             ("case", caseId),
             ("service", serviceId),
             ("now", s.Now),
+            ("own", includeOwn),
             ("actor", s.Identity.ActorId));
     }
 
@@ -1268,6 +1277,15 @@ public sealed partial class ScopedRevenueRepository
                     "reconcile" => line.Reconcile(
                         step.At),
 
+                    "transfer" => line.RecordTransfer(
+                        step.Transfer!),
+
+                    "reverse" => line.Reverse(
+                        step.Reversal!),
+
+                    "close" => line.Close(
+                        step.Resolution!),
+
                     _ => throw new InvalidOperationException(
                         "Unknown persisted revenue operation.")
                 };
@@ -1376,6 +1394,7 @@ public sealed partial class ScopedRevenueRepository
             ("effective",
                 step.Payment?.EffectiveAt ??
                 step.Correction?.SignedAt ??
+                step.Reversal?.EffectiveAt ??
                 step.At),
             ("now", s.Now),
             ("actor", s.Identity.ActorId));
@@ -1525,7 +1544,8 @@ public sealed partial class ScopedRevenueRepository
         RepositoryIdentity identity,
         RevenueCommand command,
         bool stableReplay,
-        CancellationToken ct)
+        CancellationToken ct,
+        RevenueTransferEntry? transfer = null)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -1544,20 +1564,19 @@ public sealed partial class ScopedRevenueRepository
             identity,
             command.CaseId,
             command.ServiceId,
-            s => Apply(s, command, stableReplay),
+            s => Apply(s, command, stableReplay, transfer),
             ct);
     }
 
     private static async Task<RevenueResult> Apply(
         Session s,
         RevenueCommand command,
-        bool stableReplay)
+        bool stableReplay,
+        RevenueTransferEntry? transfer)
     {
-        var requestHash = Hash(new
-        {
-            s.Identity,
-            command
-        });
+        var requestHash = transfer is null
+            ? Hash(new { s.Identity, command })
+            : Hash(new { s.Identity, command, transfer });
 
         var receipts = await s.Query(
             """
@@ -1667,7 +1686,7 @@ public sealed partial class ScopedRevenueRepository
             command.LineId);
 
         if (line.Revision != command.ExpectedRevision)
-            throw new InvalidOperationException(
+            throw new OperationConflictException("billing_line_changed",
                 "Expected revenue revision does not match.");
 
         RevenueLine next;
@@ -1896,6 +1915,13 @@ public sealed partial class ScopedRevenueRepository
                 break;
             }
 
+            case "transfer":
+            case "reverse":
+            case "close":
+                (next, step) = await ApplyAfterSubmission(
+                    s, line, command, transfer);
+                break;
+
             case "correct":
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(
@@ -1913,7 +1939,10 @@ public sealed partial class ScopedRevenueRepository
 
                 var p = item.Payload;
 
-                if (item.Id != item.BlobId ||
+                // A supervisor's review names its signed document by reference.
+                var reviewed = Flag(p, "reviewedAfterRecording");
+
+                if ((!reviewed && item.Id != item.BlobId) ||
                     item.EventId != Text(p, "correctedEventId") ||
                     Text(p, "lineId") != line.Id)
                     throw new InvalidOperationException(
@@ -1928,9 +1957,15 @@ public sealed partial class ScopedRevenueRepository
                     Flag(p, "signatureVerified"),
                     Flag(p, "signerAuthorized"),
                     item.EffectiveAt,
-                    item.CreatedAt);
+                    item.CreatedAt,
+                    reviewed);
 
                 var snapshot = await Refresh(s, line);
+
+                if (snapshot.Calculate().OnHold)
+                    throw new OperationConflictException(
+                        "billing_correction_held",
+                        "The corrected day is still on hold.");
 
                 step = new Step(
                     "correct",

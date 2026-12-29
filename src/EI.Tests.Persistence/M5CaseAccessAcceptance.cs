@@ -100,6 +100,27 @@ internal static partial class Program
             "Coverage and reassignment access was not granted.");
         await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + coverage);
 
+        // Billing goes to an active biller, its review to an independent supervisor.
+        await Execute(admin, """
+            INSERT INTO person(agency_id,id,kind,verified_identity,display_name,created_by,created_at)
+            VALUES ('AGY-A','R34-BILLER-PERSON','staff',true,'Synthetic biller','TEST',clock_timestamp());
+            INSERT INTO user_account(agency_id,id,person_id,username,roles,argon2_hash,totp_secret,created_by,created_at)
+            VALUES ('AGY-A','R34-BILLER','R34-BILLER-PERSON','r34-biller',ARRAY['biller'],'synthetic','synthetic','TEST',clock_timestamp());
+            """);
+        await Reject<InvalidOperationException>(() => Grant("billing", reviewer));
+        await Reject<InvalidOperationException>(() => Grant("billing", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("billing_review", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("billing_review", "R34-BILLER"));
+        Check(JsonSerializer.Deserialize<JsonElement>(await repository.ReadCaseAccessAsync(As(issuer), caseId))
+            .GetProperty("billers").EnumerateArray().Any(b => b.GetString() == "R34-BILLER"),
+            "The biller is not offered.");
+        foreach (var (scope, account) in new[] { ("billing", "R34-BILLER"), ("billing_review", reviewer) })
+        {
+            var id = Id();
+            await Grant(scope, account, id);
+            Check(await Current(scope, caseId) == "access-" + id, scope + " access was not granted.");
+        }
+
         Check(await True(admin, $"""
             SELECT count(*) FILTER (WHERE action='case_access_granted')
                     = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')

@@ -56,6 +56,16 @@ internal static class MutationRecoveryEndpoints
 
         try
         {
+            if (segments[3]=="billing" && segments[4]=="cases")
+            {
+                var calculated = await billing.CalculateDayAsync(context,
+                    Uri.UnescapeDataString(segments[5]),
+                    Uri.UnescapeDataString(segments[7]),
+                    DateOnly.ParseExact(segments[9],"yyyy-MM-dd",CultureInfo.InvariantCulture),
+                    write.IdempotencyKey,ct);
+                return Results.Ok(new { calculated.Line,calculated.Outcome,calculated.Reason });
+            }
+
             if (segments[3]=="billing")
                 return await BillingBrowserEndpoints.ExecuteAsync(
                     billing,context,write,
@@ -63,6 +73,12 @@ internal static class MutationRecoveryEndpoints
                     Body<BillingActionBody>(entry),ct);
 
             var caseId = Uri.UnescapeDataString(segments[4]);
+
+            if (segments[5]=="billing-review")
+                return Results.Ok(await billing.DecideAsync(context,new BillingReviewCommand(
+                    caseId,write.IdempotencyKey,
+                    int.Parse(write.ExpectedVersion,NumberStyles.None,CultureInfo.InvariantCulture),
+                    Body<BillingReviewBody>(entry)),ct));
 
             if (segments[5]=="supervision")
                 return Results.Content(segments.Length==9
@@ -413,7 +429,7 @@ internal static class MutationRecoveryEndpoints
                            || current.Path.EndsWith(
                             "/evaluation/complete",StringComparison.Ordinal))
                             ? ToolPurpose.Evaluation
-                            : current.Path.Split('/')[5]=="supervision"
+                            : current.Path.Split('/')[5] is "supervision" or "billing-review"
                                 ? ToolPurpose.Audit
                                 : ToolPurpose.Coordination;
 
