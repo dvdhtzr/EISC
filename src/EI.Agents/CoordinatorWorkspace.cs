@@ -68,6 +68,13 @@ public sealed class CoordinatorWorkspace(
         CaseTaskAgent.ExecuteAsync(
             repository, context, command, ct);
 
+    public Task<StageTaskResult> AssignHealthFollowupAsync(
+        CallContext context,
+        StageTaskCommand command,
+        CancellationToken ct = default) =>
+        EvaluationAgent.AssignFollowupAsync(
+            repository, context, command, ct);
+
     public Task<StaffingPreferenceResult> RecordStaffingPreferenceAsync(
         CallContext context,StaffingPreferenceCommand command,CancellationToken ct=default) =>
         StaffingReportWorkflow.PreferenceAsync(repository,context,command,ct);

@@ -65,6 +65,15 @@ internal static partial class CoordinatorBrowserEndpoints
                     (context,write,ct) => CloseAsync(workspace,context,write,caseId,taskId,body,ct)));
 
         app.MapPost(
+            "/api/workspace/cases/{caseId}/health-followup",
+            (HttpContext http,string caseId) =>
+                WriteAsync(http,authenticator,recovery,
+                    async (context,write,ct) => Results.Ok(
+                        await workspace.AssignHealthFollowupAsync(context,
+                            new StageTaskCommand(caseId,write.IdempotencyKey,
+                                write.ExpectedVersion),ct))));
+
+        app.MapPost(
             "/api/workspace/cases/{caseId}/closing/{step}",
             (HttpContext http,
              string caseId,

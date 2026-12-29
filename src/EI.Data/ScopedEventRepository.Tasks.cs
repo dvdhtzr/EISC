@@ -142,6 +142,11 @@ public sealed partial class ScopedEventRepository
             return retained;
         }
 
+        if (task.Status == "closed")
+            throw new OperationConflictException(
+                "task_already_closed",
+                "Task is already closed.");
+
         if (command.ExpectedVersion != "1" ||
             task.Status != "open" ||
             task.ClosingEvidenceEventId is not null)
@@ -165,7 +170,8 @@ public sealed partial class ScopedEventRepository
                 e => e.CaseId == command.CaseId &&
                      e.PrevEventId == evidence.Id,
                 ct))
-            throw new InvalidOperationException(
+            throw new OperationConflictException(
+                "evidence_superseded",
                 "Completion evidence has been superseded.");
 
         string? stageEvidenceId = null;
@@ -204,12 +210,10 @@ public sealed partial class ScopedEventRepository
                 throw new InvalidOperationException(
                     "Completion evidence does not match task.");
 
-            if (await db.Events.AnyAsync(
-                    e => e.CaseId == command.CaseId &&
-                         e.PrevEventId == sourceEventId,
-                    ct))
-                throw new InvalidOperationException(
-                    "Task source has been superseded.");
+            await RequireCurrentCommitmentAsync(
+                db, source,
+                task.DeadlineBasis[(CommitmentBasis.Length +
+                    sourceEventId.Length + 1)..], ct);
 
             var domainEvidence =
                 EventMapping.ToDomain(evidence);
@@ -228,7 +232,8 @@ public sealed partial class ScopedEventRepository
                 SELECT COALESCE(eisc_intake_completion_review({task.Id},{evidence.Id},{identity.ActorId}),'') AS "Value"
                 """).SingleAsync(ct);
             if (string.IsNullOrEmpty(stageEvidenceId))
-                throw new InvalidOperationException("Exact independent intake review required.");
+                throw new OperationConflictException("independent_review_required",
+                    "Exact independent intake review required.");
         }
         else
         {
@@ -246,7 +251,8 @@ public sealed partial class ScopedEventRepository
                  evidence.Kind !=
                      "signed_health_evidence_received") ||
                 evidence.SourceBlobId is null)
-                throw new InvalidOperationException(
+                throw new OperationConflictException(
+                    "independent_review_required",
                     "Specialized completion evidence required.");
 
             var scope = firstVisit
@@ -303,7 +309,8 @@ public sealed partial class ScopedEventRepository
                         """).SingleAsync(ct);
 
                 if (alreadyConfirmed)
-                    throw new InvalidOperationException(
+                    throw new OperationConflictException(
+                        "first_visit_already_confirmed",
                         "First visit already confirmed.");
             }
 
@@ -348,7 +355,8 @@ public sealed partial class ScopedEventRepository
                 .ToListAsync(ct);
 
             if (registrations.Count != 1)
-                throw new InvalidOperationException(
+                throw new OperationConflictException(
+                    "independent_review_required",
                     "Exact independent evidence registration required.");
 
             stageEvidenceId = registrations[0];
@@ -365,7 +373,8 @@ public sealed partial class ScopedEventRepository
                     """).SingleAsync(ct);
 
             if (registrationUsed)
-                throw new InvalidOperationException(
+                throw new OperationConflictException(
+                    "evidence_already_used",
                     "Evidence registration already consumed.");
         }
 
@@ -373,7 +382,8 @@ public sealed partial class ScopedEventRepository
             command.EvidenceEventId, task.Kind, ct);
 
         if (used)
-            throw new InvalidOperationException(
+            throw new OperationConflictException(
+                "evidence_already_used",
                 "Completion evidence has already been used.");
 
         var result = new TaskCloseResult(

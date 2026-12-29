@@ -94,6 +94,7 @@ export interface CaseSnapshot {
   evaluationDelay: {
     reason: 'missing_signed_health_evidence' | 'health_evidence_review_required';
     packetDueDate: string | null;
+    followupAssignable: boolean;
   } | null;
   referralRouting?: {
     status: 'ordinary_referral' | 'late_referral_review_required'
@@ -109,6 +110,8 @@ export interface CaseSnapshot {
   } | null;
   intakeActivity?: { eventId: string; kind: string; channel: string; occurredOn: string }[] | null;
   intakeCompletion?: IntakeCompletionItem[] | null;
+  // What was agreed for a follow-up task, by task ID.
+  commitments?: Record<string, string> | null;
   paponeHistory?: CaseEvent[];
   paponeSigningReviews: PaponeSigningReview[];
   history: {

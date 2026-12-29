@@ -42,6 +42,8 @@ Complete the persisted coordinator workflow: open DEMO-001, review referral and 
 
 Every action must persist, survive refresh, reject stale or invalid writes clearly, and update the queue.
 
+Implementation: [M12_COORDINATOR_SLICE.md](M12_COORDINATOR_SLICE.md).
+
 ## M13 - Evaluation, staffing, and supervision workflows
 
 Complete evaluation packet review, evidence holds, staffing outreach, first-visit confirmation, temporary coverage, supervisor queues, reassignment, delegation, and interrupted-write recovery.

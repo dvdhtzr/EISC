@@ -89,6 +89,9 @@ public sealed partial class ScopedEventRepository
             if (segments.Length==6 && segments[5] is "contacts" or "referral-exception" or "referral-exception-source")
                 return ("coordination",Id(segments[4]));
 
+            if (segments.Length==6 && segments[5]=="health-followup")
+                return ("health_followup",Id(segments[4]));
+
             if (segments.Length==8 && segments[5]=="tasks" &&
                 segments[7] is "completion-evidence" or "close")
             {
@@ -230,6 +233,14 @@ public sealed partial class ScopedEventRepository
             return;
         }
 
+        if (target.Purpose=="health_followup")
+        {
+            await AuthorizeAsync(db,identity,target.TargetId,now,ct);
+            if (!await HasDocumentScopeAsync(db,identity,target.TargetId,"evaluation",now,ct))
+                throw new UnauthorizedAccessException("Health follow-up recovery scope required.");
+            return;
+        }
+
         if (target.Purpose=="coordination")
         {
             await AuthorizeAsync(db,identity,target.TargetId,now,ct);
@@ -315,7 +326,7 @@ public sealed partial class ScopedEventRepository
     {
         var purpose = RecoveryTarget(entry.Path).Purpose;
 
-        AddAudit(db,identity with { Purpose=purpose is "staffing" or "closing" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
+        AddAudit(db,identity with { Purpose=purpose is "staffing" or "closing" or "health_followup" or "delegated_work" or "delegated_handoff" or "delegated_followup" ? "coordination" : purpose },action,
             "browser_mutation",entry.RequestKey,
             Hash(new {
                 entry.RequestKey,entry.Path,entry.ExpectedVersion,
@@ -360,11 +371,11 @@ public sealed partial class ScopedEventRepository
                     out var staffingVersion) || staffingVersion<0)
                 throw new ArgumentException("Invalid staffing version.");
         }
-        else if (target.Purpose=="closing")
+        else if (target.Purpose is "closing" or "health_followup")
         {
-            // Every closing step is recorded once per case.
+            // Each of these is recorded once per case.
             if (version!="0")
-                throw new ArgumentException("Invalid closing version.");
+                throw new ArgumentException("Invalid initial version.");
         }
         else if (target.Purpose=="evaluation")
         {
@@ -418,6 +429,10 @@ public sealed partial class ScopedEventRepository
                 _=DelegatedBrowserHandoff.Parse(payload);
             if (target.Purpose=="delegated_followup")
                 _=DelegatedBrowserFollowup.Parse(payload,path.EndsWith("/reconcile",StringComparison.Ordinal));
+
+            if (target.Purpose=="health_followup" &&
+                document.RootElement.EnumerateObject().Any())
+                throw new ArgumentException("Health follow-up takes no input.");
 
             if (target.Purpose=="closing")
             {

@@ -12,9 +12,10 @@ import StaffingOutreachForm from '../StaffingOutreachForm';
 import MonthlyMonitoringForm from '../MonthlyMonitoringForm';
 import TaskCompletion, { canCompleteTask } from '../TaskCompletion';
 import type { Session } from '../auth';
+import HealthFollowup from '../HealthFollowup';
 import { readCase, readStaffing } from '../coordinator';
-import type { CaseEvent, CaseSnapshot, StaffingService, MonthlyMonitoring } from '../coordinator';
-import { formatDeadline, humanize, taskLabel } from '../queue';
+import type { CaseEvent, CaseSnapshot, CaseTask, StaffingService, MonthlyMonitoring } from '../coordinator';
+import { deadlineLabel, formatDeadline, humanize, taskLabel } from '../queue';
 import {
   PageHeading, Panel, Notice, EmptyState,
   LoadingState, ErrorState
@@ -22,6 +23,10 @@ import {
 
 // Acknowledging a saved report remounts the workspace; keep the same rows open.
 const openServicesByCase = new Map<string, string[]>();
+
+// Recording completion evidence is only the first of two steps. Return to the
+// same task after the remount so that it can be closed.
+const continueTaskByCase = new Map<string, string>();
 
 export default function Coordinator() {
   const { caseId } = useParams();
@@ -45,7 +50,8 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
   const [retry, setRetry] = useState(0);
   const [showContact, setShowContact] = useState(false);
   const [correction, setCorrection] = useState<CaseEvent | undefined>();
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
+    () => continueTaskByCase.get(caseId) ?? null);
   const [writePending, setWritePending] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [openServices, setOpenServices] = useState(
@@ -55,6 +61,8 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
   useEffect(() => {
     openServicesByCase.set(caseId, openServices);
   }, [caseId, openServices]);
+
+  useEffect(() => { continueTaskByCase.delete(caseId); }, [caseId]);
 
   const refresh = () => setRetry(value => value + 1);
 
@@ -118,6 +126,12 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
     .filter(task => task.status === 'closed') ?? [];
 
   const next = outstanding[0];
+
+  const taskTitle = (task: CaseTask) =>
+    snapshot?.commitments?.[task.id] ?? taskLabel(task.kind);
+
+  const healthTask = outstanding.find(
+    task => task.kind === 'obtain_signed_health_evidence');
 
   const events = [...(snapshot?.history.events ?? [])].reverse();
 
@@ -233,6 +247,14 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                 <p>Evaluation staff resolve the evidence deficiency.
                   Monitor the deadline and coordinate follow-up.
                   This warning does not authorize clinical verification.</p>
+                {healthTask
+                  ? <p>Follow-up assigned to {healthTask.ownerId}, due {
+                      formatDeadline(healthTask.dueAt, snapshot.timeZone)}. It can
+                      close after a supervisor verifies the signed document.</p>
+                  : snapshot.evaluationDelay.followupAssignable && <HealthFollowup
+                      caseId={caseId} csrf={session.csrfToken}
+                      blocked={!canDocument || writePending || showContact || selectedTaskId !== null}
+                      onSessionExpired={onSessionExpired} onSaved={refresh} />}
               </section>
             )}
 
@@ -277,12 +299,12 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
             <section className="next-action panel">
               <div className="next-action-facts">
                 <p className="eyebrow">NEXT ACTION</p>
-                <h2>{next ? taskLabel(next.kind) : 'No outstanding commitments'}</h2>
+                <h2>{next ? taskTitle(next) : 'No outstanding commitments'}</h2>
                 {next && <>
                   <p>{next.serviceId && <>{serviceLink(next.serviceId)}{' | '}</>}
                     Due {formatDeadline(next.dueAt, snapshot.timeZone)}</p>
                   <p>Owner: {next.ownerId}</p>
-                  <span className="muted">{humanize(next.deadlineBasis)}</span>
+                  <span className="muted">{deadlineLabel(next.deadlineBasis)}</span>
                 </>}
               </div>
               {canDocument && (
@@ -344,6 +366,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                       actorId={session.actorId}
                       csrf={session.csrfToken}
                       task={selectedTask}
+                      title={taskTitle(selectedTask)}
                       intakeCompletion={snapshot.intakeCompletion}
                       events={snapshot.history.events}
                       timeZone={snapshot.timeZone}
@@ -354,6 +377,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                           ? 'Task closed and confirmed by the service.'
                           : 'Completion evidence recorded. Confirm task closure.');
                         if (operation === 'close') setSelectedTaskId(null);
+                        else continueTaskByCase.set(caseId, selectedTask.id);
                         refresh();
                       }}
                     />
@@ -575,7 +599,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                     <tbody>
                       {outstanding.map(task => <tr key={task.id}
                         data-testid={`task-${task.id}`}>
-                        <td data-label="Commitment"><strong>{taskLabel(task.kind)}</strong></td>
+                        <td data-label="Commitment"><strong>{taskTitle(task)}</strong></td>
                         <td data-label="Service">{task.serviceId
                           ? serviceLink(task.serviceId) : 'Case-level task'}</td>
                         <td data-label="Due" className="nowrap">{
@@ -612,7 +636,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                     </thead>
                     <tbody>
                       {completed.map(task => <tr key={task.id}>
-                        <td data-label="Commitment"><strong>{taskLabel(task.kind)}</strong></td>
+                        <td data-label="Commitment"><strong>{taskTitle(task)}</strong></td>
                         <td data-label="Service">{task.serviceId
                           ? serviceLink(task.serviceId) : 'Case-level task'}</td>
                         <td data-label="Closing evidence">{hasSource(task.closingEvidenceEventId)

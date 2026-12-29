@@ -66,6 +66,10 @@ internal static partial class CoordinatorBrowserEndpoints
                 code = "invalid_request"
             });
         }
+        catch (OperationConflictException error)
+        {
+            return Results.Conflict(new { code = error.Code });
+        }
         catch (InvalidOperationException)
         {
             return Conflict();

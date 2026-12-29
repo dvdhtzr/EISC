@@ -325,6 +325,8 @@ public sealed partial class ScopedEventRepository
 
             var eligibleFollowupSource =
                 request.Kind == "service_coordination" ||
+                (request.Kind == "staffing_call" &&
+                    request.Channel == "live_phone") ||
                 (request.Kind == "voicemail" &&
                     request.Channel == "voicemail") ||
                 (request.Kind == "contact_attempt" &&
@@ -446,8 +448,13 @@ public sealed partial class ScopedEventRepository
                 x => x.PrevEventId == predecessor &&
                      x.CaseId == request.CaseId, ct);
 
-            if (previous is null || alreadyCorrected)
+            if (previous is null)
                 throw new InvalidOperationException(
+                    "The predecessor is not the current version.");
+
+            if (alreadyCorrected)
+                throw new OperationConflictException(
+                    "contact_already_corrected",
                     "The predecessor is not the current version.");
 
             priorNote = EventMapping.ToDomain(previous).Papone;
@@ -479,7 +486,8 @@ public sealed partial class ScopedEventRepository
                 c => c.Id == request.CaseId &&
                      c.Status == "closed",
                 ct))
-            throw new InvalidOperationException(
+            throw new OperationConflictException(
+                "case_closed",
                 "Closed case does not accept new operational events.");
 
         var note = request.Papone is null ? null :

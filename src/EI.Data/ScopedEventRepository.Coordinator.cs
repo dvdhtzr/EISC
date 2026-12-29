@@ -6,7 +6,8 @@ namespace EI.Data;
 
 public sealed record EvaluationDelayWarning(
     string Reason,
-    DateOnly? PacketDueDate);
+    DateOnly? PacketDueDate,
+    bool FollowupAssignable = false);
 
 public sealed record PaponeSigningReviewProjection(
     string EventId, string ReviewId, int Version, string Decision,
@@ -28,7 +29,8 @@ public sealed record CoordinatorCaseSnapshot(
     PaponeSigningReviewProjection[] PaponeSigningReviews,
     IntakeActivityItem[]? IntakeActivity = null,
     IntakeCompletionItem[]? IntakeCompletion = null,
-    ReferralRoutingProjection? ReferralRouting = null);
+    ReferralRoutingProjection? ReferralRouting = null,
+    IReadOnlyDictionary<string, string>? Commitments = null);
 
 public sealed partial class ScopedEventRepository
 {
@@ -103,7 +105,11 @@ public sealed partial class ScopedEventRepository
                     healthSources.Length == 0
                         ? "missing_signed_health_evidence"
                         : "health_evidence_review_required",
-                    deadline?.Due);
+                    deadline?.Due,
+                    deadline is not null &&
+                    row.AssignedCoordinatorId == identity.ActorId &&
+                    !await db.Tasks.AnyAsync(t => t.CaseId == caseId &&
+                        t.Kind == "obtain_signed_health_evidence", ct));
             }
         }
 
@@ -143,6 +149,15 @@ public sealed partial class ScopedEventRepository
 
         var referralRouting = await ReadReferralRoutingAsync(db,identity,row,now,ct);
 
+        var agreed = await ReadCommitmentsAsync(
+            db, history.Tasks.Select(t => t.DeadlineBasis), ct);
+
+        // By task. The task projection itself is a versioned tool contract.
+        var commitments = history.Tasks
+            .Where(t => agreed.ContainsKey(t.DeadlineBasis))
+            .ToDictionary(t => t.Id, t => agreed[t.DeadlineBasis],
+                StringComparer.Ordinal);
+
         AddAudit(
             db,
             identity,
@@ -176,6 +191,6 @@ public sealed partial class ScopedEventRepository
             evaluationDelay,
             priorNotes.Select(EventMapping.ToDomain).ToArray(),
             signingReviews,
-            intakeActivity, intakeCompletion, referralRouting);
+            intakeActivity, intakeCompletion, referralRouting, commitments);
     }
 }
