@@ -18,6 +18,9 @@ public sealed record AccountStatusBody(bool? Disabled);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record AccountRoleBody(string? Role);
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record AccountIdentityBody(bool? Verified, string? Basis);
+
 internal static class AccountAdministrationEndpoints
 {
     private const string Base = "/api/admin/accounts";
@@ -70,6 +73,13 @@ internal static class AccountAdministrationEndpoints
                 Run(http, true, (identity, ct) =>
                     repository.SetAccountRoleAsync(
                         identity, accountId, body.Role ?? "", ct)));
+
+        app.MapPost(Base + "/{accountId}/identity",
+            (HttpContext http, string accountId, AccountIdentityBody body) =>
+                Run(http, true, (identity, ct) =>
+                    repository.VerifyAccountIdentityAsync(identity, accountId,
+                        body.Verified ?? throw new ArgumentException("Decision required."),
+                        body.Basis ?? "", ct)));
 
         app.MapPost(Base + "/{accountId}/end-sessions",
             (HttpContext http, string accountId) =>

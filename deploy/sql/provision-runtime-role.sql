@@ -439,7 +439,7 @@ REVOKE ALL ON FUNCTION eisc_record_evaluation_packet_receipt(text,text,text,text
 
 -- Administrators manage accounts only through functions that check them.
 -- Sign-in setup may read an open setup and store its challenge, nothing else.
-REVOKE ALL ON account_setup FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+REVOKE ALL ON account_setup,identity_verification FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
 GRANT SELECT, UPDATE (challenge_hash,challenge_expires_at,pending_secret) ON account_setup TO eisc_runtime;
 GRANT EXECUTE ON FUNCTION eisc_account_list(text),
     eisc_account_history(text,bigint),
@@ -448,6 +448,7 @@ GRANT EXECUTE ON FUNCTION eisc_account_list(text),
     eisc_account_set_disabled(text,text,boolean),
     eisc_account_set_role(text,text,text),
     eisc_account_end_sessions(text,text),
+    eisc_account_verify_identity(text,text,boolean,text),
     eisc_account_complete_setup(text,text)
 TO eisc_runtime;
 

@@ -852,9 +852,12 @@ internal static partial class Program
                 "Missing team review did not hold MDE readiness.");
             await Execute(admin,"""
                 INSERT INTO person(agency_id,id,kind,verified_identity,created_by,created_at)
-                VALUES ('AGY-A','R35B-EVAL-P','staff',true,'TEST',clock_timestamp());
+                VALUES ('AGY-A','R35B-EVAL-P','staff',false,'TEST',clock_timestamp()),
+                    ('AGY-A','R35B-ADMIN-P','staff',true,'TEST',clock_timestamp());
                 INSERT INTO user_account(agency_id,id,person_id,username,roles,argon2_hash,totp_secret,created_by,created_at)
                 VALUES ('AGY-A','R35B-EVAL','R35B-EVAL-P','r35b-eval',ARRAY['evaluator'],
+                        'DISPOSABLE-TEST-ONLY','DISPOSABLE-TEST-ONLY','TEST',clock_timestamp()),
+                    ('AGY-A','R35B-ADMIN','R35B-ADMIN-P','r35b-admin',ARRAY['admin'],
                         'DISPOSABLE-TEST-ONLY','DISPOSABLE-TEST-ONLY','TEST',clock_timestamp());
                 INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
                 VALUES ('AGY-A','R35B-EVAL-ASGN','Q43-PACKET-CASE','R35B-EVAL','evaluator','evaluation',
@@ -877,8 +880,19 @@ internal static partial class Program
                 disciplines,oneMember,teamFinding),"23514");
             await Deny(()=>review.RecordEvaluationTeamAsync(testCase,teamPlan.Id,teamPlan.Copy,
                 disciplines,members.Replace("R35B-EVAL","UNASSIGNED"),teamFinding));
+
+            // An evaluator joins a team only after an administrator verified them.
+            Task<string> VerifyMember(bool verified)=>repository.VerifyAccountIdentityAsync(
+                new(Agency,"R35B-ADMIN","administration"),"R35B-EVAL",verified,"Synthetic check in person");
+            await Deny(()=>review.RecordEvaluationTeamAsync(testCase,teamPlan.Id,teamPlan.Copy,
+                disciplines,members,teamFinding));
+            await VerifyMember(true);
             Check(await review.RecordEvaluationTeamAsync(testCase,teamPlan.Id,teamPlan.Copy,
                 disciplines,members,teamFinding)==teamPlan.Id,"Team review failed.");
+            await VerifyMember(false);
+            Check((await Workspace()).GetProperty("team").GetProperty("status").GetString()
+                =="member_review_required","A withdrawn identity still counted for the team.");
+            await VerifyMember(true);
             Check(await review.RecordEvaluationTeamAsync(testCase,teamPlan.Id,teamPlan.Copy,
                 disciplines,members,teamFinding)==teamPlan.Id,"Exact team replay failed.");
             await Deny(()=>review.RecordEvaluationTeamAsync(testCase,teamPlan.Id,teamPlan.Copy,

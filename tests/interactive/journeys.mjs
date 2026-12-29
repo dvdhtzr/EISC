@@ -86,6 +86,15 @@ async function signedIn(run) {
     await admin.button('Create account').click();
     await admin.sees('m16-evaluator was created.');
 
+    const created = page.locator(`tr[data-account="${evaluator.id}"]`);
+    await admin.sees('Identity not verified', created);
+    await admin.button('Verify identity', created).click();
+    await admin.accessible('identity check form');
+    await page.getByLabel('What you checked, and when').fill('Synthetic photo ID, seen in person');
+    await admin.button('Confirm: verify identity').click();
+    await admin.sees('The identity of m16-evaluator is verified.');
+    await admin.sees('Identity verified by M16-ADMIN', created);
+
     for (const role of ['coordinator', 'supervisor', 'biller', 'second']) {
       const person = people[role];
       passwords[role] = temporary();

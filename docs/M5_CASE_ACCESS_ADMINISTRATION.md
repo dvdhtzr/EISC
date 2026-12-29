@@ -34,7 +34,8 @@ stops counting for tasks and closing until they are assigned again.
 Several evaluators can hold `evaluation` on one case. Ending it for a member of a
 reviewed evaluation team means the team needs a new review, even if the same person is
 assigned again. The team review also accepts only people whose identity is verified,
-and accounts created in the browser are not. No screen can verify them yet.
+and accounts created in the browser are not until an administrator
+[records an identity check](M10_ACCOUNT_ADMINISTRATION.md#verifying-an-evaluators-identity).
 
 ## Security
 

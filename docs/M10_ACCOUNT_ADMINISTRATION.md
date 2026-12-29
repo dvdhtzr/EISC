@@ -50,6 +50,18 @@ Neither is logged.
 
 A reset stops the old password, authenticator and sessions at once.
 
+## Verifying an evaluator's identity
+
+Reviewed evaluation teams accept only evaluators whose identity is verified. New
+accounts are not. After checking who the person is, an administrator chooses
+**Verify identity** on the evaluator's row and describes what they checked. It says
+nothing about a licence or credentials, which the team review covers.
+
+EISC keeps the description, the administrator and the time permanently. A mistake is
+corrected with **Withdraw verification**. A team review that includes the person then
+stops counting until they are verified again. The same administrator who created an
+account can verify it, but nobody can verify themselves.
+
 ## Rules
 
 - Accounts always belong to the agency this installation is configured for.
@@ -69,12 +81,12 @@ A reset stops the old password, authenticator and sessions at once.
 ## Security
 
 The web application's database role still cannot write accounts. It can run
-eight functions that check the administrator, or the open setup, themselves.
+nine functions that check the administrator, or the open setup, themselves.
 Setup uses the same attempt limits as sign-in.
 
 ## Upgrade
 
-Apply migration `20261223100000_AccountAdministration`, then rerun
+Apply migrations up to `20261230110000_EvaluatorIdentityVerification`, then rerun
 `deploy/sql/provision-runtime-role.sql`.
 
 Acceptance: `M10_ACCOUNT_ADMINISTRATION_PASS` (`--account-administration-only`,
