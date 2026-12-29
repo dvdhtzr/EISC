@@ -36,12 +36,28 @@ public sealed partial class ScopedEventRepository
                 status=c.Status
             }).ToArrayAsync(ct);
 
+        var rows = new List<object>();
+        foreach (var item in cases)
+        {
+            var projection = item.status=="open"
+                ? await ReadEvaluationProjectionAsync(db,identity,item.caseId,now,ct)
+                : null;
+
+            rows.Add(new {
+                item.caseId,item.referralDate,item.status,
+                packetDue=projection?.PacketDue,
+                packetOverdue=projection?.PacketOverdue ?? false,
+                followupOwnerId=projection?.FollowupOwnerId,
+                holds=projection?.Holds ?? []
+            });
+        }
+
         AddAudit(db,identity,"evaluation_queue_read","agency",
             identity.AgencyId,Hash(new { operation="evaluation_queue" }),now);
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return new { cases,knownAt=now };
+        return new { cases=rows,knownAt=now };
     }
 }

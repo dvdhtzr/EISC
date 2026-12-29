@@ -13,6 +13,7 @@ import MonthlyMonitoringForm from '../MonthlyMonitoringForm';
 import TaskCompletion, { canCompleteTask } from '../TaskCompletion';
 import type { Session } from '../auth';
 import HealthFollowup from '../HealthFollowup';
+import FirstVisitTask from '../FirstVisitTask';
 import { readCase, readStaffing } from '../coordinator';
 import type { CaseEvent, CaseSnapshot, CaseTask, StaffingService, MonthlyMonitoring } from '../coordinator';
 import { deadlineLabel, formatDeadline, humanize, taskLabel } from '../queue';
@@ -476,6 +477,13 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                               {sourceLink(service.firstVisitEvidenceEventId!,
                                 'Review first-visit evidence')}
                             </small>}
+                            {canDocument && <FirstVisitTask caseId={caseId} service={service}
+                              tasks={snapshot.history.tasks} timeZone={snapshot.timeZone} session={session}
+                              blocked={writePending || showContact || selectedTaskId !== null}
+                              onSessionExpired={onSessionExpired} onSaved={() => {
+                                setSavedMessage('First-visit task opened.');
+                                refresh();
+                              }} />}
                           </td>
                           <td data-label="Needs attention">
                             {attention.length === 0

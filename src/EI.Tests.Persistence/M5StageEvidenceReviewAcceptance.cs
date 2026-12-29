@@ -28,7 +28,7 @@ internal static partial class Program
             VALUES ('AGY-A','R34-SE-VISIT-TASK','{{caseId}}','{{service}}','confirm_first_visit','OSC-001',
                 clock_timestamp(),'synthetic','open','TEST',clock_timestamp());
             INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,rule_json,version,created_by,created_at)
-            SELECT 'AGY-A','R34-SE-TRANSITION','SYNTHETIC','transition','SYNTHETIC-NOT-AUTHORITATIVE','fixture','2026-01-01',
+            SELECT 'AGY-A','R34-SE-TRANSITION','SYNTHETIC','transition','SYNTHETIC-NOT-AUTHORITATIVE','fixture','2026-09-01',
                 '{"late_referral_days_before_birthday":45,"cpse_eligibility_bands":[{"birth_start":"2024-01-01","birth_end":"2024-06-30",
                   "eligibility_start":"2027-01-01","eligibility_end":"2027-08-31"}]}',1,'TEST',clock_timestamp()
             WHERE NOT EXISTS (SELECT 1 FROM policy_rule WHERE activity='transition');

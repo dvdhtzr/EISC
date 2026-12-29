@@ -10,5 +10,5 @@ public static class DemoIdentity
     public const string ActorId = "OSC-001";
 
     public static string[] Roles =>
-        ["coordinator", "supervisor", "biller"];
+        ["coordinator", "supervisor", "biller", "evaluator"];
 }

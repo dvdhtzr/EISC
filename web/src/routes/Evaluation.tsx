@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
+import { packetHoldLabel } from '../evaluationHolds';
 
 type PathwayItem = {
   id: string;
@@ -155,6 +156,7 @@ interface EvaluationData {
   baseItemsVerified: boolean;
   conditionalRequirementsResolved: boolean;
   packetReadyForReview: boolean;
+  packetHolds: string[];
   conditionalItems: {
     id: string;
     label: string;
@@ -594,6 +596,9 @@ function EvaluationDetails({ data, context }: {
           ? 'All applicable packet requirements satisfied. Ready for final independent review.'
           : 'Packet readiness outstanding.'}
       </p>
+      {data.packetHolds.length > 0 && <ul data-packet-holds>
+        {data.packetHolds.map(code => <li key={code}>{packetHoldLabel(code)}</li>)}
+      </ul>}
 
       <p className="muted">
         Applicability requires an explicit independent decision

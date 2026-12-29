@@ -9,6 +9,10 @@ function operationLabel(path: string) {
   if (isDelegatedReportPath(path)) return 'Delegated activity report';
   if (isDelegatedHandoffPath(path)) return 'Primary delegated report handoff';
   if (isDelegatedFollowupPath(path)) return 'Primary follow-up evidence';
+  if (path.endsWith('/supervision/coverage')) return 'Temporary coverage';
+  if (path.endsWith('/supervision/reassignment')) return 'Permanent reassignment';
+  if (/\/supervision\/coverage\/[^/]+\/end$/.test(path)) return 'End of temporary coverage';
+  if (path.endsWith('/first-visit-task')) return 'First-visit task';
   if (path.endsWith('/closing/plan')) return 'Transition plan';
   if (path.endsWith('/closing/notification')) return 'School district notification';
   if (path.endsWith('/closing/closure')) return 'Case closure';
@@ -39,7 +43,7 @@ interface Props {
 
 export default function RecoveryBoundary(props: Props) {
   if (!props.session.roles.some(role =>
-    role === 'coordinator' || role === 'biller' || role === 'evaluator')) {
+    role === 'coordinator' || role === 'biller' || role === 'evaluator' || role === 'supervisor')) {
     return <>{props.children}</>;
   }
 

@@ -4,10 +4,14 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import Queue from './Queue';
+import { PageHeading, Panel } from '../WorkspaceComponents';
 import Supervision from './Supervision';
+import { humanize } from '../queue';
+import { packetHoldLabel } from '../evaluationHolds';
 
 type Context = { session: Session; onSessionExpired: () => void };
-type CaseItem = { caseId: string; referralDate: string; status: string };
+type CaseItem = { caseId: string; referralDate: string; status: string;
+  packetDue: string | null; packetOverdue: boolean; followupOwnerId: string | null; holds: string[] };
 
 export default function RoleQueue() {
   const context = useOutletContext<Context>();
@@ -57,17 +61,35 @@ function EvaluationQueue({ context }: { context: Context }) {
   }, [retry, context.onSessionExpired]);
 
   return <section>
-    <h1>Evaluation work queue</h1>
-    <button className="secondary-button" onClick={() => setRetry(v => v + 1)}>Refresh</button>
+    <PageHeading title="Evaluation work queue" actions={
+      <button className="secondary-button" onClick={() => setRetry(v => v + 1)}>Refresh</button>} />
     {error && <p className="error-message" role="alert">{error}</p>}
     {!cases && !error && <p role="status">Loading assigned cases...</p>}
     {cases?.length === 0 && <p>No active evaluation assignments.</p>}
-    <div className="evaluation-grid">
-      {cases?.map(item => <article key={item.caseId} className="evaluation-panel">
-        <h2>Case {item.caseId}</h2>
-        <p>Referral: {item.referralDate} | Status: {item.status}</p>
-        <Link to={`/cases/${encodeURIComponent(item.caseId)}/evaluation`}>Open evaluation</Link>
-      </article>)}
-    </div>
+    {cases && cases.length > 0 && <Panel><div className="queue-table-wrap">
+      <table className="queue-table data-table" aria-label="Evaluation cases">
+        <thead><tr>
+          <th scope="col">Case</th><th scope="col">Referral</th><th scope="col">Packet deadline</th>
+          <th scope="col">Outstanding before packet review</th><th scope="col">Health follow-up</th>
+        </tr></thead>
+        <tbody>{cases.map(item => <tr key={item.caseId} data-case-id={item.caseId}>
+          <td data-label="Case" className="nowrap">
+            <Link to={`/cases/${encodeURIComponent(item.caseId)}/evaluation`}
+              aria-label={`Open evaluation ${item.caseId}`}>{item.caseId}</Link>
+            <small>{humanize(item.status)}</small>
+          </td>
+          <td data-label="Referral" className="nowrap">{item.referralDate}</td>
+          <td data-label="Packet deadline" className="nowrap">
+            {item.packetDue ?? <span className="muted">Not available</span>}
+            {item.packetOverdue && <> <span className="task-status overdue">Overdue</span></>}
+          </td>
+          <td data-label="Outstanding">{item.status !== 'open'
+            ? <span className="muted">Case not open</span>
+            : item.holds.length === 0 ? 'Ready for independent review'
+              : item.holds.map(packetHoldLabel).join('; ')}</td>
+          <td data-label="Health follow-up">{item.followupOwnerId ?? <span className="muted">Nobody</span>}</td>
+        </tr>)}</tbody>
+      </table>
+    </div></Panel>}
   </section>;
 }

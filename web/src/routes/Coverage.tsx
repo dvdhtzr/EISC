@@ -21,6 +21,8 @@ type CoverageSnapshot = {
   }[];
 };
 
+type MyCoverage = { caseId: string; endsAt: string; taskCount: number; nextDueAt: string | null };
+
 function dateTime(value: string) {
   return new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric',
@@ -41,6 +43,8 @@ export default function Coverage() {
   const [reportTask, setReportTask] = useState('');
   const [reportPending, setReportPending] = useState(false);
   const [notice, setNotice] = useState('');
+  const [mine, setMine] = useState<MyCoverage[]>([]);
+  const [mineFailed, setMineFailed] = useState(false);
   function clearReport() {
     setReportTask('');
     setReportPending(false);
@@ -52,6 +56,22 @@ export default function Coverage() {
     setRevision(value => value + 1);
   }
   const coordinator = session.roles.includes('coordinator');
+
+  useEffect(() => {
+    if (!coordinator) return;
+    const controller = new AbortController();
+    setMineFailed(false);
+    browserRequest<{ coverage: MyCoverage[] }>('/api/workspace/temporary-coverage',
+      { signal: controller.signal })
+      .then(value => { if (!controller.signal.aborted) setMine(value.coverage); })
+      .catch(failure => {
+        if (controller.signal.aborted) return;
+        setMine([]);
+        if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
+        else setMineFailed(true);
+      });
+    return () => controller.abort();
+  }, [coordinator, revision, session.actorId, session.agencyId, onSessionExpired]);
 
   useEffect(() => {
     if (!coordinator || !requested) return;
@@ -101,6 +121,28 @@ export default function Coverage() {
   return <>
     <PageHeading title="Temporary coverage"
       description="Look up the selected tasks assigned to you under a temporary coverage grant." />
+    <Panel title="Cases you cover now">
+      {mineFailed ? <ErrorState message="Your current coverage could not be loaded." />
+        : mine.length === 0 ? <p className="muted">You cover no case at the moment.</p>
+        : <div className="queue-table-wrap">
+          <table className="queue-table data-table" aria-label="Cases you cover now">
+            <thead><tr><th scope="col">Case</th><th scope="col">Tasks</th>
+              <th scope="col">Next deadline</th><th scope="col">Coverage ends</th></tr></thead>
+            <tbody>{mine.map(item => <tr key={item.caseId}>
+              <td data-label="Case"><button type="button" className="link-button" disabled={reportPending}
+                onClick={() => {
+                  clearReport();
+                  setInput(item.caseId);
+                  setRequested(item.caseId);
+                  setRevision(value => value + 1);
+                }}>{item.caseId}</button></td>
+              <td data-label="Tasks">{item.taskCount}</td>
+              <td data-label="Next deadline" className="nowrap">{item.nextDueAt ? dateTime(item.nextDueAt) : 'None'}</td>
+              <td data-label="Coverage ends" className="nowrap">{dateTime(item.endsAt)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </Panel>
     <Panel title="Coverage lookup">
       <form onSubmit={event => {
         event.preventDefault();

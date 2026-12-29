@@ -1,4 +1,7 @@
 # R3.4D2C1 — Bounded temporary coverage activation
+
+Since [M13](M13_SUPERVISION_SLICE.md) a supervisor can also do this in the browser,
+under the same rules. The rest of this page describes the original offline step.
 Baseline: 6f4e21f795bad93d48bde21433451bb5ebcf0ddb (60 markers, 197 agency audit entries).
 
 The restricted interactive command coverage-activate requires the exact

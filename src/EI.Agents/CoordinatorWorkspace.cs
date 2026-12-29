@@ -26,6 +26,14 @@ public sealed class CoordinatorWorkspace(
         CallContext context,string caseId,CancellationToken ct=default) =>
         repository.ReadTemporaryCoverageAsync(context.Require(ToolPurpose.Coordination),caseId,ct);
 
+    public Task<string> ReadMyTemporaryCoverageAsync(
+        CallContext context,CancellationToken ct=default) =>
+        repository.ReadMyTemporaryCoverageAsync(context.Require(ToolPurpose.Coordination),ct);
+
+    public Task<StageTaskResult> OpenFirstVisitTaskAsync(
+        CallContext context,FirstVisitTaskCommand command,CancellationToken ct=default) =>
+        repository.OpenFirstVisitTaskAsync(context.Require(ToolPurpose.Coordination),command,ct);
+
     public Task<string> RecordDelegatedWorkAsync(
         CallContext context,DelegatedWorkCommand command,CancellationToken ct=default) =>
         repository.RecordDelegatedWorkAsync(context.Require(ToolPurpose.Coordination),command,ct);

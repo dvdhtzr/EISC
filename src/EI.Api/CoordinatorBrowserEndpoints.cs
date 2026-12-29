@@ -69,6 +69,11 @@ internal static partial class CoordinatorBrowserEndpoints
             (HttpContext http,string caseId)=>ReadAsync(http,authenticator,async (context,ct)=>
                 Results.Ok(await workspace.ReadReferralExceptionAsync(context,caseId,ct))));
 
+        app.MapGet("/api/workspace/temporary-coverage",
+            (Func<HttpContext,Task<IResult>>)(http=>ReadAsync(http,authenticator,async (context,ct)=>
+                Results.Content(await workspace.ReadMyTemporaryCoverageAsync(context,ct),
+                    "application/json"))));
+
         // Temporary coverage is not ordinary case or event access.
         app.MapGet("/api/workspace/cases/{caseId}/temporary-coverage",
             (HttpContext http,string caseId)=>ReadAsync(http,authenticator,async (context,ct)=>
