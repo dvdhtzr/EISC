@@ -261,7 +261,7 @@ function CoverageForm({ data, busy, onSave }: FormProps) {
     </fieldset>
     <p className="muted">The covering coordinator sees only these tasks and reports back.
       {' '}{data.primaryId} stays responsible, and the deadlines do not change.</p>
-    <button className="primary-button" disabled={busy || !reason.trim()}>
+    <button type="submit" className="primary-button" disabled={busy || !reason.trim()}>
       {busy ? 'Saving...' : 'Start coverage'}</button>
   </form>;
 }
@@ -289,7 +289,7 @@ function ReassignmentForm({ data, busy, onSave }: FormProps) {
       {' '}{data.primaryId} to {target || 'the selected coordinator'}. {data.primaryId} loses access.
     </label>
     <p className="muted">Original deadlines and the referral date do not change.</p>
-    <button className="primary-button" disabled={busy || !confirmed || !reason.trim()}>
+    <button type="submit" className="primary-button" disabled={busy || !confirmed || !reason.trim()}>
       {busy ? 'Saving...' : 'Reassign case'}</button>
   </form>;
 }
