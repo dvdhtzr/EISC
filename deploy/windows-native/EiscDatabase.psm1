@@ -10,6 +10,11 @@ function Assert-EiscDisposableDatabase([string]$Database) {
     }
 }
 
+# The name alone is not enough: a live database could have been renamed.
+function Assert-EiscNotLive($Connection, [string]$Database) {
+    if ((Get-EiscDatabaseProfile $Connection $Database) -eq 'live') { throw "Refused: $Database is labelled as live data." }
+}
+
 function Assert-EiscDatabaseName([string]$Database) {
     if ($Database -cnotmatch '^[a-z_][a-z0-9_]{0,40}$' -or $Database -in @('postgres', 'template0', 'template1')) {
         throw "Database name is not allowed: $Database"
@@ -73,6 +78,15 @@ function Invoke-EiscSqlFile($Connection, [string]$Database, [string]$Path) {
 
 function Test-EiscDatabase($Connection, [string]$Database) {
     return (Invoke-EiscSql $Connection 'postgres' "SELECT 1 FROM pg_database WHERE datname='$Database';") -eq '1'
+}
+
+# The permanent label inside the database: demo, test, live or unclassified.
+# Databases without the label's table are older than it, so nothing was labelled.
+function Get-EiscDatabaseProfile($Connection, [string]$Database) {
+    if ((Invoke-EiscSql $Connection $Database "SELECT to_regclass('public.database_profile') IS NOT NULL;") -ne 't') { return 'unclassified' }
+    $label = Invoke-EiscSql $Connection $Database 'SELECT profile FROM database_profile;'
+    if ($label) { return "$label" }
+    return 'unclassified'
 }
 
 # Migrations in this checkout, oldest first.

@@ -19,15 +19,6 @@ internal static class DemoModeBoundary
                 "Demo Mode requires Api:BindAddress=127.0.0.1.");
         }
 
-        // Kestrel adds endpoints from this section to the
-        // listener that ApiHost configures explicitly.
-        if (configuration.GetSection("Kestrel:Endpoints")
-            .GetChildren().Any())
-        {
-            throw new InvalidOperationException(
-                "Demo Mode does not allow Kestrel:Endpoints.");
-        }
-
         if (!Uri.TryCreate(
                 configuration["BrowserAuth:Origin"],
                 UriKind.Absolute,

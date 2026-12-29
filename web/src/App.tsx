@@ -2,11 +2,38 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import Login from './Login';
 import RecoveryBoundary from './RecoveryBoundary';
-import { browserRequest, readSession, roleLabel } from './auth';
+import { ApiError, browserRequest, readInstallation, readSession, roleLabel } from './auth';
 import type { Session } from './auth';
 import './workspace.css';
 
 export default function App() {
+  const [demoMode, setDemoMode] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    readInstallation(controller.signal)
+      .then(value => {
+        if (controller.signal.aborted) return;
+        setDemoMode(value.demoMode);
+        if (value.demoMode) document.title = 'DEMO | EISC';
+      })
+      .catch(() => {
+        // The workspace below reports an unavailable service.
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  return <>
+    {demoMode && <div className="demo-banner" role="note">
+      <strong>DEMO MODE</strong> Synthetic data on this computer only. Do not enter real information.
+    </div>}
+    <Workspace />
+  </>;
+}
+
+function Workspace() {
   const coordinatorRoute = useMatch('/cases/:caseId/coordinator');
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,9 +51,12 @@ export default function App() {
       .then(value => {
         if (!controller.signal.aborted) setSession(value);
       })
-      .catch(() => {
+      .catch(failure => {
         if (!controller.signal.aborted) {
-          setError('Unable to connect to the local agency service.');
+          setError(failure instanceof ApiError &&
+              failure.code === 'database_unavailable'
+            ? 'The local database cannot be reached. Start PostgreSQL, then try again.'
+            : 'Unable to connect to the local agency service.');
         }
       })
       .finally(() => {

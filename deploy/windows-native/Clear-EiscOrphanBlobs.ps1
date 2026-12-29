@@ -19,6 +19,7 @@ Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
 Assert-EiscDatabaseName $Database
 Assert-EiscDisposableDatabase $Database
 $connection = New-EiscConnection $PostgresBin $AdminUser $AdminPassword
+Assert-EiscNotLive $connection $Database
 
 $detail = Invoke-EiscLifecycleAction 'clear-orphan-blobs' $Database {
     $destination = Join-Path $BackupRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff') + "-$Database-removed-blobs")

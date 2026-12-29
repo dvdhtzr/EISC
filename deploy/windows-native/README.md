@@ -15,18 +15,20 @@ WN4 lifecycle commands:
 - `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.
 - `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
 - `Update-EiscDatabase.ps1`, `Reset-EiscDemoDatabase.ps1`, `Get-EiscDatabaseStatus.ps1` and `Clear-EiscOrphanBlobs.ps1` update, reset, check and clean a database; see [database lifecycle](../../docs/M11_DATABASE_LIFECYCLE.md).
+- `Set-EiscDatabaseProfile.ps1` permanently labels an ordinary database as test or live; see [demo, test and live installations](../../docs/M15_INSTALLATION_SEPARATION.md).
 - `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
 - `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
 - `New-EiscRelease.ps1` creates an offline ZIP release with `manifest.json` and `SHA256SUMS`.
 - `Install-EiscRelease.ps1`, `Update-EiscRelease.ps1`, and `Rollback-EiscRelease.ps1` provide offline lifecycle operations.
-- `Start-EiscDemo.ps1` starts a local synthetic demo with generated short-lived server/client certificates and the built browser workspace.
+- `Start-EiscDemo.ps1` starts a local synthetic demo with the built browser workspace. It uses no certificates.
 
 Demo Mode credentials are `demo` / `demo`; they are accepted only on the explicit loopback synthetic demo path and have no production meaning.
 
 With `DemoMode=true` the API refuses to start unless all of these are set explicitly:
 `Api:BindAddress=127.0.0.1`, a loopback HTTP `BrowserAuth:Origin`, and
-`BrowserAuth:DataMode=synthetic`. Extra `Kestrel:Endpoints` are also refused.
-`Start-EiscDemo.ps1` already supplies these values.
+`BrowserAuth:DataMode=synthetic`. Extra `Kestrel:Endpoints` are also refused, and the database must be labelled `demo`.
+`Start-EiscDemo.ps1` already supplies these values. See
+[demo, test and live installations](../../docs/M15_INSTALLATION_SEPARATION.md).
 
 `Initialize-EiscPostgres.ps1` requires a native PostgreSQL installation and
 uses its `psql.exe` to provision the runtime role and apply the checked-in

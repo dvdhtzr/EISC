@@ -25,7 +25,7 @@ if (-not (Test-EiscDatabase $connection $Database)) { throw "Database $Database 
 
 $applied = @(Get-EiscAppliedMigrations $connection $Database)
 $pending = @(Get-EiscMigrations | Where-Object { $applied -notcontains $_ })
-$result = [ordered]@{ database = $Database; lastMigration = $applied | Select-Object -Last 1; pendingMigrations = $pending }
+$result = [ordered]@{ database = $Database; profile = Get-EiscDatabaseProfile $connection $Database; lastMigration = $applied | Select-Object -Last 1; pendingMigrations = $pending }
 $healthy = $applied.Count -gt 0 -and $pending.Count -eq 0
 
 if ($applied.Count -gt 0) {

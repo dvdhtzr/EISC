@@ -39,6 +39,9 @@ public static class ApiHost
         if (demoMode)
             DemoModeBoundary.RequireLocalSynthetic(configuration);
 
+        var dataMode = InstallationBoundary.RequireSafe(
+            configuration, builder.Environment, demoMode);
+
         if (configuration.GetValue<bool>(
                 "Features:AiEnabled"))
             throw new InvalidOperationException(
@@ -199,6 +202,18 @@ public static class ApiHost
         var revenue = new ScopedRevenueRepository(
             connectionString, agency);
 
+        // Registered first, so nothing starts on a refused database.
+        builder.Services.AddSingleton(services =>
+            new DatabaseProfileGate(
+                new DatabaseProfileProbe(connectionString),
+                demoMode, dataMode,
+                services.GetRequiredService<IHostApplicationLifetime>(),
+                services.GetRequiredService<
+                    ILogger<DatabaseProfileGate>>()));
+
+        builder.Services.AddHostedService(services =>
+            services.GetRequiredService<DatabaseProfileGate>());
+
         if (configuration.GetValue<bool>("BrowserAuth:Enabled"))
         {
             builder.Services.AddHostedService<EmergencyExpiryWorker>(
@@ -228,15 +243,18 @@ public static class ApiHost
             await next(http);
         });
 
+        app.Services.GetRequiredService<DatabaseProfileGate>()
+            .Install(app);
+
         BrowserAuthenticationEndpoints.EnableIfConfigured(
-            app, configuration, connectionString, agency);
+            app, configuration, connectionString, agency, dataMode);
 
         app.MapGet("/health", () => Results.Ok(new
         {
             status = "ok",
             milestone = "M8",
             ai_enabled = false
-        }));
+        })).WithMetadata(new NoDatabase());
 
         app.MapGet("/status", () => Results.Ok(new
         {
@@ -244,8 +262,11 @@ public static class ApiHost
             model_digest = (string?)null,
             milestone = "M8",
             air_gap = true,
-            authentication = "local_client_certificate"
-        }));
+            demo_mode = demoMode,
+            authentication = demoMode
+                ? "demo_session"
+                : "local_client_certificate"
+        })).WithMetadata(new NoDatabase());
 
         app.MapPost(
             "/cases/{id}/events",

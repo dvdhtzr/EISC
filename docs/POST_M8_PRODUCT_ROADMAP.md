@@ -66,6 +66,8 @@ Implementation: [M14_BILLING_SLICE.md](M14_BILLING_SLICE.md).
 
 Make Demo Mode technically local-only and visibly distinct. Reject unsafe configuration combinations. Require HTTPS and normal authentication outside Demo Mode. Separate demo, test, and live database profiles and requalify browser/API authorization.
 
+Implementation: [M15_INSTALLATION_SEPARATION.md](M15_INSTALLATION_SEPARATION.md).
+
 ## M16 - Complete interactive acceptance
 
 Run complete coordinator, evaluator, supervisor, billing, administrator, reset/restore, refresh/restart, session-expiry, accessibility, and error-state walkthroughs. AI remains disabled and unexplained console errors are release blockers.

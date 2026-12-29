@@ -7,6 +7,11 @@ export interface Session {
   dataMode: 'synthetic' | 'live' | 'unclassified';
 }
 
+export interface Installation {
+  demoMode: boolean;
+  dataMode: Session['dataMode'];
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -229,6 +234,21 @@ export async function readSession(
 
     throw error;
   }
+}
+
+// Works without sign-in, so that the sign-in page can show it too.
+export async function readInstallation(
+  signal?: AbortSignal
+): Promise<Installation> {
+  const value = await browserRequest<Installation>(
+    '/api/installation', { signal }
+  );
+
+  if (typeof value?.demoMode !== 'boolean') {
+    throw new Error('Invalid installation response');
+  }
+
+  return value;
 }
 
 export function roleLabel(role: string): string {

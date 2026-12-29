@@ -21,6 +21,7 @@ $scripts = Join-Path (Join-Path $repo 'deploy') 'windows-native'
 Import-Module (Join-Path $scripts 'EiscDatabase.psm1') -Force
 
 $database = "eisc_demo_accept_$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+$ordinary = $database -replace '^eisc_demo_accept', 'eisc_profile'
 $work = Join-Path ([IO.Path]::GetTempPath()) $database
 $blobs = Join-Path $work 'blobs'
 $originals = Join-Path $blobs 'originals'
@@ -66,6 +67,12 @@ try {
     Invoke-EiscSql $connection $database "INSERT INTO blob(agency_id,id,bucket,hash,length_bytes,content_type,created_by,created_at) VALUES('AGY-A','LIFECYCLE-MARKER','originals','$hash',16,'text/plain','TEST',clock_timestamp());" | Out-Null
     Assert-That (Get-Status).consistent 'The marker blob was not verified.'
     $backup = (& (Join-Path $scripts 'Backup-EiscRuntime.ps1') @admin -BackupRoot $folders.BackupRoot) -replace '^.* PATH=', ''
+
+    Assert-That ($status.profile -eq 'demo') 'The demo database is not labelled as demo.'
+    $label = Join-Path $scripts 'Set-EiscDatabaseProfile.ps1'
+    Assert-Refused { & $label -AdminPassword x -Database $database -DatabaseProfile live -Confirmation 'LABEL' } 'Supply -Confirmation'
+    Assert-Refused { & $label -AdminPassword x -Database $database -DatabaseProfile live -Confirmation "LABEL $database live" } 'reserved'
+    Assert-Refused { & (Join-Path $scripts 'Start-EiscApi.ps1') -RuntimePassword x -Database $database } 'demo database'
 
     $reset = Join-Path $scripts 'Reset-EiscDemoDatabase.ps1'
     Assert-Refused { & $reset -AdminPassword x -RuntimePassword x -Database 'eisc' -Confirmation 'RESET eisc' } 'not a disposable'
@@ -131,9 +138,22 @@ try {
     }
     finally { if (-not $api.HasExited) { Stop-Process -Id $api.Id -Force; $api.WaitForExit() } }
     Write-Output 'M11_QUEUE_AFTER_RESET_PASS'
+
+    # An ordinary database is unclassified until it is labelled, once.
+    Invoke-EiscPostgres $connection 'createdb' @($ordinary) | Out-Null
+    $plain = @{ AdminPassword = $AdminPassword; Database = $ordinary; PostgresBin = $connection.Bin }
+    Assert-Refused { & $label @plain -DatabaseProfile live -Confirmation "LABEL $ordinary live" } 'not up to date'
+    & (Join-Path $scripts 'Initialize-EiscPostgres.ps1') @plain -RuntimePassword $RuntimePassword `
+        -MigrationPath (Join-Path $repo 'deploy\local-runtime\database-update.sql') | Out-Null
+    Assert-That ((Get-EiscDatabaseProfile $connection $ordinary) -eq 'unclassified') 'An ordinary database was labelled by itself.'
+    & $label @plain -DatabaseProfile live -Confirmation "LABEL $ordinary live" | Out-Null
+    Assert-That ((Get-EiscDatabaseProfile $connection $ordinary) -eq 'live') 'The live label was not stored.'
+    Assert-Refused { & $label @plain -DatabaseProfile test -Confirmation "LABEL $ordinary test" } 'already labelled'
+    Assert-Refused { Assert-EiscNotLive $connection $ordinary } 'labelled as live'
+    Write-Output 'M15_DATABASE_PROFILE_PASS'
 }
 finally {
     Remove-Item Env:ConnectionStrings__RuntimeDb -ErrorAction SilentlyContinue
-    Invoke-EiscPostgres $connection 'dropdb' @('--if-exists', '--force', $database) | Out-Null
+    foreach ($name in @($database, $ordinary)) { Invoke-EiscPostgres $connection 'dropdb' @('--if-exists', '--force', $name) | Out-Null }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

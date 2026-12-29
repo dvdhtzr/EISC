@@ -8,12 +8,15 @@ param(
     # Serves the browser workspace with normal sign-in when supplied. Use the
     # same protected 32-byte key file as --provision-local-account.
     [string]$BrowserKeyPath,
+    # Must be 'live' for a database labelled live, and only then.
     [ValidateSet('synthetic', 'live', 'unclassified')] [string]$DataMode = 'unclassified',
     [string]$ApiProject,
     [string]$CertificateDirectory
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
+if ($Database -match '^eisc_demo(_|$)') { throw "$Database is a demo database. Use Start-EiscDemo.ps1." }
 # Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
 # when a script is started with -File.
 if (-not $ApiProject) { $ApiProject = Join-Path $PSScriptRoot '..\..\src\EI.Api\EI.Api.csproj' }
@@ -32,7 +35,6 @@ if ($BrowserKeyPath) {
         '--BrowserAuth:Enabled=true'
         "--BrowserAuth:Origin=https://localhost:$Port"
         "--BrowserAuth:KeyPath=$((Resolve-Path -LiteralPath $BrowserKeyPath).Path)"
-        "--BrowserAuth:DataMode=$DataMode"
         "--BrowserAuth:WebRoot=$((Resolve-Path -LiteralPath $webRoot).Path)"
     )
     Write-Output "Browser workspace: https://localhost:$Port/queue"
@@ -76,6 +78,8 @@ dotnet run --project $ApiProject --no-launch-profile -- `
     "--Api:ClientBindingsPath=$bindingsPath" `
     '--Api:BindAddress=127.0.0.1' `
     "--Api:Port=$Port" `
+    '--DemoMode=false' `
+    "--BrowserAuth:DataMode=$DataMode" `
     '--Features:AiEnabled=false' `
-    '--Blobs:RootPath=data\blobs' `
+    "--Blobs:RootPath=$(Get-EiscBlobRoot $Database)" `
     @browserArguments
