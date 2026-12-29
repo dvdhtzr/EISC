@@ -8,7 +8,7 @@ The browser authentication key is not included. Back it up separately.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [string]$AdminPassword,
-    [string]$BackupRoot = (Join-Path $PSScriptRoot 'backups'),
+    [string]$BackupRoot,
     [string]$Database = 'eisc',
     [string]$AdminUser = 'postgres',
     [string]$BlobRoot,
@@ -16,6 +16,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $BackupRoot) { $BackupRoot = Join-Path $PSScriptRoot 'backups' }
 Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
 Assert-EiscDatabaseName $Database
 if (-not $BlobRoot) { $BlobRoot = Get-EiscBlobRoot $Database }

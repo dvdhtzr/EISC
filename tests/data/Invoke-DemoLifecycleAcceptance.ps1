@@ -39,6 +39,19 @@ function Assert-Refused([scriptblock]$Action, [string]$Pattern) {
 function Get-Status { & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @admin | Out-String | ConvertFrom-Json }
 function Get-Marker { Invoke-EiscSql $connection $database "SELECT count(*) FROM blob WHERE id='LIFECYCLE-MARKER';" }
 
+# Windows PowerShell leaves $PSScriptRoot empty in param() defaults when a script
+# is started with -File, so no script may use it there.
+foreach ($script in Get-ChildItem -LiteralPath $scripts, (Join-Path $repo 'tests') -Filter *.ps1 -Recurse) {
+    $syntax = [Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$null)
+    if (-not $syntax.ParamBlock) { continue }
+    $defaults = @($syntax.ParamBlock.Parameters | Where-Object { "$($_.DefaultValue)" -match 'PSScriptRoot' })
+    Assert-That ($defaults.Count -eq 0) "$($script.Name) uses PSScriptRoot in a parameter default."
+}
+$powershell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
+$started = & $powershell -NoProfile -File (Join-Path $scripts 'Get-EiscRuntimeStatus.ps1') | Out-String
+Assert-That ($LASTEXITCODE -eq 0 -and $started -match 'blob_root') 'A script did not start with -File.'
+Write-Output 'M11_SCRIPT_START_PASS'
+
 try {
     & (Join-Path $scripts 'Initialize-EiscDemoDatabase.ps1') -PostgresBin $connection.Bin -AdminPassword $AdminPassword `
         -RuntimePassword $RuntimePassword -Database $database -BlobRoot $blobs | Out-Null

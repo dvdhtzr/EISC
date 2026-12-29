@@ -9,11 +9,15 @@ param(
     # same protected 32-byte key file as --provision-local-account.
     [string]$BrowserKeyPath,
     [ValidateSet('synthetic', 'live', 'unclassified')] [string]$DataMode = 'unclassified',
-    [string]$ApiProject = (Join-Path $PSScriptRoot '..\..\src\EI.Api\EI.Api.csproj'),
-    [string]$CertificateDirectory = (Join-Path $PSScriptRoot 'runtime')
+    [string]$ApiProject,
+    [string]$CertificateDirectory
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $ApiProject) { $ApiProject = Join-Path $PSScriptRoot '..\..\src\EI.Api\EI.Api.csproj' }
+if (-not $CertificateDirectory) { $CertificateDirectory = Join-Path $PSScriptRoot 'runtime' }
 if ([string]::IsNullOrWhiteSpace($CertificatePassword)) {
     $CertificatePassword = [Guid]::NewGuid().ToString('N')
 }

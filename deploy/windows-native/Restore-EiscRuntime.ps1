@@ -15,12 +15,16 @@ param(
     [string]$Database = 'eisc',
     [string]$AdminUser = 'postgres',
     [string]$BlobRoot,
-    [string]$BackupRoot = (Join-Path $PSScriptRoot 'backups'),
-    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
+    [string]$BackupRoot,
+    [string]$RuntimeDirectory,
     [string]$PostgresBin
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $BackupRoot) { $BackupRoot = Join-Path $PSScriptRoot 'backups' }
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $PSScriptRoot 'runtime' }
 if (-not $ConfirmDestructiveRestore) { throw 'Restore replaces the database and blobs. Add -ConfirmDestructiveRestore explicitly.' }
 Import-Module (Join-Path $PSScriptRoot 'EiscDatabase.psm1') -Force
 Assert-EiscDatabaseName $Database

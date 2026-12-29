@@ -1,11 +1,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [string]$RuntimePassword,
-    [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'runtime'),
-    [string]$BlobRoot = (Join-Path $PSScriptRoot '..\..\data\blobs')
+    [string]$RuntimeDirectory,
+    [string]$BlobRoot
 )
 
 $ErrorActionPreference = 'Stop'
+# Set here, not in param(): Windows PowerShell leaves $PSScriptRoot empty there
+# when a script is started with -File.
+if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $PSScriptRoot 'runtime' }
+if (-not $BlobRoot) { $BlobRoot = Join-Path $PSScriptRoot '..\..\data\blobs' }
 $status = & (Join-Path $PSScriptRoot 'Get-EiscRuntimeStatus.ps1') -RuntimeDirectory $RuntimeDirectory -BlobRoot $BlobRoot | ConvertFrom-Json
 if (-not $status.worker.running) { throw 'Native worker is not running.' }
 
