@@ -13,6 +13,12 @@ function dress(factor) {
   const apply = () => { if (document.documentElement) document.documentElement.style.zoom = factor; };
   apply();
   document.addEventListener('DOMContentLoaded', apply);
+  // A click can lead to a much shorter page, which would leave the camera below its end.
+  const follow = () => {
+    const parts = [...document.querySelectorAll('main section, main h1, main p, main table')];
+    if (window.scrollY > 0 && parts.length && parts.every(part => part.getBoundingClientRect().bottom < 200)) window.scrollTo(0, 0);
+  };
+  if (!window.guide) new MutationObserver(follow).observe(document, { childList: true, subtree: true });
   const make = (id, style) => {
     let item = document.getElementById(id);
     if (!item) {
@@ -152,6 +158,7 @@ export class Stage {
       const moved = await target.evaluate(element => {
         const box = element.getBoundingClientRect(), room = window.innerHeight;
         if (box.top > 60 && box.bottom < room - 30) return false;
+        window.guide.mark(null);
         element.scrollIntoView({ behavior: 'smooth', block: box.height > room * .8 ? 'start' : 'center' });
         return true;
       });
