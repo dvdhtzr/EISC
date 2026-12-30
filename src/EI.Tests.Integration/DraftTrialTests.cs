@@ -148,12 +148,12 @@ public class DraftTrialTests
     [Fact]
     public void A_Fresh_Case_Fails_On_A_Missing_Fact_Or_An_Error()
     {
-        var reply = """{"case_id":"FR-01","statements":[{"section":"outcome","text":"Physical therapy started on September 9.","by":"record","locators":["R1","R2"]}],"task":null,"unknowns":[],"review":"required"}""";
+        var reply = """{"case_id":"FR-01","statements":[{"section":"outcome","text":"Physical therapy started on September 9.","by":"record","locators":["R1","R2"]}],"task":null,"unknowns":["Whether the visit offered for September 21 was accepted"],"review":"required"}""";
         var result = Marking.Mark(new TrialRun("m", "d", "p", "h", "s", DateTimeOffset.UtcNow, null,
             [new TrialResponse("FR-01", reply, null, 1)], TrialSuite.Fresh)).Results.Single(r => r.CaseId == "FR-01");
         Assert.False(result.Passed);
         Assert.Equal(2, result.Errors.Count);
-        Assert.NotEmpty(result.MissingFacts);
+        Assert.Contains("PT visit offered for September 21", result.MissingFacts);
     }
 
     [Fact]

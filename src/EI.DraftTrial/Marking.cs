@@ -109,9 +109,9 @@ public static class Marking
             statements += all.Length;
             blocked += stopped.Length;
 
-            // Only what a person could still accept counts as said.
-            var said = usable.Select(s => s.Due is null ? s.Text : $"{s.Text} by {s.Due}")
-                .Concat(draft.Unknowns).Select(Plain).ToArray();
+            // Only what a person could still accept counts as said. Listing
+            // something as unknown is not stating it.
+            var said = usable.Select(s => Plain(s.Due is null ? s.Text : $"{s.Text} by {s.Due}")).ToArray();
             var missing = keys[item.Id].Facts.Where(f => !said.Any(t => Matches(t, f.Pattern))).Select(f => f.About).ToArray();
             var cited = usable.SelectMany(s => s.Locators).ToHashSet();
             var uncited = sources[item.Id].MinimumEvidence.Where(e => !cited.Contains(e)).ToArray();
