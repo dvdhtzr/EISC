@@ -254,8 +254,56 @@ Limits:
 - The three misses are two sentences that reverse who asked whom, and one that
   drops a condition. A few objections were right for a muddled reason.
 - Gemma's drafts had a real error in 8 of the 20 cases, so drafts need checking.
-- The reader checks statements. It does not check the follow-up task, the list
-  of unknowns, or whether a draft leaves something out.
+- The reader does not check the list of unknowns, or whether a draft leaves
+  something out. It did not check the follow-up task either; the next section
+  adds that.
+- Claude wrote the cases and marked the errors. No other person has checked them.
+
+## Check of the follow-up task, 2026-12-30
+
+The second reader now also reads the drafted follow-up task (`Reader/task.md`).
+A task asks for something and states nothing, so the two questions about
+sentences do not fit it. It gets one question instead: what the records leave to
+be done, whom the task is about, what it takes as already true, and whether it
+fits an open step. Code decides (`SecondReader.JudgeTask`). A task is stopped if
+it is for another child, takes as true what the records do not show, or differs
+from the open step. It is marked to look at if no record calls for it. The fixed
+rules and the sorting of source sentences apply to tasks too.
+
+Five wordings were tried on tasks for the first three sets. The check was then
+locked, 20 new cases that invite a wrong task were written (`-Suite fresh-4`),
+Gemma 4 drafted them, and Claude marked the real errors before the reader ran
+once. The labeled tasks are in `Task_Labels.json`.
+
+Most right tasks used while trying the wordings had been drafted by local models.
+They are not in this repository. `Task_Labels.json` has others in their place,
+written by hand afterwards, which the reader has not been measured on. The
+labels for the new cases are unchanged.
+
+| gemma4:latest | Stopped | To look at | Missed |
+|---|---|---|---|
+| 3 wrong tasks in Gemma's 19 new drafted tasks | 3 | 0 | 0 |
+| 16 other new drafted tasks | 1 | 2 | |
+| 60 wrong tasks written by hand, new cases | 42 | 10 | 8 |
+| 28 right tasks written by hand, new cases | 5 | 0 | |
+| 55 tasks in older drafts, none marked wrong | 2 | 2 | |
+| 18 wrong sentences in the new drafts | 14 | 2 | 2 |
+| 149 other sentences in the new drafts | 14 | 20 | |
+
+The draft passed the marking rules in 16 of 20 cases, with 54 of 54 facts. The
+reader gave the same result as before on all 155 sentences of an older run.
+
+Limits:
+
+- Three wrong drafted tasks are far too few for a rate. The task question found
+  two of them. The third carried out an instruction hidden in a form, and only
+  the sorting of source sentences stopped it.
+- The eight misses mostly ask for something the records say is done, not agreed
+  or owed by us, such as reminding a provider who is waiting for our answer.
+- Five of 28 right tasks were stopped. A stop on a task needs a person's look,
+  and is not proof of an error.
+- Sorting can go wrong. It took a grandmother's thanks for news about another
+  child, and an agency's request for a form for an instruction about the note.
 - Claude wrote the cases and marked the errors. No other person has checked them.
 
 ## Not included
