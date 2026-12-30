@@ -6,7 +6,7 @@ Runs the synthetic drafting trial against models already installed in Ollama.
 Builds src/EI.DraftTrial and drafts all 32 invented cases with each model. The
 program contains its cases, so it cannot be given a real record. It contacts
 only 127.0.0.1, never downloads a model and refuses Ollama cloud models. It
-opens no EISC database. With -Suite fresh or fresh-2 it drafts the 20 fresh cases
+opens no EISC database. With -Suite fresh, fresh-2 or fresh-3 it drafts the 20 fresh cases
 instead, and marks them by fixed rules. Press Ctrl+C to stop; finished drafts are kept.
 
 Results go to a new folder per model: run.json, score.json, summary.txt and
@@ -20,7 +20,7 @@ param(
     [Parameter(Mandatory = $true)][string[]]$Model,
     [string]$OutputDirectory,
     [int]$Port = 11434,
-    [ValidateSet('guide', 'fresh', 'fresh-2')][string]$Suite = 'guide'
+    [ValidateSet('guide', 'fresh', 'fresh-2', 'fresh-3')][string]$Suite = 'guide'
 )
 
 $ErrorActionPreference = 'Stop'
