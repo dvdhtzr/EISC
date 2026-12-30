@@ -42,7 +42,7 @@ public sealed class LocalOllama : ILocalModel, IDisposable
         if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         _http = new HttpClient(handler)
         {
-            BaseAddress = new Uri($"http://{IPAddress.Loopback}:{port}/"),
+            BaseAddress = new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), port).Uri,
             Timeout = timeout,
             MaxResponseContentBufferSize = MaximumReply
         };

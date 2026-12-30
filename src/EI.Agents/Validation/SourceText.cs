@@ -6,6 +6,12 @@ namespace EI.Agents.Validation;
 /// <summary>Finds dates, times, numbers, services and stated events in plain text.</summary>
 internal static partial class SourceText
 {
+    /// <summary>
+    /// Model output is untrusted, so no pattern may run for long on it. The
+    /// validator refuses the draft when this runs out.
+    /// </summary>
+    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(1);
+
     internal enum Status { Happened, Planned, NotHappened }
 
     internal sealed record Claim(string Event, Status Status, IReadOnlySet<string> Services);
@@ -20,21 +26,21 @@ internal static partial class SourceText
 
     private static readonly string MonthPattern = string.Join('|', Months);
 
-    private static readonly Regex Iso = new(@"\b(\d{4})-(\d{2})-(\d{2})\b");
+    private static readonly Regex Iso = new Regex(@"\b(\d{4})-(\d{2})-(\d{2})\b", RegexOptions.None, Limit);
 
-    private static readonly Regex MonthDay = new(
+    private static readonly Regex MonthDay = new Regex(
         $@"\b({MonthPattern})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}})\b)?",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
-    private static readonly Regex DayMonth = new(
+    private static readonly Regex DayMonth = new Regex(
         $@"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+|de\s+)?({MonthPattern})\b(?:,?\s+(?:de\s+)?(\d{{4}})\b)?",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
-    private static readonly Regex Slash = new(@"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b");
+    private static readonly Regex Slash = new Regex(@"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b", RegexOptions.None, Limit);
 
-    private static readonly Regex Time = new(
+    private static readonly Regex Time = new Regex(
         @"\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s?m\b\.?)?|\b(\d{1,2})\s*([ap])\.?\s?m\b\.?",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
     private static readonly string[] Weekdays =
         ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -84,20 +90,20 @@ internal static partial class SourceText
         ("assigned", false, Word("assigned|staffed|accepted (?:\\w+ ){0,3}assignment"), Word("assign|assignment"))
     ];
 
-    private static readonly Regex Negation = new(
+    private static readonly Regex Negation = new Regex(
         @"\b(?:not|no|never|without|neither|nor|none|nothing|nobody|cannot|yet to|unsigned|unconfirmed|unverified)\b|n't\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
-    private static readonly Regex TrailingNegation = new(
+    private static readonly Regex TrailingNegation = new Regex(
         @"\b(?:pending|outstanding|blank|empty|missing|unverified|unconfirmed|unresolved|unknown|needed|overdue|not|never)\b|n't\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
-    private static readonly Regex Planning = new(
+    private static readonly Regex Planning = new Regex(
         @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, Limit);
 
     private static Regex Word(string words) =>
-        new($@"\b(?:{words})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        new Regex($@"\b(?:{words})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Limit);
 
     internal static string Normalize(string text) => text
         .Replace('\u2019', '\'').Replace('\u2018', '\'')
@@ -136,11 +142,11 @@ internal static partial class SourceText
     internal static HashSet<DateOnly> RelativeDates(string text, DateOnly asOf)
     {
         var found = new HashSet<DateOnly>();
-        if (Regex.IsMatch(text, @"\b(?:today|this (?:morning|afternoon|evening)|hoy)\b", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(text, @"\b(?:today|this (?:morning|afternoon|evening)|hoy)\b", RegexOptions.IgnoreCase, Limit))
             found.Add(asOf);
-        if (Regex.IsMatch(text, @"\btomorrow\b", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(text, @"\btomorrow\b", RegexOptions.IgnoreCase, Limit))
             found.Add(asOf.AddDays(1));
-        if (Regex.IsMatch(text, @"\byesterday\b", RegexOptions.IgnoreCase))
+        if (Regex.IsMatch(text, @"\byesterday\b", RegexOptions.IgnoreCase, Limit))
             found.Add(asOf.AddDays(-1));
         foreach (var day in WeekdaysIn(text))
         {
@@ -152,7 +158,7 @@ internal static partial class SourceText
 
     internal static HashSet<DayOfWeek> WeekdaysIn(string text) => Weekdays
         .Select((name, index) => (name, index))
-        .Where(d => Regex.IsMatch(text, $@"\b{d.name}s?\b", RegexOptions.IgnoreCase))
+        .Where(d => Regex.IsMatch(text, $@"\b{d.name}s?\b", RegexOptions.IgnoreCase, Limit))
         .Select(d => (DayOfWeek)d.index).ToHashSet();
 
     private static int MonthNumber(string name) =>
@@ -184,9 +190,9 @@ internal static partial class SourceText
     internal static HashSet<string> Numbers(string text)
     {
         var rest = Time.Replace(WithoutDates(text), " ");
-        var found = Regex.Matches(rest, @"(?<![\w.-])\d+(?:\.\d+)?(?![\w]*\d)")
+        var found = Regex.Matches(rest, @"(?<![\w.-])\d+(?:\.\d+)?(?![\w]*\d)", RegexOptions.None, Limit)
             .Select(m => m.Value).ToHashSet();
-        foreach (Match m in Regex.Matches(rest.ToLowerInvariant(), "[a-z]+"))
+        foreach (Match m in Regex.Matches(rest.ToLowerInvariant(), "[a-z]+", RegexOptions.None, Limit))
             if (NumberWords.TryGetValue(m.Value, out var value))
                 found.Add(value.ToString(CultureInfo.InvariantCulture));
         return found;
@@ -198,7 +204,7 @@ internal static partial class SourceText
         .Where(s => s.Pattern.IsMatch(text)).Select(s => s.Name).ToHashSet();
 
     internal static IEnumerable<string> Sentences(string text) =>
-        Regex.Split(text, @"(?<!\b[ap]\.m|\b[ap])(?<=[.;!?])[""']?\s+")
+        Regex.Split(text, @"(?<!\b[ap]\.m|\b[ap])(?<=[.;!?])[""']?\s+", RegexOptions.None, Limit)
             .Where(s => !string.IsNullOrWhiteSpace(s));
 
     /// <summary>
@@ -208,9 +214,9 @@ internal static partial class SourceText
     internal static IEnumerable<string> Clauses(string sentence)
     {
         foreach (var part in Regex.Split(sentence,
-            @",?\s+\b(?:but|while|although|though|however|whereas)\b\s+|;\s+", RegexOptions.IgnoreCase))
+            @",?\s+\b(?:but|while|although|though|however|whereas)\b\s+|;\s+", RegexOptions.IgnoreCase, Limit))
         {
-            var pieces = Regex.Split(part, @",?\s+and\s+|,\s+", RegexOptions.IgnoreCase);
+            var pieces = Regex.Split(part, @",?\s+and\s+|,\s+", RegexOptions.IgnoreCase, Limit);
             var current = pieces[0];
             foreach (var next in pieces.Skip(1))
             {
@@ -230,7 +236,7 @@ internal static partial class SourceText
     {
         var first = Events.SelectMany(e => new[] { e.Done.Match(text), e.Named.Match(text) })
             .Where(m => m.Success).Min(m => (int?)m.Index) ?? 0;
-        return Regex.IsMatch(text[..first], @"\w+");
+        return Regex.IsMatch(text[..first], @"\w+", RegexOptions.None, Limit);
     }
 
     private static bool NamesEvent(string text) =>
@@ -255,11 +261,11 @@ internal static partial class SourceText
             var before = text[..match.Index];
             var after = text[(match.Index + match.Length)..];
             var planned = Planning.IsMatch(kind.Name == "scheduled"
-                ? Regex.Replace(before, @"\b(?:scheduled|booked)\b", " ", RegexOptions.IgnoreCase)
+                ? Regex.Replace(before, @"\b(?:scheduled|booked)\b", " ", RegexOptions.IgnoreCase, Limit)
                 : before);
 
             var status = Negation.IsMatch(before) || TrailingNegation.IsMatch(after) ||
-                         Regex.IsMatch(match.Value, @"^un", RegexOptions.IgnoreCase)
+                         Regex.IsMatch(match.Value, @"^un", RegexOptions.IgnoreCase, Limit)
                 ? Status.NotHappened
                 : planned || !done.Success ? Status.Planned : Status.Happened;
 

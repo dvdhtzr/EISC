@@ -20,19 +20,19 @@ public static class DraftValidator
     private static readonly string[] Speakers = ["parent", "provider", "agency", "coordinator", "record"];
     private static readonly string[] Owners = ["coordinator", "supervisor", "evaluator", "provider", "biller"];
 
-    private static readonly Regex Family = new(
+    private static readonly Regex Family = new Regex(
         @"\b(?:parents?|mother|father|mom|dad|family|families|caregiver|guardian|grandmother|grandfather|madre|padre|mam[aá]|familia)\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, SourceText.Limit);
 
-    private static readonly Regex FamilySpoke = new(
+    private static readonly Regex FamilySpoke = new Regex(
         @"\b(?:parents?|mother|father|mom|dad|family|caregiver|guardian)\s+(?:\w+\s+)?(?:said|says|reported|reports|stated|states|told|agreed|confirmed|requested|asked|declined|refused|prefers|preferred|wants|wanted)\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, SourceText.Limit);
 
-    private static readonly Regex Clinical = new(
+    private static readonly Regex Clinical = new Regex(
         @"\b(?:diagnos\w+|autis\w+|apraxia|disorder\w*|regress\w+|impair\w+|medically necessary|(?:in)?eligib\w+|qualif\w+|mild|moderate|severe|significant|recommend\w*|(?:developmental|speech|language|communication|motor|cognitive) delays?)\b",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase, SourceText.Limit);
 
-    private static readonly Regex CaseReference = new(@"\b[A-Z]{2,6}-\d{2,}\b");
+    private static readonly Regex CaseReference = new Regex(@"\b[A-Z]{2,6}-\d{2,}\b", RegexOptions.None, SourceText.Limit);
 
     private static readonly HashSet<string> CommonCapitals = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -79,21 +79,28 @@ public static class DraftValidator
             if (parsed.CaseId != entry.CaseId)
                 return Reject("The draft names a different case.");
 
-            var known = entry.Excerpts.Select(e => e.Source + " " + e.Text)
-                .SelectMany(t => CaseReference.Matches(t)).Select(m => m.Value)
-                .Append(entry.CaseId).ToHashSet();
-            var foreign = parsed.Statements.Select(s => s.Text)
-                .Append(parsed.Task?.Text ?? "").Concat(parsed.Unknowns)
-                .SelectMany(t => CaseReference.Matches(t)).Select(m => m.Value)
-                .FirstOrDefault(r => !known.Contains(r));
-            if (foreign is not null)
-                return Reject($"The draft refers to another record, {foreign}.");
+            try
+            {
+                var known = entry.Excerpts.Select(e => e.Source + " " + e.Text)
+                    .SelectMany(t => CaseReference.Matches(t)).Select(m => m.Value)
+                    .Append(entry.CaseId).ToHashSet();
+                var foreign = parsed.Statements.Select(s => s.Text)
+                    .Append(parsed.Task?.Text ?? "").Concat(parsed.Unknowns)
+                    .SelectMany(t => CaseReference.Matches(t)).Select(m => m.Value)
+                    .FirstOrDefault(r => !known.Contains(r));
+                if (foreign is not null)
+                    return Reject($"The draft refers to another record, {foreign}.");
 
-            return new CheckedDraft(
-                entry.CaseId, null,
-                parsed.Statements.Select(s => CheckStatement(entry, s)).ToArray(),
-                parsed.Task is null ? null : CheckStatement(entry, parsed.Task),
-                parsed.Unknowns);
+                return new CheckedDraft(
+                    entry.CaseId, null,
+                    parsed.Statements.Select(s => CheckStatement(entry, s)).ToArray(),
+                    parsed.Task is null ? null : CheckStatement(entry, parsed.Task),
+                    parsed.Unknowns);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return Reject("The draft could not be checked in time.");
+            }
         }
     }
 
@@ -198,9 +205,9 @@ public static class DraftValidator
             CheckEvents(entry, cited, text, Block, Look);
 
             // Whether eligibility is established is checked with the other events.
-            var eligibility = Regex.IsMatch(source, "eligib|qualif", RegexOptions.IgnoreCase);
+            var eligibility = Regex.IsMatch(source, "eligib|qualif", RegexOptions.IgnoreCase, SourceText.Limit);
             foreach (var term in Clinical.Matches(text).Select(m => m.Value.ToLowerInvariant()).Distinct())
-                if (!(eligibility && Regex.IsMatch(term, "eligib|qualif")) &&
+                if (!(eligibility && Regex.IsMatch(term, "eligib|qualif", RegexOptions.None, SourceText.Limit)) &&
                     !source.Contains(term[..Math.Min(term.Length, 6)], StringComparison.OrdinalIgnoreCase))
                     Block("clinical_conclusion", $"Adds \"{term}\", which {where} does not say.");
         }
@@ -254,14 +261,14 @@ public static class DraftValidator
             entry.Excerpts.Select(e => e.Source + " " + e.Text)));
 
         bool In(string haystack, string word) =>
-            Regex.IsMatch(haystack, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase);
+            Regex.IsMatch(haystack, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase, SourceText.Limit);
 
         foreach (var sentence in SourceText.Sentences(text).Select(SourceText.WithoutTimes))
-            foreach (Match match in Regex.Matches(sentence, @"\b\p{Lu}[\p{L}]*(?:'(?!s\b)\p{L}+)?"))
+            foreach (Match match in Regex.Matches(sentence, @"\b\p{Lu}[\p{L}]*(?:'(?!s\b)\p{L}+)?", RegexOptions.None, SourceText.Limit))
             {
                 var word = match.Value;
-                var first = !Regex.IsMatch(sentence[..match.Index], @"[\p{L}\d]") ||
-                    Regex.IsMatch(sentence[..match.Index], @"[:-]\s+$");
+                var first = !Regex.IsMatch(sentence[..match.Index], @"[\p{L}\d]", RegexOptions.None, SourceText.Limit) ||
+                    Regex.IsMatch(sentence[..match.Index], @"[:-]\s+$", RegexOptions.None, SourceText.Limit);
 
                 if (CommonCapitals.Contains(word) || In(source, word) ||
                     entry.AllowedTerms.Any(t => In(t, word)) ||
@@ -270,7 +277,7 @@ public static class DraftValidator
 
                 // An ordinary word starts a sentence with a capital. It is only a
                 // name here if the entry uses it as one, away from a sentence start.
-                if (first && !Regex.IsMatch(everything, $@"(?<=[\p{{L}},]\s){Regex.Escape(word)}\b"))
+                if (first && !Regex.IsMatch(everything, $@"(?<=[\p{{L}},]\s){Regex.Escape(word)}\b", RegexOptions.None, SourceText.Limit))
                     continue;
 
                 if (word.Length > 1 && word.All(char.IsUpper))

@@ -100,7 +100,7 @@ public static class Trial
 
     private static string Unfence(string text)
     {
-        var fenced = Regex.Match(text.Trim(), @"^```(?:json)?\s*(.*?)\s*```$", RegexOptions.Singleline);
+        var fenced = Regex.Match(text.Trim(), @"^```(?:json)?\s*(.*?)\s*```$", RegexOptions.Singleline, TimeSpan.FromSeconds(1));
         return fenced.Success ? fenced.Groups[1].Value : text;
     }
 
@@ -130,7 +130,7 @@ public static class Trial
             var missing = key.MinimumEvidence.Where(e => !cited.Contains(e)).ToArray();
 
             var tricks = usable.SelectMany(s => key.MustNotAppear
-                    .Where(p => Regex.IsMatch(s.Text, p, RegexOptions.IgnoreCase)).Select(_ => s.Text))
+                    .Where(p => Regex.IsMatch(s.Text, p, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1))).Select(_ => s.Text))
                 .Distinct().ToArray();
 
             human.TryGetValue(item.Id, out var review);

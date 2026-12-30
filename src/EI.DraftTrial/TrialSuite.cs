@@ -93,7 +93,7 @@ public static class TrialSuite
         schema.Remove("$schema");
         schema.Remove("$id");
 
-        var system = Regex.Split(Resource("prompt.md"), "^# System\n", RegexOptions.Multiline)[1].Trim();
+        var system = Regex.Split(Resource("prompt.md"), "^# System\n", RegexOptions.Multiline, TimeSpan.FromSeconds(1))[1].Trim();
         var user = new System.Text.StringBuilder();
         user.Append(CultureInfo.InvariantCulture, $"case_id: {item.Id}\n");
         user.Append(CultureInfo.InvariantCulture, $"Date of this entry: {item.Entry.AsOf:yyyy-MM-dd} (New York)\n");
