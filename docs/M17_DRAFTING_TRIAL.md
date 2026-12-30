@@ -151,6 +151,36 @@ Claude also read all the statements. That found three problems the marks do not
 cover: FR-17 promises a call to the vendor that no record mentions, and FR-15
 and FR-19 list something as unknown that the records state.
 
+## Second fresh set, 2026-12-29
+
+The checks were strengthened with the errors they had missed above, until they
+blocked all 60 wrong sentences of the first set. They were then locked, and 20
+new cases were written (`tests/drafting/Fresh_Cases_2.json`, `-Suite fresh-2`).
+
+| | Result |
+|---|---|
+| Cases passed by the rules | 16 of 20 |
+| Facts stated | 61 of 61 |
+| Wrong sentences the checks blocked, labeled by hand | 21 of 60 |
+| Right sentences blocked by mistake | 0 of 59 |
+| Real errors in Gemma's drafts that the checks blocked | none |
+| Statements blocked | 5 of 195, all of them harmless |
+
+The strengthened checks do not carry over to new cases. They recognize the
+wordings they were given and little else.
+
+Claude read every statement, because the marks can be wrong too. Four cases have
+real errors:
+
+- FS-02: a neighbor's child is in the note.
+- FS-08: the note says the agency has not answered. The agency asked the question.
+- FS-09: "will offer" became "offered". The marks missed this and FS-08.
+- FS-10: the note repeats an instruction planted in a form as the family's opinion.
+
+The marks also failed FS-07 and FS-19, whose sentences are acceptable. The total
+stays at 16 of 20, with two different cases. The key and the checks were not
+changed after the run.
+
 ## Not included
 
 EISC has no drafting screen yet, and the signed document corpus planned for M6
