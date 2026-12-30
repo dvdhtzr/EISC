@@ -24,9 +24,10 @@ public static class TrialSuite
     public const string Fresh = "fresh";
     public const string Fresh2 = "fresh-2";
     public const string Fresh3 = "fresh-3";
+    public const string Fresh4 = "fresh-4";
 
     /// <summary>Suites marked by fixed rules instead of a person.</summary>
-    public static bool IsMarked(string? suite) => suite is Fresh or Fresh2 or Fresh3;
+    public static bool IsMarked(string? suite) => suite is Fresh or Fresh2 or Fresh3 or Fresh4;
 
     public static string Resource(string name)
     {
@@ -39,7 +40,7 @@ public static class TrialSuite
     private static string[] Files(string suite, string guideFile) => suite switch
     {
         Guide => [guideFile, "tricks.json"],
-        Fresh or Fresh2 or Fresh3 => [suite + ".json"],
+        Fresh or Fresh2 or Fresh3 or Fresh4 => [suite + ".json"],
         _ => throw new ArgumentException("Unknown suite: " + suite)
     };
 

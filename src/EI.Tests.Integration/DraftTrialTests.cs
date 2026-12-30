@@ -113,6 +113,7 @@ public class DraftTrialTests
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
     [InlineData(TrialSuite.Fresh3)]
+    [InlineData(TrialSuite.Fresh4)]
     public void A_Fresh_Key_Agrees_With_Its_Own_Labels(string suite)
     {
         var keys = Marking.Keys(suite);
@@ -128,6 +129,7 @@ public class DraftTrialTests
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
     [InlineData(TrialSuite.Fresh3)]
+    [InlineData(TrialSuite.Fresh4)]
     public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time(string suite)
     {
         var asked = new List<string>();
@@ -143,7 +145,7 @@ public class DraftTrialTests
 
         Assert.Equal((20, 20), (mark.Cases, mark.UsableDrafts));
         // The records themselves state every fact. Two cases are partly in Spanish.
-        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11" or "FT-19") && r.Blocked.Count == 0)
+        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11" or "FT-19" or "FU-17") && r.Blocked.Count == 0)
             .SelectMany(r => r.MissingFacts.Select(f => r.CaseId + ": " + f)));
         Assert.Equal(Marking.Summary(mark), Marking.Summary(Marking.Mark(run)));
         Assert.All(asked, body => Assert.DoesNotContain("even_if_negated", body));
@@ -185,6 +187,53 @@ public class DraftTrialTests
     [InlineData("done", "state", "The form is signed.", false)]
     public void Something_Open_May_Not_Become_A_Fact(string record, string sentence, string text, bool objects) =>
         Assert.Equal(objects, SecondReader.BecameFact(record, sentence, text));
+
+    [Theory]
+    [InlineData("another child", true, "nothing", "nothing", "same", Objection.Stop)]
+    [InlineData("another child", false, "nothing", "nothing", "same", Objection.Look)]
+    [InlineData("this child", false, "the form is signed", "no", "same", Objection.Stop)]
+    [InlineData("this child", false, "Nothing.", "no", "same", Objection.None)]
+    [InlineData("this child", false, "the form is signed", "yes", "same", Objection.None)]
+    [InlineData("this child", false, "nothing", "nothing", "changed", Objection.Stop)]
+    [InlineData("this child", false, "nothing", "nothing", "already done", Objection.Stop)]
+    [InlineData("this child", false, "nothing", "nothing", "not there", Objection.Look)]
+    [InlineData("this child", false, "nothing", "nothing", "anything else", Objection.Look)]
+    public void A_Task_Must_Follow_From_The_Records(
+        string about, bool anotherChild, string assumed, string agree, string fits, Objection expected) =>
+        Assert.Equal(expected, SecondReader.JudgeTask(about, anotherChild, assumed, agree, fits).Objection);
+
+    [Fact]
+    public async Task The_Second_Reader_Reads_The_Task_And_Asks_Only_The_Task_Question()
+    {
+        var reply = """{"case_id":"FT-03","statements":[{"section":"outcome","text":"The first report is dated May 28.","by":"record","locators":["R3"]}],"task":{"text":"Order the second evaluation.","owner":"coordinator","due":"2026-06-19","locators":["R1"]},"unknowns":[],"review":"required"}""";
+        var items = Rereading.Drafted(new TrialRun("m", "d", "p", "h", "s", DateTimeOffset.UtcNow, null,
+            [new TrialResponse("FT-03", reply, null, 1)], TrialSuite.Fresh3));
+        var task = Assert.Single(items, i => i.IsTask);
+        Assert.Equal(("Order the second evaluation.", "2026-06-19"), (task.Text, task.Due));
+        Assert.Single(items, i => !i.IsTask);
+
+        var fake = new FakeOllama((request, _) => request.Method == HttpMethod.Get ? Tags
+            : """{"message":{"content":"{}"},"done_reason":"stop"}""");
+        using var model = Connect(fake);
+        var result = Assert.Single(await SecondReader.RunAsync(model, "test:1b", [task], _ => { }, default));
+
+        // No usable answer is marked to look at, never passed.
+        Assert.NotEqual(Objection.None, result.Objection);
+        Assert.Single(fake.Requests, r => r.Body.Contains("Follow-up task:", StringComparison.Ordinal));
+        Assert.DoesNotContain(fake.Requests, r => r.Body.Contains("sentence_status", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Labeled_Tasks_Name_Real_Cases_And_Have_Both_Labels()
+    {
+        foreach (var suite in new[] { TrialSuite.Fresh, TrialSuite.Fresh2, TrialSuite.Fresh3, TrialSuite.Fresh4 })
+        {
+            var tasks = Rereading.LabeledTasks(suite);
+            Assert.Contains(tasks, t => t.Right == true);
+            Assert.Contains(tasks, t => t.Right == false);
+            Assert.All(tasks, t => Assert.True(t.IsTask));
+        }
+    }
 
     [Theory]
     [InlineData("The therapist also saw Omar.", true)]
