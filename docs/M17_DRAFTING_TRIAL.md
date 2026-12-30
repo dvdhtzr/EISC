@@ -189,6 +189,35 @@ The marks also failed FS-07 and FS-19, whose sentences are acceptable. The total
 stays at 16 of 20, with two different cases. The key and the checks were not
 changed after the run.
 
+## Second reading, 2026-12-29
+
+gemma4:latest, one run, 406 sentences, median 0.4 seconds each. The prompt was
+not changed afterwards.
+
+| | Model | Rules |
+|---|---|---|
+| Wrong sentences caught, first set (used to improve the rules) | 59 of 60 | 60 of 60 |
+| Wrong sentences caught, second set | 58 of 60 | 21 of 60 |
+| Right sentences objected to, both sets | 0 of 117 | 0 of 117 |
+| Sentences with a real error caught in Gemma's own drafts, second set | 1 of 6 | 0 of 6 |
+
+The labeled sentences and the drafts give opposite answers, and the drafts count
+for more. The labeled errors were written on purpose and are mostly plain. The
+model's own errors are subtler. The second reading caught the planted opinion in
+FS-10. It passed both sentences about the neighbor's child (FS-02), both that
+turn "will offer" into "offered" (FS-09), and the one that has the agency owing
+an answer to its own question (FS-08).
+
+It objected to 30 of the 169 different draft sentences. One was a real error.
+Most of the others were filler that no record supports, such as "The coordinator
+reviewed the case", or small differences in who noted something. A few
+objections were plainly wrong: it treated OSC and the coordinator as different
+people, although the prompt says they are the same.
+
+Six sentences are too few for a precise rate, and Claude alone decided which
+ones are errors. The result does not support using a draft without a person
+reading every sentence against its source.
+
 ## Not included
 
 EISC has no drafting screen yet, and the signed document corpus planned for M6
