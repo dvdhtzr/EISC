@@ -43,7 +43,7 @@ internal static partial class Program
         new NpgsqlConnectionStringBuilder
         {
             Host = "127.0.0.1",
-            Port = 5432,
+            Port = int.TryParse(Environment.GetEnvironmentVariable("PGPORT"), out var port) ? port : 5432,
             Database = Environment.GetEnvironmentVariable(
                 "EISC_ACCEPTANCE_DATABASE") ?? "eisc_m2",
             Username = Environment.GetEnvironmentVariable("EISC_NATIVE_BLOBS") == "1" && username == "eisc_m2_probe"

@@ -1,0 +1,48 @@
+@page { size: 8.5in 11in; margin: 0 }
+* { box-sizing: border-box; margin: 0 }
+:root { --navy: #112d3b; --bar: #183747; --teal: #075f59; --mint: #b7ebd9; --pale: #f4f7f7; --cream: #f9f8f2; --line: #ccd8da; --ink: #24353d; --muted: #5d6f77 }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+body { font: 13.6px/1.43 'DM Sans'; color: var(--ink) }
+a { color: inherit; text-decoration: none }
+.page { width: 816px; height: 1056px; position: relative; overflow: hidden; break-after: page; padding: 0 61px }
+.page:last-child { break-after: auto }
+.inner { border-top: 7px solid var(--teal); margin: 0 -61px; padding: 0 61px; height: 59px; display: flex; justify-content: space-between; align-items: center; font-size: 11.6px }
+.inner span b { color: var(--teal); font-weight: 700; text-transform: uppercase } .inner span { color: var(--muted); text-transform: uppercase } .inner span i { font-style: normal; margin: 0 9px 0 20px }
+.inner .tag { color: var(--teal); font-weight: 700 }
+.body { border-top: 1px solid var(--line); height: 912px; padding-top: 18px }
+h1 { font: 700 33px/1.2 Lora; color: var(--navy); margin-bottom: 15px }
+.lead { font: 400 16.6px/1.4 Lora; color: var(--teal); margin-bottom: 15px }
+h2 { font-size: 18px; line-height: 1.25; font-weight: 700; color: var(--navy); margin: 17px 0 7px }
+p { margin-bottom: 8px } p b, li b { color: var(--navy) }
+table { border-collapse: collapse; width: 100%; font-size: 12.7px; line-height: 1.37; margin: 7px 0 14px }
+th { background: var(--bar); color: #fff; text-align: left; font-weight: 700; padding: 8px 11px }
+td { padding: 8px 11px 9px; border-bottom: 1px solid var(--line); vertical-align: top }
+tr:nth-child(even) td { background: #fff } tr:nth-child(odd) td { background: var(--pale) }
+td:first-child { color: var(--teal); font-weight: 700 }
+table.tight td { padding: 5.5px 11px 6px }
+.note { background: #e2f4ee; border-left: 4px solid var(--teal); padding: 11px 15px 12px; margin: 13px 0 }
+.note h3 { color: var(--teal); font-size: 14.6px; margin-bottom: 3px } .note p { margin: 0 }
+.note.warn { background: #fdf2e6; border-color: #b0582c } .note.warn h3 { color: #8a3f1b }
+ol { list-style: none; padding: 0; counter-reset: step; margin: 6px 0 10px }
+ol li { counter-increment: step; position: relative; padding: 2px 0 6px 34px }
+ol li:before { content: counter(step); position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%; background: var(--teal); color: #fff; font: 700 11.5px/21px 'DM Sans'; text-align: center }
+ul { padding-left: 17px; margin: 4px 0 9px } li { margin-bottom: 3px }
+code { font: 12px 'DM Mono'; color: var(--navy) }
+figure { margin: 9px 0 13px } figure img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 7px }
+figure.crop { overflow: hidden } figure.crop div { overflow: hidden; border: 1px solid var(--line); border-radius: 7px } figure.crop img { border: 0; border-radius: 0 }
+figcaption { font-size: 11.2px; color: var(--muted); margin-top: 5px }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px }
+.guide { border-top: 1px solid var(--line) } .guide a { display: grid; grid-template-columns: 92px 1fr; border-bottom: 1px solid var(--line); padding: 8px 0 }
+.guide code { color: var(--teal); padding-top: 2px } .guide b { display: block; color: var(--navy) } .guide span { font-size: 12px; color: var(--muted) }
+.foot { position: absolute; left: 61px; right: 61px; bottom: 27px; display: flex; justify-content: space-between; font-size: 11.4px; color: var(--muted) }
+.foot i { font-style: normal; margin: 0 14px } .foot a { color: var(--teal); font-weight: 700; margin-right: 26px } .foot code { color: var(--ink) }
+.sources { position: absolute; left: 61px; right: 61px; bottom: 56px; border-top: 1px solid var(--line); padding-top: 9px; font-size: 10.8px; display: flex; gap: 6px 16px; flex-wrap: wrap }
+.sources b { color: var(--teal) } .sources span { border-bottom: 1px solid #a9c4c4; line-height: 1.5 }
+.cover { background: var(--cream); padding: 0 }
+.cover .top { background: var(--navy); height: 473px; padding: 50px 61px; position: relative; color: #fff }
+.cover .kicker { color: var(--mint); font-weight: 700; font-size: 13.4px; display: flex; align-items: center; gap: 15px; text-transform: uppercase } .cover .kicker:before { content: ''; width: 35px; height: 6px; background: var(--mint) }
+.cover h1 { color: #fff; font-size: 55px; line-height: 1.24; font-weight: 400; margin: 52px 0 34px } .cover h1 b { font-weight: 700 }
+.cover .sub { color: var(--mint); font-size: 18.5px; line-height: 1.38; max-width: 530px } .cover svg { position: absolute; left: 614px; top: 196px }
+.cover .letter { padding: 47px 61px; font: 17.6px/1.46 Lora; color: var(--navy) } .cover .letter h4 { font: 700 12.6px 'DM Sans'; color: var(--teal); text-transform: uppercase; margin-bottom: 26px } .cover .letter p { margin-bottom: 15px }
+.cover .end { position: absolute; left: 61px; right: 61px; bottom: 47px; border-top: 1px solid var(--line); padding-top: 21px; display: flex; justify-content: space-between; font-size: 13.4px; color: var(--muted) } .cover .end b { color: var(--teal) }
+.flow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 9px; margin: 9px 0 15px } .flow div { background: var(--pale); border-top: 3px solid var(--teal); padding: 9px 10px 11px; font-size: 12px; line-height: 1.35 } .flow b { display: block; color: var(--navy); font-size: 13px; margin-bottom: 2px } .flow div:last-child { border-color: #e8a33d }

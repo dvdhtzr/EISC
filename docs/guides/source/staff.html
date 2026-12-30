@@ -1,0 +1,207 @@
+=== COVER
+<div class="top"><div class="kicker">EISC &nbsp; / &nbsp; Staff guide</div><h1><b>Your day,</b><br>from first call<br>to closed task</h1><div class="sub">Step-by-step instructions for coordinators, evaluators, supervisors, billers and administrators.</div><branch></div>
+<div class="letter"><h4>Who this guide is for</h4><p>You work with families, reports, colleagues or claims, and EISC is where that work is recorded. This guide takes each role in turn and shows the screens you will use.</p><p>Read pages 3 and 4 first. Then turn to your own role. Page 18 helps when something does not save or a page refuses to open.</p><p>Every screen in this guide shows the invented case of Maya Example. No real family appears.</p></div>
+<div class="end"><b>For EISC staff</b><span>December 2026 &nbsp; / &nbsp; Version 1.0</span></div>
+=== START HERE | Video: EISC for staff
+<h1>Find your part</h1><p class="lead">EISC follows one authorized service from referral to the first visit, and on to payment. Each role sees the part of that story it is responsible for.</p>
+<div class="guide">
+<a href="#p03"><code>03 - 04</code><div><b>Everyone</b><span>Set up your account, sign in and find your way around</span></div></a>
+<a href="#p05"><code>05 - 10</code><div><b>Coordinator</b><span>Queue, case, contacts, tasks, first visits, corrections and closing</span></div></a>
+<a href="#p11"><code>11</code><div><b>Evaluator</b><span>What the evaluation packet still needs</span></div></a>
+<a href="#p12"><code>12 - 13</code><div><b>Supervisor</b><span>Late work, coverage, reassignment and billing review</span></div></a>
+<a href="#p14"><code>14 - 15</code><div><b>Biller</b><span>From a calculated day to a reconciled payment</span></div></a>
+<a href="#p16"><code>16 - 17</code><div><b>Administrator</b><span>Accounts, case access and emergency grants</span></div></a>
+<a href="#p18"><code>18 - 19</code><div><b>Help and quick reference</b><span>Messages, what they mean, and the words used on screen</span></div></a></div>
+<h2>Three habits that EISC depends on</h2>
+<ol><li>[[Record what happened, not what was planned.]] A booked appointment is not a visit. An unanswered call is an attempt, not a conversation.</li><li>[[Say who told you.]] Each fact carries its source: you, the parent or the agency.</li><li>[[Turn a promise into a task.]] If you said you would call back, enter it with a date. The queue remembers it for you.</li></ol>
+<div class="note"><h3>What EISC does not do</h3><p>It does not send claims, move money, submit packets or sign documents. It records what people did, and keeps the evidence for it. You still do the work itself in the official systems, such as EI-Hub.</p></div>
+=== EVERYONE | docs/M10_ACCOUNT_ADMINISTRATION.md; docs/BROWSER_AUTHENTICATION.md
+<h1>Set up your account and sign in</h1><p class="lead">You need the web address of your agency’s EISC, a temporary password from your administrator, and an authenticator app on your phone.</p>
+<div class="two" style="grid-template-columns:1fr 262px"><div><h2 style="margin-top:0">The first time</h2>
+<ol><li>On the sign-in page, choose [[Set up a new or reset account]].</li><li>Enter your username and the temporary password. It works for 24 hours, and only for this setup.</li><li>Add the key on screen to your authenticator app. It is shown once.</li><li>Enter the six-digit code from the app.</li><li>Choose your own password of at least 15 characters. It cannot be the temporary one.</li><li>Choose [[Finish setup]]. Now you can sign in.</li></ol>
+<h2>Every day</h2>
+<ol><li>Enter your username and password, then choose [[Continue]].</li><li>Enter the current code from your app, then choose [[Verify and sign in]]. Each code works once.</li></ol></div>
+<figure><img src="images/sign-in.jpg" alt="Sign-in page"><figcaption>The sign-in page.</figcaption></figure></div>
+<table><tr><th style="width:240px">Good to know</th><th>What happens</th></tr>
+<tr><td>You step away</td><td>After 30 minutes without activity, you must sign in again. EISC then returns you to the page you were on. Every session ends after 8 hours.</td></tr>
+<tr><td>Too many attempts</td><td>After 8 attempts within 5 minutes, further ones are refused for a while, even with the right password. Wait 5 minutes.</td></tr>
+<tr><td>Lost phone or password</td><td>Ask an administrator to reset your account. This signs you out everywhere, and you repeat the first-time setup.</td></tr>
+<tr><td>Certificate message</td><td>Your browser may warn about the local certificate, or ask you to select one. Ask whoever installed EISC what to expect on your computers.</td></tr></table>
+<div class="note warn"><h3>Keep it personal</h3><p>Everything you save carries your name. Never share your account, and sign out when you leave a shared computer.</p></div>
+=== EVERYONE
+<h1>Find your way around</h1><p class="lead">Every page has the same frame. Look at the top bar before you type anything: it tells you which data you are working with.</p>
+<figure class="crop"><div style="height:330px"><img src="images/coordinator-queue.jpg" alt="The coordinator’s work queue"></div><figcaption>The top bar shows the agency, the kind of data and that AI is off. The menu depends on your role.</figcaption></figure>
+<table><tr><th style="width:190px">On screen</th><th>What it tells you</th></tr>
+<tr><td>SYNTHETIC</td><td>This installation holds invented data. You can practice freely, but never enter anything about a real person.</td></tr>
+<tr><td>LIVE DATA</td><td>This installation holds real records.</td></tr>
+<tr><td>DEMO MODE</td><td>A yellow bar across every page. The demo runs on one computer only, without normal sign-in.</td></tr>
+<tr><td>AI OFF</td><td>No text on any page was written or suggested by AI.</td></tr>
+<tr><td>Your account</td><td>The left side shows your account ID and role. This ID appears next to everything you save.</td></tr>
+<tr><td>Refresh</td><td>Pages do not update by themselves. Choose [[Refresh]] before you act on a page that has been open for a while.</td></tr></table>
+<div class="note"><h3>Why a page may be missing</h3><p>Your role decides which menu you get. An assignment decides which cases you can open. If a case should be yours and is not, ask an administrator to check its assignments.</p></div>
+=== COORDINATOR | docs/M12_COORDINATOR_SLICE.md
+<h1>Start with the queue</h1><p class="lead">The queue answers one question: which family is waiting for something from me?</p>
+<figure class="crop"><div style="height:392px"><img src="images/coordinator-queue.jpg" alt="Work queue"></div><figcaption>Two overdue tasks for one case. The deadline stays the original one, however late it is.</figcaption></figure>
+<table><tr><th style="width:190px">Area</th><th>Use it to</th></tr>
+<tr><td>Counts</td><td>See what is overdue, outstanding, assigned to you and completed.</td></tr>
+<tr><td>Coordination attention</td><td>Find decisions that need a look, such as a missing authorization or a month without a family conversation. It also says which supervisor can review the evidence.</td></tr>
+<tr><td>Your tasks</td><td>Work through commitments with a deadline. Switch between outstanding, overdue, completed and all.</td></tr>
+<tr><td>Assigned cases</td><td>Open any of your cases, even one without an open task.</td></tr></table>
+<h2>A good first ten minutes</h2>
+<ol><li>Open [[Overdue]] and deal with those tasks first.</li><li>Look at [[Coordination attention]] for services without a confirmed start.</li><li>Choose [[Open case]] before you call, so that you know what was last promised.</li></ol>
+=== COORDINATOR | docs/spec.md
+<h1>Read a case before you call</h1><p class="lead">The case page puts the next action first, then the state of every service, then what was said and by whom.</p>
+<figure class="crop"><div style="height:340px"><img src="images/case-workspace.jpg" alt="Case workspace of Maya Example"></div><figcaption>The invented case of Maya Example. Special instruction has started. Speech has not.</figcaption></figure>
+<table class="tight"><tr><th style="width:190px">Section</th><th>What to look for</th></tr>
+<tr><td>Next action</td><td>The most urgent open task, its owner and its due date.</td></tr>
+<tr><td>Monthly conversation</td><td>Whether you have spoken with the family this month. Last month’s answer does not count for this one.</td></tr>
+<tr><td>Service status</td><td>One row for each service. Check [[First visit]] and [[Needs attention]]. “Accepted no first visit” means an agency said yes, but nobody has confirmed that care began.</td></tr>
+<tr><td>Latest contacts</td><td>The last six contacts, with the source of each fact.</td></tr>
+<tr><td>Outstanding commitments</td><td>Every open task on the case. Choose [[Review task]] to work on one.</td></tr>
+<tr><td>Case history</td><td>Every recorded event. Choose [[Details]] for the author, the times and when EISC learned about it.</td></tr></table>
+=== COORDINATOR | docs/M5_PAPONE_MANUAL_WORKFLOW.md
+<h1>Document a contact</h1><p class="lead">One entry becomes the note, the next task and the record that billing uses later. Write it while the call is fresh.</p>
+<ol><li>On the case page, choose [[Document contact]].</li><li>Pick the activity: a coordination call, an in-person contact, a staffing call, voicemail, a written update, filing, or an unanswered call.</li><li>Enter the date and time. Add the exact start and end if you know them. Billing cannot count a call without both.</li><li>Enter each confirmed fact separately, and choose who reported it.</li></ol>
+<figure class="crop"><div style="height:163px"><img src="images/contact-facts.jpg" alt="Confirmed facts"></div></figure>
+<ol start="5" style="counter-reset:step 4"><li>If a parent or staffer reported a fact, select them under [[Actual participant]]. The list holds people already linked to the case.</li><li>Fill in the PAPONE sections you can: purpose, action, participant response, outcome, next steps and evidence. A blank section shows as missing.</li><li>Under [[Next action]], enter what you promised and by when.</li></ol>
+<figure class="crop"><div style="height:128px"><img src="images/contact-next.jpg" alt="Next action"></div><figcaption>A promise with a deadline becomes a task in your queue, in your own words.</figcaption></figure>
+<ol style="counter-reset:step 7"><li>Choose [[Save confirmed contact]]. When EISC confirms the save, choose [[Acknowledge and return to workspace]].</li></ol>
+<div class="note warn"><h3>Notes are not signed here</h3><p>EISC marks every note as unsigned. If your agency requires a signature, use its approved system.</p></div>
+=== COORDINATOR | docs/M12_COORDINATOR_SLICE.md; docs/M5_STAGE_EVIDENCE_REVIEW_OPERATOR.md
+<h1>Close a task with evidence</h1><p class="lead">A task closes when there is proof that the work was done. For some tasks your own record is enough. For others, a supervisor must verify a document first.</p>
+<h2>A follow-up that you promised</h2>
+<ol><li>Find it under [[Outstanding commitments]] and choose [[Review task]].</li><li>Describe the confirmed outcome, enter when it happened, and choose [[Save completion evidence]].</li><li>Acknowledge the save. EISC brings you back to the same task.</li><li>Select that evidence and choose [[Close task with selected evidence]].</li></ol>
+<h2>A first visit or signed health evidence</h2>
+<figure><img src="images/first-visit.jpg" alt="Closing a first-visit task"><figcaption>A first-visit task offers only evidence recorded for that purpose, and the service checks that a supervisor verified it.</figcaption></figure>
+<table><tr><th style="width:190px">Task</th><th>What closes it</th></tr>
+<tr><td>Follow-up</td><td>Your own record of the confirmed outcome.</td></tr>
+<tr><td>Confirm first visit</td><td>Evidence of the visit, with its start and end, verified by an independent supervisor.</td></tr>
+<tr><td>Signed health evidence</td><td>The signed document, verified by an independent supervisor.</td></tr>
+<tr><td>Intake milestones</td><td>The contact, appointment, packet or meeting you recorded, once the required review is complete.</td></tr></table>
+<div class="note"><h3>If no evidence is offered</h3><p>Ask the supervisor who reviews documents for this case. They verify the original with a separate command on the server, not in the browser. Then refresh the case. If the case warns that health evidence is missing, choose [[Assign follow-up to me]] to keep the request visible.</p></div>
+=== COORDINATOR | docs/M13_SUPERVISION_SLICE.md; docs/M5_STAFFING_DISPOSITIONS.md
+<h1>Follow a service until it starts</h1><p class="lead">An agency that accepts a referral has not started care. Keep the service in view until someone confirms the first visit.</p>
+<figure><img src="images/service-status.jpg" alt="Service status"><figcaption>Occupational therapy still needs its service-start dates before a first-visit task can be opened.</figcaption></figure>
+<h2>Open a first-visit task</h2>
+<ol><li>Under [[Service status]], choose [[Open staffing work]] for the service, then [[Record timing evidence]].</li><li>Enter the dates from the signed plan: parent signature, written consent and projected start. Leave unknown dates blank.</li><li>Name the source, confirm that these are reported facts, and save.</li><li>Choose [[Open first-visit task]]. EISC calculates the deadline from the earlier of the two ordinary start limits.</li></ol>
+<figure><img src="images/timing.jpg" alt="Recording service-start dates"><figcaption>Service-start dates, taken from the plan.</figcaption></figure>
+<h2>The monthly conversation</h2>
+<p>Choose [[Record monthly conversation]] and go through every service with the family. If nobody answers, choose [[Record unsuccessful monitoring attempt]]. An attempt does not count as this month’s conversation.</p>
+=== COORDINATOR | docs/M5_CASE_CLOSING_SCREEN.md; docs/M5_R34_TEMPORARY_COVERAGE_BROWSER_READ.md
+<h1>Correct, cover and close</h1><p class="lead">Mistakes are corrected in the open: the earlier version stays, and the new one says why it changed.</p>
+<h2>Correct a note</h2>
+<ol><li>In [[Case history]], find your note and choose [[Correct PAPONE note]]. You can correct only notes that you wrote.</li><li>Change the PAPONE sections. To change the times, select [[Correct the start or end time]] and give a reason.</li><li>Choose [[Save linked correction]]. If the day was already billed, tell the biller.</li></ol>
+<figure><img src="images/correction.jpg" alt="Correcting a time"></figure>
+<div class="two"><div><h2>Cover for a colleague</h2><p>Open [[Temporary coverage]] to see the cases you cover, with only the tasks that were handed to you. You report back what happened. The primary coordinator stays responsible, and deadlines stay the same.</p></div><div><h2>Close a case</h2><p>Choose [[Review closing steps]] on the case. Record the transition plan, then the school district notification unless the family opted out in writing, then close the case.</p></div></div>
+<figure class="crop"><div style="height:178px"><img src="images/closing.jpg" alt="Closing steps" style="margin-top:-140px"></div><figcaption>The page lists what still stands in the way. A supervisor must verify the approval to close.</figcaption></figure>
+=== EVALUATOR | docs/M5_R35A_EVALUATION_PATHWAYS.md; docs/M5_CONDITIONAL_PACKET_WORKFLOW.md
+<h1>See what the packet still needs</h1><p class="lead">The evaluation workspace shows which evidence is verified, which is missing, and why the packet is on hold.</p>
+<figure class="crop"><div style="height:250px"><img src="images/evaluation.jpg" alt="Evaluation page"></div><figcaption>Each panel covers one part of the evaluation. A hold always says what is missing.</figcaption></figure>
+<ol><li>Open your queue. It lists the cases an administrator assigned to you, the packet deadline and what is outstanding.</li><li>Choose the case ID to open its evaluation.</li><li>Check the team, language and access, and the five domains: physical, cognitive, communication, social-emotional and adaptive.</li><li>Go through the [[MDE packet checklist]]. Each item shows its own state.</li><li>Refresh the page after a reviewer has recorded a decision.</li></ol>
+<table class="tight"><tr><th style="width:210px">Checklist state</th><th>What to do</th></tr>
+<tr><td>Verified evidence registered</td><td>Nothing. The item is complete.</td></tr>
+<tr><td>Verification required</td><td>Make sure the document has been handed in and that a reviewer knows about it.</td></tr>
+<tr><td>Applicability undetermined</td><td>Ask the reviewer to decide whether the item applies to this child.</td></tr>
+<tr><td>Separate consent scope required</td><td>You cannot see consent details without a separate assignment. Ask the coordinator.</td></tr></table>
+<div class="note"><h3>Documents are registered outside the browser</h3><p>An authorized reviewer registers and reviews documents with separate commands on the server. This page shows the result. It never decides eligibility and never submits a packet.</p></div>
+=== SUPERVISOR | docs/M13_SUPERVISION_SLICE.md
+<h1>Unblock late work</h1><p class="lead">The supervision queue shows cases with overdue, blocked or unassigned work. Your own cases are not yours to supervise.</p>
+<h2>Arrange temporary coverage</h2>
+<ol><li>Open the case from the queue. Clear [[Show only cases needing attention]] if it is not listed.</li><li>Choose the covering coordinator, when the coverage ends, and the reason.</li><li>Select the tasks to hand over, then choose [[Start coverage]]. To stop early, choose [[End coverage]].</li></ol>
+<figure><img src="images/coverage.jpg" alt="Temporary coverage"><figcaption>Follow-ups and early intake tasks can be covered. First-visit, packet and health-evidence tasks need full access to the case.</figcaption></figure>
+<h2>Reassign a case for good</h2>
+<p>Under [[Permanent reassignment]], select the new coordinator, give a reason and confirm. The case moves with all its open tasks, and the previous coordinator loses access. EISC refuses while coverage is active, or when the case has delegated reports or a referral exception. The page explains which rule applies.</p>
+<div class="note"><h3>Deadlines never move</h3><p>Neither coverage nor reassignment changes a due date or the referral date.</p></div>
+<div class="note warn"><h3>If a case is missing from your queue</h3><p>Ask an administrator to grant you [[Coverage and reassignment]] on it. For billing decisions you need [[Billing review]], and to verify documents [[Evidence review]].</p></div>
+=== SUPERVISOR | docs/M14_BILLING_SLICE.md
+<h1>Review what will be billed</h1><p class="lead">A biller can only move a claim forward on decisions that you made. Compare each one with the source before you confirm it.</p>
+<h2>Confirm the time of an activity</h2>
+<ol><li>In the supervision queue, open the case under [[Billing review]].</li><li>Under [[Billable activity]], choose [[Confirm time]].</li><li>Enter the document you checked, such as a call log. Confirm that the minutes match and that all of them were for this child.</li></ol>
+<figure><img src="images/confirm-time.jpg" alt="Confirming a call"><figcaption>EISC stores the name of the document you checked, not a copy of it.</figcaption></figure>
+<h2>Decide on a billing line</h2>
+<table><tr><th style="width:190px">Your decision</th><th>What you confirm</th></tr>
+<tr><td>Approve eligibility</td><td>Staff credentials are verified, the work is not billed elsewhere, and the times do not conflict.</td></tr>
+<tr><td>Approve submission</td><td>The exact units and amount, with the claim reference.</td></tr>
+<tr><td>Confirm remittance</td><td>The amount that the payer’s advice shows.</td></tr>
+<tr><td>Confirm reversal</td><td>Money that the payer took back.</td></tr>
+<tr><td>Confirm signed correction</td><td>The correction is signed, by someone allowed to sign it.</td></tr>
+<tr><td>Decide on the difference</td><td>Accept it, or state that it was settled with the payer. Give a reason.</td></tr></table>
+<div class="note warn"><h3>Independence</h3><p>You cannot confirm an activity that you recorded, or decide on a line that you worked on. A second account does not help: EISC checks the person, not only the account.</p></div>
+=== BILLER | docs/M14_BILLING_SLICE.md
+<h1>Move a claim forward</h1><p class="lead">The billing queue shows what each day is worth, where it stands and who has to act next.</p>
+<figure class="crop"><div style="height:292px"><img src="images/billing-queue.jpg" alt="Billing queue"></div><figcaption>The “Next step” column says whether the supervisor, the payer or you must act.</figcaption></figure>
+<div class="flow"><div><b>1. Calculate</b>A day with confirmed activity</div><div><b>2. Validate</b>Eligibility evidence</div><div><b>3. Release</b>Review the line</div><div><b>4. Submit</b>Record the claim</div><div><b>5. Deliver</b>Record the receipt</div><div><b>6. Pay</b>Post and reconcile</div></div>
+<ol><li>Under [[Days not calculated yet]], choose [[Calculate]]. A day is on hold until a supervisor has confirmed all its activity.</li><li>Open the line and check the calculation: each activity, its time and the counted minutes.</li><li>Under [[Authorized next action]], choose the action and the evidence it needs, then save. Only actions that are allowed now are offered.</li><li>Submit the claim in the payer’s system yourself. Then use [[Record submission]] and [[Record delivery]] to enter what you did.</li></ol>
+<div class="note"><h3>The worked example</h3><p>Two calls of 9 and 7 minutes make 16 counted minutes. The sample rule turns them into 2 units, or $38.18. Voicemail, written updates and filing are recorded, but do not count. The rule and the rate in the demo are invented.</p></div>
+=== BILLER
+<h1>Payments, differences and corrections</h1><p class="lead">A payment that does not match stays visible until somebody explains it. The original record never changes.</p>
+<figure class="crop"><div style="height:352px"><img src="images/billing-difference.jpg" alt="A line with a payment difference"></div><figcaption>The payer paid one unit instead of two. The line stays in review with a difference of $19.09.</figcaption></figure>
+<table><tr><th style="width:190px">Situation</th><th>What you do</th></tr>
+<tr><td>Payment arrived</td><td>Ask the supervisor to confirm the remittance. Then choose [[Post payment]] and [[Reconcile]].</td></tr>
+<tr><td>Paid less or more</td><td>Reconcile as usual. The line moves to a payment difference. After the supervisor decides, choose [[Close review]].</td></tr>
+<tr><td>Payer took money back</td><td>After the supervisor confirms it, choose [[Record reversal]].</td></tr>
+<tr><td>A call was corrected</td><td>The supervisor confirms the new time and the signed correction. Then choose [[Record signed correction]]. The paid line stays as it was, and a linked review line shows the difference.</td></tr>
+<tr><td>Claim was rejected</td><td>Record the rejection. Only then can you record a second delivery.</td></tr>
+<tr><td>Nobody knows if it arrived</td><td>Find out first. EISC does not allow another delivery, so that no claim is sent twice.</td></tr></table>
+<div class="note warn"><h3>Not covered</h3><p>EISC does not submit a corrected claim again, and it cannot split time shared by several children. Those days stay on hold and need handling outside EISC.</p></div>
+=== ADMINISTRATOR | docs/M10_ACCOUNT_ADMINISTRATION.md
+<h1>Manage accounts</h1><p class="lead">You decide who can sign in and with which role. You never see anyone’s password or authenticator key.</p>
+<figure class="crop"><div style="height:326px"><img src="images/accounts.jpg" alt="Accounts page"></div><figcaption>Every account in the agency, with the actions that are allowed for it.</figcaption></figure>
+<h2>Add a colleague</h2>
+<ol><li>Open [[Accounts]]. Enter a username and an account ID. The ID is permanent and appears in records.</li><li>Choose one role. Enter a temporary password of at least 15 characters, twice.</li><li>Choose [[Create account]] and give the temporary password to the person privately.</li><li>For an evaluator, check who the person is, choose [[Verify identity]] and describe what you checked.</li></ol>
+<table class="tight"><tr><th style="width:190px">Action</th><th>Effect</th></tr>
+<tr><td>Reset credentials</td><td>Stops the old password, authenticator and sessions at once. The person sets up again.</td></tr>
+<tr><td>Change role</td><td>Possible only when the account has no current assignments and coordinates no open case.</td></tr>
+<tr><td>End sessions</td><td>Signs the person out everywhere.</td></tr>
+<tr><td>Disable</td><td>Signs the person out and blocks sign-in. The records stay.</td></tr></table>
+<p>You cannot change your own account. The first administrator is created on the server, and the same command helps if an administrator is locked out.</p>
+=== ADMINISTRATOR | docs/M5_CASE_ACCESS_ADMINISTRATION.md
+<h1>Grant access to a case</h1><p class="lead">A role alone opens no case. Grant each kind of access separately, and end it when it is no longer needed.</p>
+<ol><li>Open [[Case assignments]] and enter the exact case ID.</li><li>Find the kind of access, select the person and choose [[Grant access]].</li><li>To end it, choose [[End access]] and confirm.</li></ol>
+<figure><img src="images/case-assignments.jpg" alt="Evaluation access"><figcaption>Evaluation access for one case, with the date and the approver.</figcaption></figure>
+<table class="tight"><tr><th style="width:190px">Access</th><th style="width:170px">Who can hold it</th><th>What it allows</th></tr>
+<tr><td>Transition and closing</td><td>The case’s coordinator</td><td>Record the plan and notification, close the case</td></tr>
+<tr><td>Staffing</td><td>The case’s coordinator</td><td>Work on staffing and close first-visit tasks</td></tr>
+<tr><td>Evidence review</td><td>Independent supervisor</td><td>Verify documents</td></tr>
+<tr><td>Coverage and reassignment</td><td>Independent supervisor</td><td>See the case in the queue, cover or reassign it</td></tr>
+<tr><td>Evaluation</td><td>Evaluator</td><td>Work on the evaluation</td></tr>
+<tr><td>Billing</td><td>Biller</td><td>Calculate and record claims</td></tr>
+<tr><td>Billing review</td><td>Independent supervisor</td><td>Confirm activity, approve claims and payments</td></tr></table>
+<div class="note warn"><h3>Before you end evidence review</h3><p>Evidence that this supervisor verified stops counting for open work until they are assigned again.</p></div>
+<h2>Emergency access</h2>
+<p>If a coordinator is unreachable and a deadline cannot wait, open [[Emergency grants]]. Name one case, one recipient and the reason, for at most 60 minutes. The recipient sees a restricted summary with deadlines, but no documents or billing. Choose [[Revoke grant]] as soon as it is no longer needed.</p>
+=== HELP | web/src/rejections.ts; docs/M16_INTERACTIVE_ACCEPTANCE.md
+<h1>When something goes wrong</h1><p class="lead">EISC would rather stop and explain than save something doubtful. Read the message first. Your entry is usually safe.</p>
+<figure><img src="images/refused-save.jpg" alt="A refused save"><figcaption>A refused save says why. Nothing was stored.</figcaption></figure>
+<table><tr><th style="width:240px">What you see</th><th>What it means and what to do</th></tr>
+<tr><td>Submission recovery</td><td>The connection broke during a save. Stay on the page and follow it. EISC checks whether the save arrived, and stores it only once. Do not enter the contact again.</td></tr>
+<tr><td>“has not yet been executed”</td><td>Your save never reached the service. Choose [[Execute saved submission]].</td></tr>
+<tr><td>“The case changed since you opened it”</td><td>Someone saved something in the meantime. Refresh, read the current record, and decide again.</td></tr>
+<tr><td>“A supervisor has not verified this evidence yet”</td><td>The task stays open. Ask the reviewing supervisor.</td></tr>
+<tr><td>“You do not have access to this case”</td><td>You have no assignment on it. Ask an administrator.</td></tr>
+<tr><td>“Activity times cannot be in the future”</td><td>Check the date, and AM or PM.</td></tr>
+<tr><td>“The local database cannot be reached”</td><td>The database has stopped. Tell the person who runs the server, then choose [[Try again]].</td></tr>
+<tr><td>“Too many requests”</td><td>Wait a moment and try again.</td></tr></table>
+<div class="note"><h3>What to report</h3><p>Note the time, the page and the exact words of the message. Do not put a child’s name or details in an email or a ticket.</p></div>
+=== QUICK REFERENCE | docs/spec.md
+<h1>Words and responsibilities</h1><p class="lead">Keep this page at hand during your first weeks.</p>
+<table class="tight"><tr><th style="width:190px">Word</th><th>What it means in EISC</th></tr>
+<tr><td>Accepted, no first visit</td><td>An agency agreed to serve the child, but no visit is confirmed.</td></tr>
+<tr><td>Assignment</td><td>Permission for one person to do one kind of work on one case.</td></tr>
+<tr><td>Commitment</td><td>Something you promised to do, with a deadline. It appears as a task.</td></tr>
+<tr><td>CPSE</td><td>Committee on Preschool Special Education, part of the school district.</td></tr>
+<tr><td>EI-Hub</td><td>New York State’s official Early Intervention system. EISC is not connected to it.</td></tr>
+<tr><td>Hold</td><td>A stop with a reason. Work continues once the reason is resolved.</td></tr>
+<tr><td>IFSP</td><td>Individualized Family Service Plan, the services a family agreed to.</td></tr>
+<tr><td>MDE</td><td>Multidisciplinary evaluation.</td></tr>
+<tr><td>PAPONE</td><td>The note format: purpose, action, participant response, outcome, next steps, evidence.</td></tr>
+<tr><td>Reconcile</td><td>Compare what was paid with what was submitted.</td></tr>
+<tr><td>Remittance</td><td>The payer’s statement of what it paid.</td></tr>
+<tr><td>Synthetic</td><td>Invented for practice and testing.</td></tr></table>
+<h2>Who to ask</h2>
+<table class="tight"><tr><th style="width:290px">You need</th><th>Ask</th></tr>
+<tr><td>A new or reset account, or access to a case</td><td>Administrator</td></tr>
+<tr><td>A document verified, or work covered</td><td>Supervisor assigned to the case</td></tr>
+<tr><td>To know why a claim is on hold</td><td>The line’s “Next step”, then the supervisor or biller</td></tr>
+<tr><td>EISC started, backed up or repaired</td><td>The person who runs the server</td></tr></table>
+<div class="note"><h3>Practice safely</h3><p>Use the demo or a test installation to try things out. A “SYNTHETIC” label or the yellow “DEMO MODE” bar tells you that you are in the right place.</p></div>
