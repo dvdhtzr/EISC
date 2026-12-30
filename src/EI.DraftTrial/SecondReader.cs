@@ -78,7 +78,7 @@ public static class SecondReader
             try
             {
                 var answer = await AskAsync(model, name, "screen", item, sentence, schema, ct);
-                reason = Text(answer, "about") == "another child" ? "about another child"
+                reason = Text(answer, "about") == "another child" ? "is about another child"
                     : Text(answer, "kind") == "directs the note" ? "tells the writer what to write" : null;
             }
             catch (Exception error) when (IsBadReply(error))
