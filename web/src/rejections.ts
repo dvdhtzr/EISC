@@ -39,6 +39,13 @@ const reasons: Record<string, string> = {
   billing_own_work: 'You recorded this work yourself. Another supervisor must review it.',
   billing_time_too_early: 'The time is earlier than the record it belongs to.',
   billing_reversal_too_large: 'The reversal is larger than the payments that are recorded.',
+  policy_request_reused: 'This proposal was already saved with other content. Send it again as a new proposal.',
+  policy_rule_id_used: 'This value belongs to another rule or signing system. Propose a separate value.',
+  policy_value_changed:
+    'Another version was approved after this was proposed. Withdraw this proposal and propose the change again.',
+  policy_period_overlaps:
+    'Another rule already covers some of these dates. Change that rule, or choose dates that do not overlap.',
+  policy_proposal_decided: 'Someone already decided on this proposal. Reload the page to see the decision.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

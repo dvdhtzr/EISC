@@ -77,9 +77,12 @@ public sealed partial class ScopedRevenueRepository
         return (new AgencyTimeProvider(agency.IanaTz), policies);
     }
 
+    // The newest version of each rule that covers the day, as the deadlines use.
     private static PolicyRuleRow[] Effective(PolicyRuleRow[] policies, string activity, DateOnly day) =>
         policies.Where(p => p.Activity == activity && p.EffectiveFrom <= day &&
-            (p.EffectiveTo is null || p.EffectiveTo >= day)).ToArray();
+                (p.EffectiveTo is null || p.EffectiveTo >= day))
+            .GroupBy(p => p.Id, StringComparer.Ordinal)
+            .Select(g => g.MaxBy(p => p.Version)!).ToArray();
 
     // An unreadable or missing policy hides nothing: the event stays listed and
     // the calculation reports the policy problem.

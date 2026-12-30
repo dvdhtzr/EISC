@@ -7,6 +7,7 @@ import Coverage from './routes/Coverage';
 import DelegatedReview from './routes/DelegatedReview';
 import Coordinator from './routes/Coordinator';
 import Accounts from './routes/Accounts';
+import PolicyValues from './routes/PolicyValues';
 import CaseAccess from './routes/CaseAccess';
 import CaseSupervision from './routes/CaseSupervision';
 import CaseClosing from './routes/CaseClosing';
@@ -30,6 +31,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="emergency" element={<EmergencyAccess />} />
           <Route path="admin/emergency" element={<EmergencyAccess administration />} />
           <Route path="admin/accounts" element={<Accounts />} />
+          <Route path="policy-values" element={<PolicyValues />} />
           <Route path="admin/assignments" element={<CaseAccess />} />
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/supervision" element={<CaseSupervision />} />

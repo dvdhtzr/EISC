@@ -81,6 +81,8 @@ public static class CaseExportSections
             ["billing_units"] = "revenue_unit_consumption",
             ["earlier_billing_line"] = "billing_line",
             ["billing_policy"] = "policy_rule",
+            ["policy_proposal"] = "policy_proposal",
+            ["policy_proposal_decision"] = "policy_proposal_decision",
             ["draft_job"] = "draft_job",
             ["draft_decision"] = "draft_decision",
             ["document"] = "blob",

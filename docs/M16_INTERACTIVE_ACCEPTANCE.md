@@ -27,6 +27,7 @@ Screenshots, and the API log after a failure, are in `%LOCALAPPDATA%\EISC-Intera
 | Supervisor | temporary coverage, confirming a remittance, a reviewer export from grant to download |
 | Evaluator | queue, evaluation page, pages they may not open |
 | Biller | validate, release, submit, deliver, post payment, reconcile |
+| Policy values | propose with a lost answer, approve as another person, refused to a coordinator |
 | Emergency access | issue, read, revoke |
 | Error states | refused outdated save, lost answer, request that never arrived, stopped service, stopped database, expired session |
 | Refresh and restart | every page is reloaded, and the session survives a service restart |

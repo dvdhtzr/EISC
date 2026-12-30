@@ -76,6 +76,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 
 - Specification: [`docs/spec.md`](docs/spec.md). Its deployment sections predate the native Windows rewrite.
 - Current plan, M19-M29: [`docs/DESIGN_GAP_CLOSURE_PLAN.md`](docs/DESIGN_GAP_CLOSURE_PLAN.md).
+- Policy values and their approval: [`docs/M19_POLICY_VALUES.md`](docs/M19_POLICY_VALUES.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
 - AI drafting trial on invented cases: [`docs/M17_DRAFTING_TRIAL.md`](docs/M17_DRAFTING_TRIAL.md).
 - Milestone history and acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).

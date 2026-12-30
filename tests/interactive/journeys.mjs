@@ -383,6 +383,51 @@ async function signedIn(run) {
     await supervisor.screenshot('supervisor-reviewer-export');
   });
 
+  await run.check('policy values: propose, lose the answer, save once, and approve as someone else', async () => {
+    const { page } = admin;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    await page.getByRole('link', { name: 'Policy values' }).click();
+    await admin.sees('No proposals are waiting.');
+    await admin.accessible('policy values');
+    for (const kind of ['Transition dates', 'Service coordination billing rules']) {
+      await page.getByRole('button', { name: `Propose a change to ${kind}` }).click();
+      await admin.accessible(`${kind} form`);
+      await admin.button('Cancel').click();
+    }
+    await page.getByRole('button', { name: 'Propose a change to Service coordination rate' }).click();
+    await page.getByLabel('Dollars for each unit').fill('21.50');
+    await page.getByLabel('Source document').fill('Synthetic rate letter');
+    await page.getByLabel('Page or section').fill('Page 1');
+    await page.getByLabel('Applies from').fill('2027-07-01');
+    await page.getByLabel('Kind of value').selectOption('invented');
+    await admin.accessible('rate form');
+    const rules = count('policy_rule');
+    await page.route('**/api/workspace/policy-values/proposals', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await admin.expecting(/ERR_CONNECTION_RESET/, () => admin.button('Send for approval').click());
+    await admin.alert('The outcome is uncertain.');
+    await admin.button('Send for approval').click();
+    await admin.sees('Service coordination rate was sent for approval.');
+    assert.equal(count('policy_proposal'), '1');
+    assert.equal(count('policy_rule'), rules);
+    assert.equal(await admin.button('Approve value').count(), 0);
+    await admin.accessible('own proposal');
+
+    await supervisor.page.getByRole('link', { name: 'Policy values' }).click();
+    await supervisor.sees('$21.50 for each unit.');
+    await supervisor.accessible('proposal to decide');
+    await supervisor.screenshot('supervisor-policy-values');
+    await supervisor.page.getByLabel('What you checked, or why you decline').fill('Compared with the synthetic letter');
+    await supervisor.button('Approve value').click();
+    await supervisor.sees('Service coordination rate was approved.');
+    await supervisor.sees('Starts later');
+    assert.equal(Number(count('policy_rule')), Number(rules) + 1);
+    await coordinator.go('/policy-values');
+    await coordinator.alert('Administrator or supervisor access required.');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -406,10 +451,11 @@ async function signedIn(run) {
 
   await run.check('every page survives a reload, for the person who uses it', async () => {
     const pages = [
-      [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency']],
+      [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
-      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports']],
+      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
+        '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

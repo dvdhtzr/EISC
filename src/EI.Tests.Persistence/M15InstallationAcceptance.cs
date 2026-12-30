@@ -219,7 +219,7 @@ internal static partial class Program
                     "demo/demo was accepted outside Demo Mode.");
             }
 
-            // Lists each role may open. Every other list must be refused.
+            // Lists and the roles that may open them. Every other list must be refused.
             var lists = new Dictionary<string, string>
             {
                 ["GET /api/workspace/queue"] = "coordinator",
@@ -229,6 +229,7 @@ internal static partial class Program
                 ["GET /api/workspace/supervision/queue"] = "supervisor",
                 ["GET /api/workspace/billing/reviews"] = "supervisor",
                 ["GET /api/workspace/exports/cases"] = "supervisor",
+                ["GET /api/workspace/policy-values"] = "supervisor admin",
                 ["GET /api/workspace/billing/lines"] = "biller",
                 ["GET /api/admin/accounts"] = "admin",
                 ["GET /api/admin/history"] = "admin",
@@ -282,7 +283,7 @@ internal static partial class Program
                     var allowed = route == "GET /api/auth/session" ||
                         route == "GET /api/workspace/recovery" &&
                             recoveryRoles.Contains(role) ||
-                        lists.TryGetValue(route, out var owner) && owner == role;
+                        lists.TryGetValue(route, out var owners) && owners.Split(' ').Contains(role);
 
                     Check(allowed
                         ? status == HttpStatusCode.OK

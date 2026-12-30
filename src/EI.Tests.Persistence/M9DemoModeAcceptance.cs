@@ -322,6 +322,9 @@ internal static partial class Program
             await VerifyM14BillingAsync(admin, password,
                 (method, path, body, write) => SliceSend(method, path, body, write));
 
+            await VerifyM19BillingRateAsync(admin, password,
+                (method, path, body, write) => SliceSend(method, path, body, write));
+
             await VerifyM18BrowserExportAsync(admin,
                 (method, path, body, write) => SliceSend(method, path, body, write));
 

@@ -471,6 +471,15 @@ GRANT EXECUTE ON FUNCTION eisc_case_export_authorize(text,text),
     eisc_case_export_records(text,text)
 TO eisc_runtime;
 
+-- M19: administrators and supervisors propose policy values, and a supervisor who
+-- is another person approves. The functions check that; the tables stay closed.
+REVOKE ALL ON policy_proposal,policy_proposal_decision FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+REVOKE ALL ON FUNCTION eisc_case_export_case_records(text,text) FROM eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_policy_list(text),
+    eisc_policy_propose(text,text,text,text,text,text,date,date,text,jsonb),
+    eisc_policy_decide(text,text,text,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
