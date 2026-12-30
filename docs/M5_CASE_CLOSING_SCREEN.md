@@ -8,7 +8,8 @@ steps. It opens from "Closing this case" in the case workspace.
 3. Close the case.
 
 Steps 2 and 3 each use one piece of evidence that a supervisor already verified
-with the [offline review command](M5_STAGE_EVIDENCE_REVIEW_OPERATOR.md). The
+on the [Evidence page](M19_EVIDENCE.md) or with the
+[offline review command](M5_STAGE_EVIDENCE_REVIEW_OPERATOR.md). The
 screen lists only evidence that the closing rules would accept. When a step is
 not available, it says why, and lists the open tasks and any missing transition
 records.

@@ -1,5 +1,8 @@
 # R3.3C1 — External signing receipt boundary (implementation candidate)
 
+Since M19 a signed-in supervisor can do the same in the browser, on the
+[Evidence page](M19_EVIDENCE.md), under the same rules.
+
 Manual capture remains unsigned. This offline, independent human review binds a source receipt to the exact current PAPONE event hash and recorded author. It never creates a signature, approves billing or submits anything. Review time is the database's known time, while signing time is the actual offset-aware source timestamp. A reviewed external receipt is an attestation, not cryptographic validation by EISC.
 
 A positive finding requires an explicit agency `policy_rule` with activity `papone_external_signing`, an exact version and `rule_json` containing `{"approved":true,"system":"<approved system>"}`. Both signing and review dates must be covered, and newer effective versions cannot be bypassed. Do not install synthetic approval in production. The offline reviewer needs an individually bound non-runtime login, active enrolled supervisor membership and live case `documents_review` assignment; self-review and superseded targets are denied. Evidence bytes are inspected, rechecked, stored and hash-verified by the existing local adapter. Rejecting evidence retains an immutable finding without signing metadata. No receipt is shared between different note versions. No runtime access to this table is granted yet.

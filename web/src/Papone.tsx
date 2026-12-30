@@ -8,7 +8,7 @@ export const emptyPapone: PaponeContent = {
   participantId: null, contactRecipientId: null, evidenceEventId: null
 };
 
-const sections = [
+export const sections = [
   ['purpose', 'Purpose'], ['action', 'Action'],
   ['participantResponse', 'Participant and actual response'],
   ['outcome', 'Outcome'], ['nextSteps', 'Next steps'], ['evidence', 'Evidence']

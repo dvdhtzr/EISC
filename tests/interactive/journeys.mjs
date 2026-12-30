@@ -496,6 +496,80 @@ async function signedIn(run) {
     await admin.alert('Coordinator or supervisor access required.');
   });
 
+  await run.check('evidence: verify a first visit from its record, lose the answer, save once, and close the task', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    await coordinator.go('/cases/DEMO-001/documents');
+    await coordinator.button('File a document').click();
+    await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'visit.pdf', mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7\nSynthetic visit record') });
+    await page.getByLabel('What you think it is').selectOption('attendance_page');
+    await page.getByLabel('Short description').fill('Synthetic visit record');
+    await page.getByLabel('Received on').fill(await page.getByLabel('Received on').getAttribute('max'));
+    await coordinator.button('File document').click();
+    await coordinator.sees('The document was filed.');
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: 'Review evidence of DEMO-001' }).click();
+    const visit = review.locator('[data-evidence="stage|verified_first_visit|SVC-DEMO-OT"]');
+    await visit.getByText('Not verified').waitFor();
+    await supervisor.accessible('evidence list');
+    await visit.getByRole('button', { name: /^Review: First visit/ }).click();
+    await visit.getByLabel('Document', { exact: true }).selectOption({ label: 'Synthetic visit record, not verified yet' });
+    assert.equal(await visit.getByLabel('Does it prove this?').isDisabled(), true);
+    await supervisor.accessible('evidence before opening');
+
+    // First what the document is, then what it proves.
+    await visit.getByRole('link', { name: 'Go to Documents' }).click();
+    const document = review.locator('[data-document]').filter({ hasText: 'Synthetic visit record' });
+    await Promise.all([review.waitForEvent('download'), document.getByRole('button', { name: /^Open original/ }).click()]);
+    await document.getByLabel('What this document really is').selectOption('attendance_page');
+    await document.getByLabel('What you checked').fill('Signed record of one synthetic visit');
+    await document.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('Synthetic visit record: your decision was recorded.');
+    await review.getByRole('link', { name: 'Evidence', exact: true }).click();
+    await visit.getByRole('button', { name: /^Review: First visit/ }).click();
+    await visit.getByLabel('Document', { exact: true }).selectOption({ label: 'Synthetic visit record, attendance page' });
+    await visit.getByLabel('Does it prove this?').selectOption('verified');
+    const day = localInput(-24 * 60).slice(0, 10);
+    await visit.getByLabel('Visit started').fill(`${day}T10:30`);
+    await visit.getByLabel('Visit ended').fill(`${day}T10:00`);
+    await visit.getByLabel('What you checked').fill('Times and signature on the synthetic record');
+    await supervisor.expecting(refused(409, '/reviews'), () => visit.getByRole('button', { name: 'Record decision' }).click());
+    await supervisor.alert('The time is not possible.');
+    await visit.getByLabel('Visit ended').fill(`${day}T11:00`);
+    await supervisor.accessible('evidence decision');
+    await supervisor.screenshot('supervisor-evidence');
+    await review.route('**/evidence/stage/verified_first_visit/reviews', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => visit.getByRole('button', { name: 'Record decision' }).click());
+    await supervisor.alert('The outcome is uncertain.');
+    await visit.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('your decision was recorded.');
+    await visit.getByText('Verified', { exact: true }).waitFor();
+    assert.equal(count('browser_evidence_review'), '1');
+    assert.equal(count('stage_evidence_review'), '1');
+
+    const note = review.locator('[data-evidence^="signing|"]').first();
+    await note.getByRole('button', { name: /^Review: Signature/ }).click();
+    await note.getByText('Fingerprint of this note').waitFor();
+    await supervisor.accessible('signature review');
+
+    // Verifying closed nothing. The coordinator does that.
+    assert.equal(sql("SELECT status FROM task WHERE kind='confirm_first_visit' AND service_id='SVC-DEMO-OT'"), 'open');
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    const task = sql("SELECT id FROM task WHERE kind='confirm_first_visit' AND service_id='SVC-DEMO-OT'");
+    await page.getByTestId(`task-${task}`).getByRole('button', { name: 'Review task' }).click();
+    await page.locator('#closing-evidence').selectOption(sql("SELECT id FROM event WHERE kind='first_visit' ORDER BY st_known_at DESC LIMIT 1"));
+    await coordinator.button('Close task with selected evidence').click();
+    await coordinator.acknowledge();
+    assert.equal(sql("SELECT status FROM task WHERE kind='confirm_first_visit' AND service_id='SVC-DEMO-OT'"), 'closed');
+    await coordinator.go('/cases/DEMO-001/evidence');
+    await coordinator.alert('Supervisor access required.');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -523,7 +597,7 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

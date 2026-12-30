@@ -1,5 +1,8 @@
 # Independent stage evidence review
 
+Since M19 a signed-in supervisor can do the same in the browser, on the
+[Evidence page](M19_EVIDENCE.md), under the same rules.
+
 Task and case closure already require evidence that a supervisor other than the
 coordinator has checked. The offline EI.Ingest command `stage-evidence-review`
 registers that evidence from the original document.

@@ -164,6 +164,32 @@ try {
   await v.getByLabel('What you checked').fill('This is a letter without progress data');
   await still(supervisor, 'documents', [panel(supervisor, 'Requests'), panel(supervisor, 'Documents')]);
 
+  await coordinator.go('/cases/DEMO-001/documents');
+  await coordinator.button('File a document').click();
+  await c.getByLabel('File', { exact: true }).setInputFiles({ name: 'visit.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7\nSynthetic visit record') });
+  await c.getByLabel('What you think it is').selectOption('attendance_page');
+  await c.getByLabel('Short description').fill('Record of the first visit');
+  await c.getByLabel('Received on').fill(today);
+  await coordinator.button('File document').click();
+  await coordinator.sees('The document was filed.');
+  await supervisor.go('/cases/DEMO-001/documents');
+  const record = v.locator('[data-document]').filter({ hasText: 'Record of the first visit' });
+  await Promise.all([v.waitForEvent('download'), record.getByRole('button', { name: /^Open original/ }).click()]);
+  await record.getByLabel('What this document really is').selectOption('attendance_page');
+  await record.getByLabel('What you checked').fill('Signed record of one visit');
+  await record.getByRole('button', { name: 'Record decision' }).click();
+  await supervisor.sees('your decision was recorded.');
+  await v.getByRole('link', { name: 'Evidence', exact: true }).click();
+  const visit = v.locator('[data-evidence="stage|verified_first_visit|SVC-DEMO-OT"]');
+  await visit.getByRole('button', { name: /^Review:/ }).click();
+  await visit.getByLabel('Document', { exact: true }).selectOption({ index: 1 });
+  await visit.getByLabel('Does it prove this?').selectOption('verified');
+  await visit.getByLabel('Visit started').fill('2026-10-27T10:00');
+  await visit.getByLabel('Visit ended').fill('2026-10-27T10:45');
+  await visit.getByLabel('What you checked').fill('Times and signatures on the record');
+  await still(supervisor, 'evidence', visit);
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');

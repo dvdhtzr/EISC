@@ -492,6 +492,12 @@ GRANT EXECUTE ON FUNCTION eisc_document_list(text,text),
     eisc_document_request_add(text,text,text,text,text,text,date),
     eisc_document_request_record(text,text,text,text,date,text)
 TO eisc_runtime;
+REVOKE ALL ON browser_evidence_review FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_evidence_list(text,text),
+    eisc_evidence_source(text,text,text,text,text),
+    eisc_evidence_decide(text,text,text,text,text,text,text,integer,text,text,text,text,timestamptz,timestamptz,
+        text,text,timestamptz,text,text,integer)
+TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
