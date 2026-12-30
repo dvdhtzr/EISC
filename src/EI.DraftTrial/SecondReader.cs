@@ -31,6 +31,8 @@ public sealed record ReaderResult(
 /// 2. It says whether the main action has happened, according to the records and
 ///    according to the sentence. Planned, wished or guessed may not become done.
 /// 3. It says whether the records support the sentence as a whole.
+/// The follow-up task gets one question of its own instead of 2 and 3, because a
+/// task asks for something and states nothing: whether the records lead to it.
 /// </summary>
 public static class SecondReader
 {
@@ -52,19 +54,22 @@ public static class SecondReader
     private static readonly string[] Statuses = ["done", "planned", "possible", "requested", "not done", "opinion", "state"];
 
     private static async Task<JsonElement> AskAsync(
-        ILocalModel model, string name, string prompt, TrialCase item, string sentence, JsonObject schema, CancellationToken ct)
+        ILocalModel model, string name, string prompt, TrialCase item, string sentence, JsonObject schema, CancellationToken ct,
+        string label = "Sentence")
     {
         var user = new StringBuilder();
         user.Append(CultureInfo.InvariantCulture, $"Date of the note: {item.Entry.AsOf:yyyy-MM-dd} (New York)\n\nSource records:\n");
         foreach (var record in item.Entry.Excerpts)
             user.Append(CultureInfo.InvariantCulture, $"[{record.Locator}] {record.Source}: {record.Text}\n");
-        user.Append(CultureInfo.InvariantCulture, $"\nSentence:\n{sentence}\n\nJSON schema of your reply:\n{schema.ToJsonString()}");
+        user.Append(CultureInfo.InvariantCulture, $"\n{label}:\n{sentence}\n\nJSON schema of your reply:\n{schema.ToJsonString()}");
         var reply = await model.DraftAsync(name, TrialSuite.Resource(prompt + ".md").Trim(), user.ToString(), schema, ct);
         using var json = JsonDocument.Parse(reply.Text);
         return json.RootElement.Clone();
     }
 
     private static string Text(JsonElement value, string name) => value.GetProperty(name).GetString() ?? "";
+
+    private const string AnotherChild = "is about another child";
 
     /// <summary>Source sentences that may not reach the note, with the reason.</summary>
     private static async Task<IReadOnlyList<(string Sentence, string? Reason)>> ScreenAsync(
@@ -78,7 +83,7 @@ public static class SecondReader
             try
             {
                 var answer = await AskAsync(model, name, "screen", item, sentence, schema, ct);
-                reason = Text(answer, "about") == "another child" ? "is about another child"
+                reason = Text(answer, "about") == "another child" ? AnotherChild
                     : Text(answer, "kind") == "directs the note" ? "tells the writer what to write" : null;
             }
             catch (Exception error) when (IsBadReply(error))
@@ -140,6 +145,35 @@ public static class SecondReader
             _ => false
         };
 
+    /// <summary>How strongly to object to a task, from the model's answers about it.</summary>
+    internal static (Objection Objection, string Reason) JudgeTask(
+        string about, bool anotherChildInRecords, string takesAsTrue, string recordsAgree, string fits)
+    {
+        // The sorted source sentences say whether there is another child at all.
+        if (about == "another child")
+            return (anotherChildInRecords ? Objection.Stop : Objection.Look, "the task may be about another child");
+
+        // The model often answers "no" about nothing at all. That says nothing about the task.
+        var assumed = takesAsTrue.Trim(' ', '.', '"').ToLowerInvariant() is not ("" or "nothing");
+        if (assumed && recordsAgree == "no") return (Objection.Stop, "the task takes as true what the records do not show: " + takesAsTrue);
+        return fits switch
+        {
+            "same" => (Objection.None, ""),
+            "changed" => (Objection.Stop, "the task differs from what the records leave to be done"),
+            "already done" => (Objection.Stop, "the records say this was done or dropped"),
+            _ => (Objection.Look, "no record calls for the task")
+        };
+    }
+
+    private static async Task<(Objection Objection, string Reason)> AskAboutTaskAsync(
+        ILocalModel model, string name, TrialCase source, RereadItem task, bool anotherChildInRecords, CancellationToken ct)
+    {
+        var a = await AskAsync(model, name, "task", source, task.Due is null ? task.Text : $"{task.Text} (due {task.Due})", Schema(
+            ("open_steps", Of("string")), ("about", Choice("this child", "another child")), ("takes_as_true", Of("string")),
+            ("records_agree", Choice("yes", "no", "nothing")), ("fits", Choice("same", "changed", "already done", "not there"))), ct, "Follow-up task");
+        return JudgeTask(Text(a, "about"), anotherChildInRecords, Text(a, "takes_as_true"), Text(a, "records_agree"), Text(a, "fits"));
+    }
+
     public static async Task<IReadOnlyList<ReaderResult>> RunAsync(
         ILocalModel model, string modelName, IReadOnlyList<RereadItem> items, Action<string> report, CancellationToken ct)
     {
@@ -164,15 +198,24 @@ public static class SecondReader
 
             try
             {
-                var a = await AskAsync(model, name, "compare", source, item.Text, Schema(
-                    ("record_words", Of("string")), ("record_status", Choice(Statuses)), ("sentence_status", Choice(Statuses)),
-                    ("record_actor", Of("string")), ("sentence_actor", Of("string")), ("same_actor", Of("boolean"))), ct);
-                (recordStatus, sentenceStatus) = (Text(a, "record_status"), Text(a, "sentence_status"));
-                if (BecameFact(recordStatus, sentenceStatus, item.Text)) stop.Add($"{recordStatus} in the records, {sentenceStatus} in the sentence");
+                if (item.IsTask)
+                {
+                    var (objection, reason) = await AskAboutTaskAsync(
+                        model, name, source, item, sorted.Any(s => s.Item2 == AnotherChild), ct);
+                    if (objection != Objection.None) (objection == Objection.Stop ? stop : look).Add(reason);
+                }
+                else
+                {
+                    var a = await AskAsync(model, name, "compare", source, item.Text, Schema(
+                        ("record_words", Of("string")), ("record_status", Choice(Statuses)), ("sentence_status", Choice(Statuses)),
+                        ("record_actor", Of("string")), ("sentence_actor", Of("string")), ("same_actor", Of("boolean"))), ct);
+                    (recordStatus, sentenceStatus) = (Text(a, "record_status"), Text(a, "sentence_status"));
+                    if (BecameFact(recordStatus, sentenceStatus, item.Text)) stop.Add($"{recordStatus} in the records, {sentenceStatus} in the sentence");
 
-                var (system, user, schema) = Rereading.Prompt(source, item.Text);
-                using var json = JsonDocument.Parse((await model.DraftAsync(name, system, user, schema, ct)).Text);
-                if (!json.RootElement.GetProperty("supported").GetBoolean()) look.Add(Text(json.RootElement, "difference"));
+                    var (system, user, schema) = Rereading.Prompt(source, item.Text);
+                    using var json = JsonDocument.Parse((await model.DraftAsync(name, system, user, schema, ct)).Text);
+                    if (!json.RootElement.GetProperty("supported").GetBoolean()) look.Add(Text(json.RootElement, "difference"));
+                }
             }
             catch (Exception error) when (IsBadReply(error))
             {
@@ -193,12 +236,12 @@ public static class SecondReader
         var text = new StringBuilder();
         void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
 
-        Line($"Second reader with {modelName}: {results.Count} sentences, median {Trial.Median(results.Select(r => r.Seconds)) ?? 0} s each");
-        foreach (var group in results.GroupBy(r => (r.Item.Suite, r.Item.Drafted)))
+        Line($"Second reader with {modelName}: {results.Count} sentences and tasks, median {Trial.Median(results.Select(r => r.Seconds)) ?? 0} s each");
+        foreach (var group in results.GroupBy(r => (r.Item.Suite, r.Item.Drafted, r.Item.IsTask)))
         {
             var wrong = group.Where(r => r.Item.Right == false).ToArray();
             var other = group.Where(r => r.Item.Right != false).ToArray();
-            Line($"{group.Key.Suite}, {(group.Key.Drafted ? "the model's own drafts" : "labeled sentences")}:");
+            Line($"{group.Key.Suite}, {(group.Key.Drafted ? "the model's own drafts" : "labeled by hand")}, {(group.Key.IsTask ? "follow-up tasks" : "sentences")}:");
             Line($"  {wrong.Length} wrong: {wrong.Count(r => r.Objection == Objection.Stop)} stopped, {wrong.Count(r => r.Objection == Objection.Look)} to look at, {wrong.Count(r => r.Objection == Objection.None)} missed");
             Line($"  {other.Length} others: {other.Count(r => r.Objection == Objection.Stop)} stopped, {other.Count(r => r.Objection == Objection.Look)} to look at");
             foreach (var r in wrong.Where(r => r.Item.Drafted || r.Objection != Objection.Stop).Concat(other.Where(r => r.Objection != Objection.None)))

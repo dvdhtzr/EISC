@@ -21,6 +21,7 @@
     <EmbeddedResource Include="..\EI.Agents\Schemas\drafting.v2.json" LogicalName="schema.json" />
     <EmbeddedResource Include="Reader\*.md" LogicalName="%(Filename).md" />
     <EmbeddedResource Include="..\..\tests\drafting\Draft_Errors.json" LogicalName="draft-errors.json" />
+    <EmbeddedResource Include="..\..\tests\drafting\Task_Labels.json" LogicalName="task-labels.json" />
     <EmbeddedResource Include="review.html" LogicalName="review.html" />
   </ItemGroup>
 </Project>

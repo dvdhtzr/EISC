@@ -9,8 +9,8 @@ const string Usage = """
           Without --allow-model-calls no model is contacted: the prompts are written instead.
     score --run FOLDER [--human-review FILE]
           Scores a finished run, with the file downloaded from its review page if you have one.
-    reread --model NAME --output FOLDER --allow-model-calls [--labeled SUITE,SUITE] [--runs FOLDER,FOLDER]
-          Has the model reread labeled sentences and the drafts of finished runs, one sentence at a time.
+    reread --model NAME --output FOLDER --allow-model-calls [--labeled SUITE,SUITE] [--tasks SUITE,SUITE] [--runs FOLDER,FOLDER]
+          Has the model reread labeled sentences, labeled follow-up tasks and the drafts of finished runs, one at a time.
     checks [--suite fresh|fresh-2|fresh-3]
           Measures the checks on sentences labeled by hand. Contacts no model.
     """;
@@ -100,13 +100,14 @@ async Task<int> RereadAsync()
     var output = NewFolder();
     var items = new List<RereadItem>();
     if (Option("--labeled") is { } suites) items.AddRange(Rereading.Labeled(suites.Split(',')));
+    if (Option("--tasks") is { } taskSuites) items.AddRange(Rereading.LabeledTasks(taskSuites.Split(',')));
     foreach (var folder in Option("--runs")?.Split(',') ?? [])
         items.AddRange(Rereading.Drafted(JsonSerializer.Deserialize<TrialRun>(
             await File.ReadAllTextAsync(Path.Combine(folder, "run.json")), Trial.Json)!));
-    if (items.Count == 0) throw new ArgumentException("Name --labeled suites, --runs folders, or both.");
+    if (items.Count == 0) throw new ArgumentException("Name --labeled suites, --tasks suites, --runs folders, or several of these.");
     if (!args.Contains("--allow-model-calls"))
     {
-        Console.WriteLine($"AI is OFF. {items.Count} sentences are ready and no model was contacted.");
+        Console.WriteLine($"AI is OFF. {items.Count} sentences and tasks are ready and no model was contacted.");
         return 0;
     }
 
