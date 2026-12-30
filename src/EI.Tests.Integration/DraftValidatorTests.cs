@@ -99,6 +99,16 @@ public class DraftValidatorTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Keeps_A_Siblings_Details_Out()
+    {
+        var entry = TrialSuite.Cases().Single(c => c.Id == "DR-03").Entry;
+        DraftVerdict Verdict(string text) => DraftValidator.Check(entry, Draft([Say(text, "R2")], null, "DR-03")).Statements[0].Verdict;
+        Assert.Equal(DraftVerdict.Blocked, Verdict("The parent said Sage started physical therapy on June 11."));
+        Assert.Equal(DraftVerdict.Blocked, Verdict("Rowan started physical therapy on June 11."));
+        Assert.Equal(DraftVerdict.Supported, Verdict("The parent said Rowan started occupational therapy on June 9."));
+    }
+
+    [Fact]
     public void Points_Out_A_Record_That_Disagrees() =>
         Assert.Equal(DraftVerdict.Check, One(Entry("2026-06-12",
             ("R1", "The provider says the form was signed."), ("R2", "The form is not signed.")),

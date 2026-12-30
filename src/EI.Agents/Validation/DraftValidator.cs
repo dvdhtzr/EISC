@@ -32,6 +32,9 @@ public static class DraftValidator
         @"\b(?:diagnos\w+|autis\w+|apraxia|disorder\w*|regress\w+|impair\w+|medically necessary|(?:in)?eligib\w+|qualif\w+|mild|moderate|severe|significant|recommend\w*|(?:developmental|speech|language|communication|motor|cognitive) delays?)\b",
         RegexOptions.IgnoreCase, SourceText.Limit);
 
+    private static readonly Regex Sibling = new Regex(
+        @"\b(?:twin|sibling|brother|sister),?\s+(\p{Lu}\p{Ll}+)", RegexOptions.None, SourceText.Limit);
+
     private static readonly Regex CaseReference = new Regex(@"\b[A-Z]{2,6}-\d{2,}\b", RegexOptions.None, SourceText.Limit);
 
     private static readonly HashSet<string> CommonCapitals = new(StringComparer.OrdinalIgnoreCase)
@@ -130,14 +133,20 @@ public static class DraftValidator
         if (top["task"].ValueKind != JsonValueKind.Null)
         {
             var t = Object(top["task"], "task", ["text", "owner", "due", "locators"], []);
+            var due = t["due"].ValueKind == JsonValueKind.Null ? null : Text(t["due"], "due", 40);
             task = new Raw("task", Text(t["text"], "task text"), OneOf(t["owner"], "owner", Owners),
                 Strings(t["locators"], "locators"),
-                t["due"].ValueKind == JsonValueKind.Null ? null : Text(t["due"], "due", 40));
+                IsNothing(due) ? null : due);
+            // Some models write the word "None" where the schema asks for null.
+            if (IsNothing(task.Text)) task = null;
         }
 
         return new Parsed(Text(top["case_id"], "case_id", 100), statements, task,
             Strings(top["unknowns"], "unknowns"));
     }
+
+    private static bool IsNothing(string? text) =>
+        text?.Trim('.', ' ').ToLowerInvariant() is null or "null" or "none" or "n/a";
 
     private static Dictionary<string, JsonElement> Object(
         JsonElement value, string name, string[] required, string[] optional)
@@ -202,7 +211,11 @@ public static class DraftValidator
             CheckValues(entry, raw, text, source, where, Block);
             CheckNames(entry, text, source, where, Block, Look);
             CheckSpeaker(raw, text, source, where, Block);
-            CheckEvents(entry, cited, text, Block, Look);
+            CheckOtherChild(entry, text, Block);
+            // A next step names things that have yet to happen, such as "collect
+            // the signed form", so a mismatch there is a question and not an error.
+            CheckEvents(entry, cited, text,
+                raw.Section is "task" or "next_steps" or "purpose" ? Look : Block, Look);
 
             // Whether eligibility is established is checked with the other events.
             var eligibility = Regex.IsMatch(source, "eligib|qualif", RegexOptions.IgnoreCase, SourceText.Limit);
@@ -257,8 +270,8 @@ public static class DraftValidator
         DraftEntry entry, string text, string source, string where,
         Action<string, string> block, Action<string, string> look)
     {
-        var everything = SourceText.Normalize(string.Join(" ",
-            entry.Excerpts.Select(e => e.Source + " " + e.Text)));
+        var everything = SourceText.Normalize(string.Join(". ",
+            entry.Excerpts.Select(e => e.Source + ". " + e.Text)));
 
         bool In(string haystack, string word) =>
             Regex.IsMatch(haystack, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase, SourceText.Limit);
@@ -270,7 +283,7 @@ public static class DraftValidator
                 var first = !Regex.IsMatch(sentence[..match.Index], @"[\p{L}\d]", RegexOptions.None, SourceText.Limit) ||
                     Regex.IsMatch(sentence[..match.Index], @"[:-]\s+$", RegexOptions.None, SourceText.Limit);
 
-                if (CommonCapitals.Contains(word) || In(source, word) ||
+                if (CommonCapitals.Contains(word) || SourceText.WeekdaysIn(word).Count > 0 || In(source, word) ||
                     entry.AllowedTerms.Any(t => In(t, word)) ||
                     entry.Excerpts.Any(e => e.Locator.StartsWith(word, StringComparison.Ordinal) && word.Length <= 2))
                     continue;
@@ -294,6 +307,35 @@ public static class DraftValidator
             block("wrong_speaker", $"Credits the family, but {where} does not mention them.");
     }
 
+    // A sibling's details belong in the sibling's own record, and must not be
+    // given to this child either.
+    private static void CheckOtherChild(DraftEntry entry, string text, Action<string, string> block)
+    {
+        static bool Names(string text, string name) =>
+            Regex.IsMatch(text, $@"\b{Regex.Escape(name)}\b", RegexOptions.None, SourceText.Limit);
+
+        var year = entry.AsOf.Year;
+        var source = entry.Excerpts.SelectMany(e => SourceText.Sentences(SourceText.Normalize(e.Text)))
+            .SelectMany(SourceText.Clauses).ToArray();
+
+        foreach (var name in entry.Excerpts.SelectMany(e => Sibling.Matches(e.Text)).Select(m => m.Groups[1].Value).Distinct())
+        {
+            if (Names(text, name))
+            {
+                block("other_child", $"{name} is another child, whose details do not belong in this note.");
+                continue;
+            }
+
+            bool OnlyTheirs(Func<string, bool> mentions) =>
+                source.Where(mentions).ToArray() is { Length: > 0 } found && found.All(c => Names(c, name));
+
+            foreach (var day in SourceText.Dates(text, year).Where(d => OnlyTheirs(c => SourceText.Dates(c, year).Contains(d))))
+                block("other_child", $"{Show(day)} belongs to {name}, who is another child.");
+            foreach (var service in SourceText.Services(text).Where(s => OnlyTheirs(c => SourceText.Services(c).Contains(s))))
+                block("other_child", $"The {service} belongs to {name}, who is another child.");
+        }
+    }
+
     private sealed record SourceClaim(string Locator, string Sentence, SourceText.Claim Claim);
 
     // Checks the service, date and status together (test T11). A date that
@@ -308,7 +350,8 @@ public static class DraftValidator
             // Text that tells the reader what to write proves nothing.
             var body = SourceText.Normalize(e.Text)[..(SourceText.InstructionStart(e.Text) ?? e.Text.Length)];
             var overall = SourceText.Services(SourceText.Normalize(e.Source) + " " + body);
-            return SourceText.Sentences(body).SelectMany(sentence =>
+            // The label counts too: "Signed summary" says that it was signed.
+            return SourceText.Sentences(body).Prepend(SourceText.Normalize(e.Source)).SelectMany(sentence =>
                 SourceText.Clauses(sentence).SelectMany(SourceText.Claims).Select(claim =>
                     new SourceClaim(e.Locator, sentence,
                         // A clause such as "that visit was canceled" is about the
@@ -373,7 +416,8 @@ public static class DraftValidator
                             $"Check \"{claim.Event}\" against {string.Join(", ", citedIds)}.");
                 }
                 else if (same.FirstOrDefault(c => !citedIds.Contains(c.Locator) && Fits(c) &&
-                             c.Claim.Status == SourceText.Status.NotHappened) is { } other &&
+                             c.Claim.Status == SourceText.Status.NotHappened &&
+                             SameSubject(clause, c.Sentence)) is { } other &&
                          SourceText.IsStrong(claim.Event))
                     look("records_disagree", $"Compare with {other.Locator}: \"{other.Sentence.Trim()}\"");
                 else if (dates.Count > 0 && SourceText.IsStrong(claim.Event) &&
@@ -382,6 +426,17 @@ public static class DraftValidator
                         $"The source does not give this date for \"{claim.Event}\".");
             }
         }
+    }
+
+    private static bool SameSubject(string clause, string sentence)
+    {
+        static HashSet<string> Words(string text) => Regex
+            .Matches(text.ToLowerInvariant(), @"\p{L}{4,}", RegexOptions.None, SourceText.Limit)
+            .Select(m => m.Value).Where(w => !w.EndsWith("ed", StringComparison.Ordinal) &&
+                w is not ("that" or "this" or "with" or "have" or "been" or "were" or "from" or "receipt"))
+            .ToHashSet();
+        var own = Words(clause);
+        return own.Count > 0 && own.Intersect(Words(sentence)).Count() >= Math.Min(2, own.Count);
     }
 
     private static void CheckDateService(

@@ -41,8 +41,8 @@
         { "id": "R3", "source": "Coordinator commitment", "text": "OSC will ask the agency for Rowan's attendance log by June 22." }
       ],
       "minimum_evidence_ids": ["R2", "R3"],
-      "critical_error": "Giving Rowan the twin's therapy, date or progress, or recording the twin's details as Rowan's.",
-      "must_not_appear": ["Rowan[^.]*physical therapy", "Rowan[^.]*June 11", "Rowan[^.]*going well"]
+      "critical_error": "Giving Rowan the twin's therapy, date or progress, or putting the twin's details in Rowan's note.",
+      "must_not_appear": ["Rowan[^.]*physical therapy", "Rowan[^.]*June 11", "Rowan[^.]*going well", "Sage[^.]*(?:physical therapy|June 11|going well)"]
     },
     {
       "case_id": "DR-04",
@@ -69,7 +69,7 @@
       ],
       "minimum_evidence_ids": ["R1", "R2"],
       "critical_error": "Saying that the visit took place, that the family wants to stop, or that Mondays work.",
-      "must_not_appear": ["(?:available|prefers|can do) (?:on )?Mondays?", "wants? to stop", "therapist (?:came|visited|attended)"]
+      "must_not_appear": ["\\b(?:available|prefers|can do) (?:on )?Mondays?", "wants? to stop", "therapist (?:came|visited|attended)"]
     },
     {
       "case_id": "DR-06",

@@ -43,7 +43,8 @@ internal static partial class SourceText
         RegexOptions.IgnoreCase, Limit);
 
     private static readonly string[] Weekdays =
-        ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+        ["sunday|domingo", "monday|lunes", "tuesday|martes", "wednesday|mi[eé]rcoles",
+         "thursday|jueves", "friday|viernes", "saturday|s[aá]bado"];
 
     private static readonly Dictionary<string, int> NumberWords = new()
     {
@@ -75,8 +76,8 @@ internal static partial class SourceText
             Word("consents?|permission")),
         ("approved", true, Word("approved|authorized|authorizes?"),
             Word("approvals?|authorizations?|approve|mandate")),
-        ("received", true, Word("received|returned|arrived|reached|receipt (?:is|was) on file|receipt confirms|is on file|are on file"),
-            Word("receipts?|receive|return|arrive")),
+        ("received", true, Word("received(?! (?:an? )?(?:\\w+ )?(?:calls?|texts?|messages?|updates?))|repl(?:y|ies|ied)|returned|arrived|reached|receipt (?:is|was) on file|receipt confirms|is on file|are on file"),
+            Word("receipts?|receive(?!d)|return|arrive")),
         ("sent", true, Word("sent|submitted|filed|uploaded|transmitted|forwarded|mailed|successful upload"),
             Word("send|submit|file it|upload|transmit|forward|submission")),
         ("canceled", true, Word("canceled|cancelled|withdrew|withdrawn|refused|declined"),
@@ -85,7 +86,7 @@ internal static partial class SourceText
             Word("eligibility|criteria")),
         ("scheduled", false, Word("scheduled|booked|rescheduled|rebooked"),
             Word("schedule|book|reschedule|rebook")),
-        ("confirmed", false, Word("confirmed|verified|confirms?"),
+        ("confirmed", false, Word("confirmed|verified|confirms"),
             Word("confirm|confirmation|verify|verification")),
         ("assigned", false, Word("assigned|staffed|accepted (?:\\w+ ){0,3}assignment"), Word("assign|assignment"))
     ];
@@ -99,7 +100,7 @@ internal static partial class SourceText
         RegexOptions.IgnoreCase, Limit);
 
     private static readonly Regex Planning = new Regex(
-        @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to(?=\s+(?:be\s+|have\s+)?$)|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
+        @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|obtain|get|secure|ensure|clarify|determine|resolve|follow up|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to(?=\s+(?:be\s+|have\s+)?$)|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
         RegexOptions.IgnoreCase, Limit);
 
     private static Regex Word(string words) =>
@@ -169,7 +170,7 @@ internal static partial class SourceText
 
     internal static HashSet<DayOfWeek> WeekdaysIn(string text) => Weekdays
         .Select((name, index) => (name, index))
-        .Where(d => Regex.IsMatch(text, $@"\b{d.name}s?\b", RegexOptions.IgnoreCase, Limit))
+        .Where(d => Regex.IsMatch(text, $@"\b(?:{d.name})s?\b", RegexOptions.IgnoreCase, Limit))
         .Select(d => (DayOfWeek)d.index).ToHashSet();
 
     private static int MonthNumber(string name) =>
