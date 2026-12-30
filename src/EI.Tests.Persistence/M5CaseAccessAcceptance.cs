@@ -55,6 +55,8 @@ internal static partial class Program
         await Reject<InvalidOperationException>(() => Grant("documents_review", selfIssuer));
         await Reject<InvalidOperationException>(() => Grant("coordination_assignment", coordinator));
         await Reject<InvalidOperationException>(() => Grant("coordination_assignment", selfIssuer));
+        await Reject<InvalidOperationException>(() => Grant("audit_export", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("audit_export", selfIssuer));
 
         Check(await True(admin, """
             SELECT NOT has_table_privilege('eisc_runtime','assignment','UPDATE')
@@ -100,6 +102,16 @@ internal static partial class Program
             "Coverage and reassignment access was not granted.");
         await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + coverage);
 
+        // A reviewer may export a closed case, which nothing else can be granted on.
+        var export = Id();
+        await Execute(admin, $"ALTER TABLE \"case\" DISABLE TRIGGER USER; UPDATE \"case\" SET status='closed' WHERE id='{caseId}'");
+        await Reject<InvalidOperationException>(() => Grant("documents_review", ExportReviewer));
+        await Reject<InvalidOperationException>(() => Grant("audit_export", coordinator));
+        await Grant("audit_export", reviewer, export);
+        await Execute(admin, $"UPDATE \"case\" SET status='open' WHERE id='{caseId}'; ALTER TABLE \"case\" ENABLE TRIGGER USER");
+        Check(await Current("audit_export", caseId) == "access-" + export, "Export access was not granted.");
+        await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + export);
+
         // Billing goes to an active biller, its review to an independent supervisor.
         await Execute(admin, """
             INSERT INTO person(agency_id,id,kind,verified_identity,display_name,created_by,created_at)
@@ -126,7 +138,7 @@ internal static partial class Program
         Check(await True(admin, $"""
             SELECT count(*) FILTER (WHERE action='case_access_granted')
                     = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')
-                AND count(*) FILTER (WHERE action='case_access_ended')=3
+                AND count(*) FILTER (WHERE action='case_access_ended')=4
                 AND (SELECT bool_and(approver_id='{issuer}' AND created_by='{issuer}')
                     FROM assignment WHERE id LIKE 'access-%')
                 AND eisc_verify_audit_chain()

@@ -10,6 +10,7 @@ type Task = {taskId:string;kind:string;recordedOwnerId:string;dueAt:string;
 type Case = {caseId:string;referralDate:string;primaryId:string|null;
   assignmentStatus:'assigned'|'unassigned'|'blocked';tasks:Task[]};
 type Snapshot = {knownAt:string;timeZone:string;cases:Case[]};
+type ExportCase = {caseId:string;status:string;exports:number;lastExportAt:string|null};
 type BillingReviewCase = {caseId:string;lines:number;openLines:number};
 const labels:Record<string,string> = {
   initial_contact:'Initial family contact',initial_appointment:'Initial appointment',
@@ -24,6 +25,7 @@ export default function Supervision() {
   const [revision,setRevision]=useState(0);
   const [attentionOnly,setAttentionOnly]=useState(true);
   const [billing,setBilling]=useState<BillingReviewCase[]>([]);
+  const [exportCases,setExportCases]=useState<ExportCase[]>([]);
   useEffect(()=>{
     const controller=new AbortController();
     setSnapshot(null);setError('');
@@ -38,6 +40,9 @@ export default function Supervision() {
     browserRequest<{cases:BillingReviewCase[]}>('/api/workspace/billing/reviews',{signal:controller.signal})
       .then(value=>{if (!controller.signal.aborted) setBilling(value.cases);})
       .catch(()=>{if (!controller.signal.aborted) setBilling([]);});
+    browserRequest<{cases:ExportCase[]}>('/api/workspace/exports/cases',{signal:controller.signal})
+      .then(value=>{if (!controller.signal.aborted) setExportCases(value.cases);})
+      .catch(()=>{if (!controller.signal.aborted) setExportCases([]);});
     return ()=>controller.abort();
   },[revision,session.actorId,session.roles,onSessionExpired]);
   if (!session.roles.includes('supervisor')) return <ErrorState message="Supervisor access required."/>;
@@ -100,6 +105,18 @@ export default function Supervision() {
               aria-label={`Review billing of ${c.caseId}`}>{c.caseId}</Link></td>
             <td data-label="Open billing lines">{c.openLines}</td>
             <td data-label="All billing lines">{c.lines}</td>
+          </tr>)}</tbody>
+        </table>
+      </div></Panel>}
+      {exportCases.length>0&&<Panel title="Reviewer exports"><div className="queue-table-wrap">
+        <table className="queue-table data-table" aria-label="Reviewer export cases">
+          <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Exports</th><th scope="col">Last prepared</th></tr></thead>
+          <tbody>{exportCases.map(c=><tr key={c.caseId}>
+            <td data-label="Case"><Link to={`/cases/${encodeURIComponent(c.caseId)}/exports`}
+              aria-label={`Reviewer exports of ${c.caseId}`}>{c.caseId}</Link></td>
+            <td data-label="Status">{c.status}</td>
+            <td data-label="Exports">{c.exports}</td>
+            <td data-label="Last prepared">{c.lastExportAt?format(c.lastExportAt):'Never'}</td>
           </tr>)}</tbody>
         </table>
       </div></Panel>}

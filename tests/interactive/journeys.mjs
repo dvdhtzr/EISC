@@ -1,7 +1,8 @@
 // The complete interactive walkthrough. Invoke-InteractiveAcceptance.ps1
 // prepares disposable synthetic databases and starts this once per part.
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Api, Run, localInput, setting, sql } from './harness.mjs';
 
@@ -361,6 +362,27 @@ async function signedIn(run) {
     await biller.sees(/^Reconciled$/);
   });
 
+  await run.check('reviewer export: refused, granted, prepared, opened and downloaded', async () => {
+    const { page } = supervisor;
+    await supervisor.expecting(refused(403, '/exports'), () => supervisor.go('/cases/DEMO-001/exports'));
+    await supervisor.alert('You do not have the reviewer export assignment');
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill('DEMO-001');
+    await admin.button('Open case').click();
+    const access = admin.page.locator('[data-access-scope=audit_export]');
+    await access.getByLabel('Supervisor').selectOption('DEMO-REVIEWER');
+    await admin.button('Grant access', access).click();
+    await admin.sees('Access granted to DEMO-REVIEWER.');
+
+    await supervisor.go('/queue');
+    await page.getByRole('link', { name: 'Reviewer exports of DEMO-001' }).click();
+    await supervisor.settled();
+    await prepareExport(supervisor, 'Payer audit', 'Synthetic payer');
+    await checkExport(supervisor);
+    await supervisor.accessible('reviewer export');
+    await supervisor.screenshot('supervisor-reviewer-export');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -387,7 +409,7 @@ async function signedIn(run) {
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency']],
       [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
-      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review']],
+      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
@@ -475,6 +497,39 @@ async function openTask(person, title) {
   await person.page.locator('#completion-workspace').waitFor();
 }
 
+async function prepareExport(person, purpose, recipient) {
+  await person.page.getByLabel('Purpose of the release').selectOption({ label: purpose });
+  await person.page.getByLabel('Recipient').fill(recipient);
+  await person.button('Prepare export').click();
+  await person.sees('Export prepared.');
+}
+
+// Opens and downloads the newest export, and compares the file with its manifest.
+async function checkExport(person) {
+  const { page } = person;
+  const item = page.locator('[data-export-id]').first();
+  await person.button('Open', item).click();
+  await person.sees('The data file matches the hashes in its manifest.');
+  await page.getByLabel('Section').selectOption('contact');
+  await page.locator('.export-record summary').first().click();
+  await page.locator('.export-record dl').first().waitFor();
+
+  const save = async (name, done) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), person.button(name, item).click()]);
+    await person.sees(done);
+    return readFileSync(await file.path());
+  };
+  const data = await save('Download data file', /^Downloaded .*-records\.jsonl\.$/);
+  const manifest = JSON.parse(await save('Download manifest', /^Downloaded .*-manifest\.json\.$/));
+  assert.equal(createHash('sha256').update(data).digest('hex'), manifest.files[0].sha256);
+  const records = data.toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+  assert.equal(records.length, manifest.recordCount);
+  for (const section of ['contact', 'task'])
+    assert.ok(records.some(record => record.section === section), `The data file has no ${section}.`);
+  await item.locator('summary', { hasText: /^Release history \([3-9]\)$/ }).click();
+  await person.sees(/^Manifest downloaded by /);
+}
+
 // Demo Mode, before a reset, after it, and after restoring the backup.
 const demoText = 'Synthetic contact before the reset.';
 
@@ -502,6 +557,8 @@ async function demo(run, phase) {
     await person.button('Save confirmed contact').click();
     await person.acknowledge();
     await person.screenshot('demo-case');
+    await person.go('/cases/DEMO-001/exports');
+    await prepareExport(person, 'Internal review', 'Synthetic compliance lead');
   });
 
   await run.check(`demo ${phase}: the case shows the right history`, async () => {
@@ -509,6 +566,13 @@ async function demo(run, phase) {
     await person.sees('Latest contacts');
     const shown = await page.getByRole('table', { name: 'Latest contacts' }).getByText(demoText).count();
     assert.equal(shown > 0, phase !== 'after-reset');
+  });
+
+  await run.check(`demo ${phase}: the reviewer export follows the database`, async () => {
+    await person.go('/cases/DEMO-001/exports');
+    await person.sees('Prepare an export');
+    if (phase === 'after-reset') await person.sees('No export of this case has been prepared.');
+    else await checkExport(person);
   });
 
   await run.check(`demo ${phase}: sign out and sign in again`, async () => {
@@ -534,7 +598,7 @@ const origin = `${isDemo ? 'http' : 'https'}://127.0.0.1:${port}`;
 const api = new Api({
   origin,
   args: ['--Agency:Id=AGY-A', '--Features:AiEnabled=false', `--DemoMode=${isDemo}`,
-    '--Api:BindAddress=127.0.0.1',
+    '--Api:BindAddress=127.0.0.1', `--Blobs:RootPath=${join(work, isDemo ? 'blobs' : 'signed-in-blobs')}`,
     '--BrowserAuth:Enabled=true', `--BrowserAuth:Origin=${origin}`, '--BrowserAuth:DataMode=synthetic',
     `--BrowserAuth:KeyPath=${join(work, 'browser.key')}`, `--BrowserAuth:WebRoot=${setting('EISC_INTERACTIVE_WEB_ROOT')}`,
     ...isDemo ? [] : [`--Api:ServerCertificatePath=${join(work, 'server.pfx')}`,

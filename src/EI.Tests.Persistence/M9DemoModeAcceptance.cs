@@ -56,7 +56,8 @@ internal static partial class Program
                 "--BrowserAuth:Enabled=true",
                 "--BrowserAuth:Origin=" + origin,
                 "--BrowserAuth:KeyPath=" + key,
-                "--BrowserAuth:DataMode=synthetic"
+                "--BrowserAuth:DataMode=synthetic",
+                "--Blobs:RootPath=" + Path.Combine(directory, "blobs")
             ];
 
             await Reject<InvalidOperationException>(async () =>
@@ -306,6 +307,9 @@ internal static partial class Program
                 "Demo billing line did not pass eligibility review.");
 
             await VerifyM14BillingAsync(admin, password,
+                (method, path, body, write) => SliceSend(method, path, body, write));
+
+            await VerifyM18BrowserExportAsync(admin,
                 (method, path, body, write) => SliceSend(method, path, body, write));
 
             var supervision = await Send(

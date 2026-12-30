@@ -10,6 +10,7 @@ import Accounts from './routes/Accounts';
 import CaseAccess from './routes/CaseAccess';
 import CaseSupervision from './routes/CaseSupervision';
 import CaseClosing from './routes/CaseClosing';
+import CaseExports from './routes/CaseExports';
 import Evaluation from './routes/Evaluation';
 import BillingLine from './routes/BillingLine';
 import BillingReview from './routes/BillingReview';
@@ -33,6 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/supervision" element={<CaseSupervision />} />
           <Route path="cases/:caseId/closing" element={<CaseClosing />} />
+          <Route path="cases/:caseId/exports" element={<CaseExports />} />
           <Route path="cases/:caseId/evaluation" element={<Evaluation />} />
           <Route path="cases/:caseId/billing-review" element={<BillingReview />} />
           <Route path="billing/lines/:lineId" element={<BillingLine />} />

@@ -103,6 +103,33 @@ async function sendBrowserRequest<T>(
   return await response.json() as T;
 }
 
+// Saves one file of a protected answer. The page address never holds it.
+export async function downloadFile(path: string, name: string): Promise<void> {
+  if (!path.startsWith('/api/') || path.includes('\\')) {
+    throw new Error('Invalid local API path');
+  }
+
+  const response = await fetch(path, {
+    headers: { 'X-EISC-Request': 'browser' },
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    mode: 'same-origin'
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorCode(response));
+  }
+
+  const address = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = address;
+  link.download = name;
+  link.click();
+  // The browser reads the address after the click returns.
+  window.setTimeout(() => URL.revokeObjectURL(address), 60_000);
+}
+
 export const recoveryPath = '/api/workspace/recovery';
 export const recoveryChanged = 'eisc-recovery-changed';
 export const recoveryAcknowledged = 'eisc-recovery-acknowledged';

@@ -72,7 +72,7 @@ public sealed record CompletionBody(
 public sealed record WorkflowAdmissionBody(
     string Operation);
 
-public sealed record AuditPacketBody(string CaseId);
+public sealed record AuditPacketBody(string CaseId, string Purpose, string Recipient);
 
 public sealed record CorpusImportBody(string BundleSha256);
 

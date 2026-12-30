@@ -93,6 +93,7 @@ BEGIN
         ('OSC-001','coordinator','evaluation'),
         ('OSC-001','biller','billing'),
         ('OSC-001','supervisor','coordination_assignment'),
+        ('OSC-001','supervisor','audit_export'),
         ('DEMO-REVIEWER','supervisor','documents_review')
     ) AS scopes(actor,role,scope);
 
@@ -299,7 +300,8 @@ BEGIN
         ('DEMO-001','OSC-001','evaluator','evaluation'),
         ('DEMO-002','DEMO-COORD-A','coordinator','events'),
         ('DEMO-002','DEMO-COORD-A','coordinator','intake'),
-        ('DEMO-002','OSC-001','supervisor','coordination_assignment')
+        ('DEMO-002','OSC-001','supervisor','coordination_assignment'),
+        ('DEMO-002','OSC-001','supervisor','audit_export')
     ) AS scopes(case_id,actor,role,scope);
 
     INSERT INTO task

@@ -125,13 +125,21 @@ function Get-EiscBlobReport($Connection, [string]$Database, [string]$BlobRoot) {
     $expected = @{}
     $missing = @(); $damaged = @(); $orphaned = @(); $verified = 0
 
-    foreach ($row in @(Invoke-EiscSql $Connection $Database "SELECT DISTINCT bucket||'/'||hash||'/'||length_bytes FROM blob;")) {
+    # Reviewer exports are recorded by their own receipts. Receipts from before the
+    # reviewer export have no size, so only their name and hash are compared.
+    foreach ($row in @(Invoke-EiscSql $Connection $Database @'
+SELECT DISTINCT bucket||'/'||hash||'/'||length_bytes FROM blob
+UNION SELECT 'exports/'||f.hash||'/'||coalesce(f.bytes,'')
+FROM (SELECT to_jsonb(x) r FROM audit_export_receipt x) e
+CROSS JOIN LATERAL (VALUES (r->>'jsonl_blob_sha256',r->>'records_bytes'),
+    (r->>'manifest_blob_sha256',r->>'manifest_bytes')) f(hash,bytes);
+'@)) {
         if (-not $row) { continue }
         $bucket, $hash, $length = $row -split '/'
         $expected["$bucket/$hash"] = $true
         $file = Join-Path (Join-Path $BlobRoot $bucket) $hash
         if (-not (Test-Path -LiteralPath $file)) { $missing += "$bucket/$hash" }
-        elseif ((Get-Item -LiteralPath $file).Length -ne [long]$length -or
+        elseif (($length -and (Get-Item -LiteralPath $file).Length -ne [long]$length) -or
             (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash) { $damaged += "$bucket/$hash" }
         else { $verified++ }
     }

@@ -6,7 +6,7 @@ import type { Session } from '../auth';
 import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Scope = 'transition' | 'staffing' | 'documents_review' | 'coordination_assignment'
-  | 'evaluation' | 'billing' | 'billing_review';
+  | 'evaluation' | 'billing' | 'billing_review' | 'audit_export';
 
 interface Access {
   caseId: string;
@@ -33,7 +33,9 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
   { scope: 'billing', title: 'Billing',
     purpose: 'Lets a biller calculate the case\'s days, and record submissions, payments and corrections.' },
   { scope: 'billing_review', title: 'Billing review',
-    purpose: 'Lets a supervisor confirm billable activity and approve the case\'s claims, payments and differences.' }
+    purpose: 'Lets a supervisor confirm billable activity and approve the case\'s claims, payments and differences.' },
+  { scope: 'audit_export', title: 'Reviewer export',
+    purpose: 'Lets a supervisor prepare, open and download the complete export of this case for a reviewer. It can also be granted on a closed case.' }
 ];
 
 export default function CaseAccess() {
@@ -84,7 +86,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
           ? 'Not allowed. You cannot grant access to yourself, or on a case that you coordinate.'
           : 'This case is not available. Check the case ID.'
         : status === 409
-          ? 'Not granted. The case must be open, and the account must be active, eligible and not already assigned. Open the case again to check.'
+          ? 'Not granted. The case must be open (except for a reviewer export), and the account must be active, eligible and not already assigned. Open the case again to check.'
           : status === 400 ? 'The request was rejected.'
           : 'The outcome is uncertain. Try the same action again.');
     } finally {
@@ -156,7 +158,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
               : <button className="secondary-button" disabled={busy}
                   onClick={() => setEnding(item.id)}>End access</button>}
           </div>)}
-          {access.status === 'open' && (review
+          {(access.status === 'open' || scope === 'audit_export') && (review
             ? reviewers.length === 0
               ? <p className="muted">No other eligible {role} account is available.</p>
               : <div className="operational-form">

@@ -14,6 +14,12 @@ Status: **Complete** for the deterministic native Windows scope.
 | M6-D regression retained | PASS | `M6D_DETERMINISTIC_POLICY_MATRIX_PASS` |
 | Unit regression | PASS | 306 passed, 0 failed |
 
+Since the [reviewer export](M18_REVIEWER_EXPORT.md), unit tests (`AuditExportPacketTests`) and
+the `M7_EXPORT_RUNTIME_WRITER_PASS` and `M18_EXPORT_*_PASS` markers replace the five
+export markers above, from "Deterministic export build" to "Content-addressed blob
+integrity". The packet now holds the case records, so the last paragraph below describes
+only the original M7 packet.
+
 ## Implemented
 
 - `/exports/audit-packet` now builds deterministic JSONL and manifest content.

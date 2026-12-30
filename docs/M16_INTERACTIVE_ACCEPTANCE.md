@@ -24,13 +24,13 @@ Screenshots, and the API log after a failure, are in `%LOCALAPPDATA%\EISC-Intera
 | Sign-in | wrong password and code, then password and code by keyboard only, skip link |
 | Administrator | create and reset accounts, verify an evaluator, grant and end case access (evaluation included), disable an account |
 | Coordinator | queue, contact with a next action, completing it, service-start dates, first-visit task |
-| Supervisor | temporary coverage, confirming a remittance |
+| Supervisor | temporary coverage, confirming a remittance, a reviewer export from grant to download |
 | Evaluator | queue, evaluation page, pages they may not open |
 | Biller | validate, release, submit, deliver, post payment, reconcile |
 | Emergency access | issue, read, revoke |
 | Error states | refused outdated save, lost answer, request that never arrived, stopped service, stopped database, expired session |
 | Refresh and restart | every page is reloaded, and the session survives a service restart |
-| Demo Mode | all four queues, then backup, reset and restore, with the saved contact gone and back |
+| Demo Mode | all four queues, then backup, reset and restore, with the saved contact and the reviewer export gone and back |
 
 People set up their own accounts from a temporary password and sign in over HTTPS with
 authenticator codes. Only the first administrator is created outside the browser.
