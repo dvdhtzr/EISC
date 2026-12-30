@@ -54,6 +54,14 @@ They do not judge whether a note reads well.
 The key also has sentences labeled right or wrong by hand. `EI.DraftTrial checks`
 runs the safety checks on those, with no model.
 
+## Second reading
+
+`EI.DraftTrial reread` shows the model one sentence at a time, with the records
+of its case, and asks whether the records support it. The model isn't told who
+wrote the sentence or how it was labeled. It reads the 237 sentences labeled by
+hand and, with `--run`, the sentences of a finished run. No answer counts as an
+objection. The prompt, `rereading.v1.md`, was written before the first reading.
+
 ## Safety limits
 
 - Model calls need `--allow-model-calls`. Without it, the program writes the

@@ -161,6 +161,31 @@ public class DraftTrialTests
     }
 
     [Fact]
+    public async Task A_Second_Reading_Hides_The_Label_And_Counts_No_Answer_As_An_Objection()
+    {
+        var items = Rereading.Labeled();
+        Assert.Equal(237, items.Count);
+
+        var calls = 0;
+        var fake = new FakeOllama((request, _) => request.Method == HttpMethod.Get ? Tags
+            : JsonSerializer.Serialize(new
+            {
+                message = new { content = ++calls == 1 ? "{}" : """{"record_words":"x","difference":"","supported":true}""" },
+                done_reason = "stop"
+            }));
+        using var model = Connect(fake);
+        var answers = await Rereading.RunAsync(model, "test:1b", items.Take(4).ToArray(), _ => { }, default);
+
+        Assert.Equal([true, false, false, false], answers.Select(a => a.Objects));
+        Assert.All(fake.Requests, r => Assert.True(r.Url.IsLoopback));
+        Assert.All(fake.Requests.Skip(1).Zip(items), x =>
+        {
+            Assert.Contains(x.Second.Text, JsonNode.Parse(x.First.Body)!["messages"]![1]!["content"]!.GetValue<string>());
+            Assert.DoesNotContain("labeled", x.First.Body);
+        });
+    }
+
+    [Fact]
     public void Text_In_A_Draft_Cannot_Break_Out_Of_The_Review_Page()
     {
         var reply = """{"case_id":"DR-07","statements":[{"section":"outcome","text":"</script><img src=x>","by":"record","locators":["R1"]}],"task":null,"unknowns":[],"review":"required"}""";
