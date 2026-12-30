@@ -44,7 +44,7 @@ function dress(factor) {
         pointer.style.left = `${last[0]}px`; pointer.style.top = `${last[1]}px`;
       }
       sessionStorage.setItem('guide-pointer', JSON.stringify([x, y]));
-      const from = [parseFloat(pointer.style.left), parseFloat(pointer.style.top)];
+      const from = [Number.parseFloat(pointer.style.left), Number.parseFloat(pointer.style.top)];
       const begin = performance.now();
       await new Promise(done => (function step() {
         const t = Math.min(1, ms ? (performance.now() - begin) / ms : 1), e = t * t * (3 - 2 * t);

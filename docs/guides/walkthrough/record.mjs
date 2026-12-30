@@ -5,11 +5,11 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { assign, hire, openCompany } from './company.mjs';
 import { prepare } from './environment.mjs';
-import { videos } from './script.mjs';
 import { scenes } from './scenes.mjs';
 import { Stage, picture } from './stage.mjs';
 
 process.env.TZ = 'America/New_York';
+const videos = JSON.parse(readFileSync(join(import.meta.dirname, 'script.json'), 'utf8'));
 const [folder, ...rest] = process.argv.slice(2);
 const rehearse = rest.includes('--rehearse');
 const chosen = rest.filter(item => videos[item]);

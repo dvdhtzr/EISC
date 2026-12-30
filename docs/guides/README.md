@@ -34,14 +34,14 @@ at the end. It never opens an installed PostgreSQL service, `eisc` or `eisc_demo
 
 | File in `walkthrough` | Purpose |
 | --- | --- |
-| `script.mjs` | What the narrator says |
+| `script.json` | What the narrator says |
 | `scenes.mjs`, `stage.mjs` | What happens on screen, pointer and highlights |
 | `environment.mjs`, `company.mjs` | Temporary database, service and synthetic people |
 | `narrate.py` | Speaks the script offline (Kokoro, voice `af_heart`) and writes `durations.json` |
 | `cards.mjs`, `assemble.py` | Title cards, captions and the final MP4 files |
 | `stills.mjs` | Screenshots for the guides |
 
-After changing `script.mjs`, run `narrate.py` before recording, because each scene waits
+After changing `script.json`, run `narrate.py` before recording, because each scene waits
 for its narration. Browser and other settings are at the top of each file.
 
 The fonts are Lora, DM Sans and DM Mono, under the SIL Open Font License.

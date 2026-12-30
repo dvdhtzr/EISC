@@ -24,7 +24,7 @@ for (const id of chosen.length ? chosen : Object.keys(guides)) {
   let html = '';
   for (let i = 0; i < pages.length; i += 2) {
     const number = String(i / 2 + 1).padStart(2, '0'), [tag, sources] = pages[i].split('|').map(item => item.trim());
-    let content = pages[i + 1].replace(/\[\[(.+?)\]\]/g, '<b>$1</b>');
+    let content = pages[i + 1].replaceAll(/\[\[([^\]]+)\]\]/g, '<b>$1</b>');
     if (i === 0) { html += `<section class="page cover" id="p01">${content.replace('<branch>', branch)}</section>`; continue; }
     html += `<section class="page" id="p${number}"><div class="inner"><span><b>EISC</b><i>/</i>${name}</span><span class="tag">${tag}</span></div><div class="body">${content}</div>
       ${sources ? `<div class="sources"><b>READ MORE</b>${sources.split(';').map(item => `<span>${item.trim()}</span>`).join('')}</div>` : ''}

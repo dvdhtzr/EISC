@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { chownSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, chownSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -47,15 +47,16 @@ export async function prepare(results) {
   const work = mkdtempSync(join(tmpdir(), 'eisc-guides-'));
   const data = join(work, 'pg', 'data');
   mkdirSync(join(work, 'pg'));
+  const owner = root ? ['-u', '-g'].map(kind => Number(run('id', [kind, 'postgres']))) : [];
   if (root) {
-    spawnSync('chmod', ['711', work]);
-    chownSync(join(work, 'pg'), Number(run('id', ['-u', 'postgres'])), Number(run('id', ['-g', 'postgres'])));
+    chmodSync(work, 0o711);
+    chownSync(join(work, 'pg'), ...owner);
   }
   const password = randomBytes(18).toString('hex');
   const port = await freePort();
   const passwordFile = join(work, 'pg', 'pw');
   writeFileSync(passwordFile, password);
-  if (root) spawnSync('chown', ['postgres', passwordFile]);
+  if (root) chownSync(passwordFile, ...owner);
 
   const stop = () => {
     spawnSync(...(root ? ['runuser', ['-u', 'postgres', '--', join(bin, 'pg_ctl'), '-D', data, '-m', 'immediate', '-w', 'stop']]
