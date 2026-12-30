@@ -9,11 +9,8 @@ const string Usage = """
           Without --allow-model-calls no model is contacted: the prompts are written instead.
     score --run FOLDER [--human-review FILE]
           Scores a finished run, with the file downloaded from its review page if you have one.
-    reread --model NAME --output FOLDER --allow-model-calls [--run FOLDER] [--port 11434] [--timeout 180]
-          Asks the model whether the records support each sentence labeled by hand,
-          and each sentence of a finished run if you name one.
-    readers --model NAME --output FOLDER --allow-model-calls [--labeled SUITE,SUITE] [--runs FOLDER,FOLDER]
-          Compares several ways of rereading on labeled sentences and finished runs.
+    reread --model NAME --output FOLDER --allow-model-calls [--labeled SUITE,SUITE] [--runs FOLDER,FOLDER]
+          Has the model reread labeled sentences and the drafts of finished runs, one sentence at a time.
     checks [--suite fresh|fresh-2]
           Measures the checks on sentences labeled by hand. Contacts no model.
     """;
@@ -25,7 +22,6 @@ try
         "run" => await RunAsync(),
         "score" => await ScoreAsync(),
         "reread" => await RereadAsync(),
-        "readers" => await ReadersAsync(),
         "checks" => Checks(Option("--suite") ?? TrialSuite.Fresh2),
         _ => Fail(Usage)
     };
@@ -102,34 +98,6 @@ async Task<int> RereadAsync()
 {
     var name = Required("--model");
     var output = NewFolder();
-    var items = Rereading.Labeled();
-    if (Option("--run") is { } folder)
-    {
-        var run = JsonSerializer.Deserialize<TrialRun>(
-            await File.ReadAllTextAsync(Path.Combine(folder, "run.json")), Trial.Json)!;
-        items = [.. items, .. Rereading.Drafted(run)];
-    }
-    if (!args.Contains("--allow-model-calls"))
-    {
-        Console.WriteLine($"AI is OFF. {items.Count} sentences are ready and no model was contacted.");
-        return 0;
-    }
-
-    using var stop = new CancellationTokenSource();
-    Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
-    using var model = Connect();
-    var answers = await Rereading.RunAsync(model, name, items, Console.WriteLine, stop.Token);
-    var summary = Rereading.Summary(name, answers);
-    await File.WriteAllTextAsync(Path.Combine(output, "reread.json"), JsonSerializer.Serialize(answers, Trial.Json));
-    await File.WriteAllTextAsync(Path.Combine(output, "summary.txt"), summary);
-    Console.Write(summary);
-    return stop.IsCancellationRequested ? 1 : 0;
-}
-
-async Task<int> ReadersAsync()
-{
-    var name = Required("--model");
-    var output = NewFolder();
     var items = new List<RereadItem>();
     if (Option("--labeled") is { } suites) items.AddRange(Rereading.Labeled(suites.Split(',')));
     foreach (var folder in Option("--runs")?.Split(',') ?? [])
@@ -145,9 +113,9 @@ async Task<int> ReadersAsync()
     using var stop = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
     using var model = Connect();
-    var results = await Readers.RunAsync(model, name, items, Console.WriteLine, stop.Token);
-    var summary = Readers.Summary(name, results);
-    await File.WriteAllTextAsync(Path.Combine(output, "readers.json"), JsonSerializer.Serialize(results, Trial.Json));
+    var results = await SecondReader.RunAsync(model, name, items, Console.WriteLine, stop.Token);
+    var summary = SecondReader.Summary(name, results);
+    await File.WriteAllTextAsync(Path.Combine(output, "reread.json"), JsonSerializer.Serialize(results, Trial.Json));
     await File.WriteAllTextAsync(Path.Combine(output, "summary.txt"), summary);
     Console.Write(summary);
     return stop.IsCancellationRequested ? 1 : 0;

@@ -60,7 +60,8 @@ runs the safety checks on those, with no model.
 of its case, and asks whether the records support it. The model isn't told who
 wrote the sentence or how it was labeled. It reads the 237 sentences labeled by
 hand and, with `--run`, the sentences of a finished run. No answer counts as an
-objection. The prompt, `rereading.v1.md`, was written before the first reading.
+objection. The prompt was written before the first reading.
+It is now one of the three questions of the second reader below.
 
 ## Safety limits
 
