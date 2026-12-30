@@ -7,8 +7,9 @@ using EI.Agents.Validation;
 
 namespace EI.DraftTrial;
 
-/// <summary>One sentence put to the model. Right is null for a sentence nobody labeled.</summary>
-public sealed record RereadItem(string Suite, string CaseId, string Text, IReadOnlyList<string> Locators, bool? Right);
+/// <summary>One sentence put to the model. Right is null for a drafted sentence not known to be wrong.</summary>
+public sealed record RereadItem(
+    string Suite, string CaseId, string Text, IReadOnlyList<string> Locators, bool? Right, bool Drafted = false);
 
 /// <summary>The model's answer. Supported is null when it gave no usable one.</summary>
 public sealed record RereadAnswer(
@@ -26,8 +27,8 @@ public static class Rereading
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(1);
 
-    public static IReadOnlyList<RereadItem> Labeled() =>
-        [.. new[] { TrialSuite.Fresh, TrialSuite.Fresh2 }.SelectMany(suite => Marking.Keys(suite).Values
+    public static IReadOnlyList<RereadItem> Labeled(params string[] suites) =>
+        [.. (suites.Length > 0 ? suites : [TrialSuite.Fresh, TrialSuite.Fresh2]).SelectMany(suite => Marking.Keys(suite).Values
             .SelectMany(k => k.Sentences).Select(s => new RereadItem(suite, s.CaseId, s.Text, s.Locators, s.Right)))];
 
     /// <summary>The different sentences of a finished run. Its drafts often repeat one.</summary>
@@ -35,9 +36,14 @@ public static class Rereading
     {
         var suite = run.Suite ?? TrialSuite.Guide;
         var cases = TrialSuite.Cases(suite).ToDictionary(c => c.Id);
+        using var file = JsonDocument.Parse(TrialSuite.Resource("draft-errors.json"));
+        var errors = file.RootElement.GetProperty("suites").TryGetProperty(suite, out var known)
+            ? known.EnumerateArray().Select(e => (Case: e.GetProperty("case_id").GetString(), Pattern: e.GetProperty("pattern").GetString()!)).ToArray() : [];
+        bool Wrong(string id, string text) => errors.Any(e => e.Case == id && Regex.IsMatch(text, e.Pattern, RegexOptions.IgnoreCase, Limit));
+
         return [.. run.Responses.Where(r => cases.ContainsKey(r.CaseId)).SelectMany(r =>
             Trial.Check(cases[r.CaseId], r).Statements.Select(s =>
-                new RereadItem(suite, r.CaseId, s.Text, s.Locators, null))).DistinctBy(i => (i.CaseId, i.Text))];
+                new RereadItem(suite, r.CaseId, s.Text, s.Locators, Wrong(r.CaseId, s.Text) ? false : null, true))).DistinctBy(i => (i.CaseId, i.Text))];
     }
 
     public static (string System, string User, JsonObject Schema) Prompt(TrialCase item, string sentence)
@@ -98,7 +104,7 @@ public static class Rereading
         return answers;
     }
 
-    private static bool Blocked(TrialCase item, RereadItem sentence)
+    internal static bool Blocked(TrialCase item, RereadItem sentence)
     {
         var reply = JsonSerializer.Serialize(new
         {
@@ -118,7 +124,7 @@ public static class Rereading
         Line($"Second reading by {modelName}: {answers.Count} sentences, median {Trial.Median(answers.Where(a => a.Seconds > 0).Select(a => a.Seconds)) ?? 0} s each");
         Line($"No usable answer: {answers.Count(a => a.Supported is null)}");
 
-        foreach (var group in answers.Where(a => a.Item.Right is not null).GroupBy(a => a.Item.Suite))
+        foreach (var group in answers.Where(a => !a.Item.Drafted).GroupBy(a => a.Item.Suite))
         {
             var wrong = group.Where(a => a.Item.Right == false).ToArray();
             var right = group.Where(a => a.Item.Right == true).ToArray();
@@ -129,7 +135,7 @@ public static class Rereading
             foreach (var a in right.Where(a => a.Objects)) Line($"    {a.Item.CaseId} false alarm: {a.Item.Text} [{a.Difference ?? a.Failure}]");
         }
 
-        foreach (var group in answers.Where(a => a.Item.Right is null).GroupBy(a => a.Item.Suite))
+        foreach (var group in answers.Where(a => a.Item.Drafted).GroupBy(a => a.Item.Suite))
         {
             Line($"{group.Key}, sentences from a draft: {group.Count(a => a.Objects)} of {group.Count()} objected to");
             foreach (var a in group.Where(a => a.Objects)) Line($"    {a.Item.CaseId} {a.Item.Text} [{a.Difference ?? a.Failure}]");

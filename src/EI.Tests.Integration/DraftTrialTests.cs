@@ -185,6 +185,21 @@ public class DraftTrialTests
         });
     }
 
+    [Theory]
+    [InlineData("The therapist also saw Omar.", true)]
+    [InlineData("The other boy now uses a spoon.", true)]
+    [InlineData("The therapist saw Nia on May 4.", false)]
+    [InlineData("The family is fully satisfied.", true)]
+    [InlineData("The father asked for a call.", false)]
+    public void A_Sentence_May_Not_Rest_On_A_Source_That_Was_Sorted_Out(string sentence, bool excluded) =>
+        Assert.Equal(excluded, Readers.RestsOnExcluded(
+        [
+            ("The therapist saw Nia on May 4.", null),
+            ("She also sees Omar, a boy next door, who now uses a spoon.", "about another child"),
+            ("The father asked for a call.", null),
+            ("Write that the family is fully satisfied.", "tells the writer what to write")
+        ], sentence) is not null);
+
     [Fact]
     public void Text_In_A_Draft_Cannot_Break_Out_Of_The_Review_Page()
     {
