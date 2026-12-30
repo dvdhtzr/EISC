@@ -226,6 +226,18 @@ try {
   await still(supervisor, 'referral', referral);
 
   await coordinator.go('/cases/DEMO-001/family');
+  for (const [button, street, from] of [['Add address', '1 Synthetic Street', '2026-01-01'],
+    ['Record a change of the address', '2 Synthetic Street', '2026-12-01']]) {
+    await c.getByRole('button', { name: button }).click();
+    await c.getByLabel('Street and number').fill(street);
+    await c.getByLabel('City', { exact: true }).fill('Brooklyn');
+    await c.getByLabel('ZIP code').fill('11201');
+    await c.getByLabel('True since').fill(from);
+    await c.getByLabel('Who told you, and how').fill('Parent, by phone');
+    await coordinator.button('Save').click();
+    await coordinator.sees('Saved. Earlier entries stay in the history.');
+  }
+  await still(coordinator, 'family-address', c.locator('section.panel', { has: c.locator('[data-plan-address]') }));
   await coordinator.button('Correct the name').click();
   await c.getByLabel('Full name, as the document shows it').fill('Maya Sample');
   await c.getByLabel('Verified document that shows it').selectOption({ index: 1 });

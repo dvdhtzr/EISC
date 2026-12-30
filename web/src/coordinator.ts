@@ -96,6 +96,8 @@ export interface CaseSnapshot {
     packetDueDate: string | null;
     followupAssignable: boolean;
   } | null;
+  // Whether the family moved after the latest plan was signed.
+  planAddress?: 'same' | 'different' | 'unknown' | null;
   referralRouting?: {
     status: 'ordinary_referral' | 'late_referral_review_required'
       | 'late_eligibility_review_required' | 'age_boundary_review_required'

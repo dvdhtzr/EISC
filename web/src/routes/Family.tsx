@@ -7,6 +7,9 @@ import { originalName, requestStatus } from '../documents';
 import { correctionStatus } from '../family';
 import type { FamilyRecord, NameCorrection } from '../family';
 import { NameDecisionForm, NameForm } from '../FamilyForms';
+import { FamilyRecordForm } from '../FamilyRecordForm';
+import type { FamilyEdit } from '../FamilyRecordForm';
+import { FamilyRecordPanels } from '../FamilyRecordPanels';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -26,9 +29,11 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const pages = `/cases/${encodeURIComponent(caseId)}`;
   const [data, setData] = useState<FamilyRecord | null>(null);
   const [correcting, setCorrecting] = useState(false);
+  const [editing, setEditing] = useState<FamilyEdit | null>(null);
   const { busy, error, notice, setError, clear, run, save } = useCaseSaves<FamilyRecord>(root, session, onSessionExpired, saved => {
     setData(saved);
     setCorrecting(false);
+    setEditing(null);
   });
 
   const load = useCallback(async () => {
@@ -62,7 +67,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       description={`Born ${data.birthDate ?? 'unknown'}. EI number ${data.eiNumber ?? 'unknown'}.`}
       actions={<div className="action-row">
         {data.canPropose && !pending &&
-          <button className="primary-button" disabled={busy} onClick={() => { clear(); setCorrecting(true); }}>Correct the name</button>}
+          <button className="primary-button" disabled={busy} onClick={() => { clear(); setEditing(null); setCorrecting(true); }}>Correct the name</button>}
         <Link className="secondary-button" to={`${pages}/documents`}>Documents</Link>
       </div>} />
 
@@ -73,6 +78,17 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     {correcting && <NameForm record={data} busy={busy} onCancel={() => setCorrecting(false)}
       onSubmit={fields => save('/family/names', fields, id => ({ id, ...fields }),
         'The correction was sent. The name changes when a supervisor approves it.')} />}
+
+    {editing && <FamilyRecordForm key={`${editing.kind}:${editing.change}:${editing.entry?.id ?? 'new'}`} edit={editing} today={data.today}
+      busy={busy} onCancel={() => setEditing(null)}
+      onSubmit={fields => save('/family/records', { ...fields }, id => ({ id, ...fields }), 'Saved. Earlier entries stay in the history.')} />}
+
+    <FamilyRecordPanels record={data} busy={busy} onEdit={edit => {
+      clear();
+      setCorrecting(false);
+      setEditing(edit);
+      window.scrollTo({ top: 0 });
+    }} />
 
     <Panel title="Name corrections">
       {data.corrections.length === 0 && <EmptyState message="The name was never corrected." />}

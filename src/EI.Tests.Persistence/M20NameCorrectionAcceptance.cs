@@ -101,6 +101,8 @@ internal static partial class Program
                 await host.ExpectAsync(HttpStatusCode.OK, coordinator, names, Proposal(correction, " Noa   Newname ", certificate), "Not proposed");
             await host.ConflictAsync("name_save_reused", coordinator, names, Proposal(correction, "Noa Other", certificate));
             await host.ConflictAsync("name_pending", coordinator, names, Proposal(NewId(), "Noa Other", certificate));
+            Check((await Read(coordinator, family)).GetProperty("canPropose").GetBoolean() &&
+                !(await Read(reviewer, family)).GetProperty("canPropose").GetBoolean(), "The page offers the correction to the wrong person.");
             Check((await Read(coordinator, family)).GetProperty("childName").GetString() == oldName &&
                 (await Correction(correction)).GetProperty("newName").GetString() == newName, "A proposal already changed the name.");
             Check((await Read(second, "/api/workspace/documents/cases")).GetProperty("cases").EnumerateArray().Single()

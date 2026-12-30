@@ -94,6 +94,9 @@ const reasons: Record<string, string> = {
   referral_identity_conflict:
     'The identity conflicts with another record, so this referral cannot be admitted. Put it on hold and find out which record is wrong.',
   name_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  family_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  family_changed: 'Somebody changed this entry since you opened the page. Reload the page, then try again.',
+  family_date_order: 'This date is before the start of an earlier entry. Check the date, or correct the earlier entry.',
   name_pending: 'Another correction of this name is waiting for a supervisor. Reload the page to see it.',
   name_document_unverified: 'This document is not verified. A supervisor must verify it under Documents first.',
   name_decided: 'Somebody already decided on this correction. Reload the page to see the decision.',
