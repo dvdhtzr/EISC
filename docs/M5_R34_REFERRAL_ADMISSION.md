@@ -1,5 +1,7 @@
 # M5-R3.4A - Verified referral admission and original clocks
 
+Since M20, staff do this [in the browser](M20_REFERRALS.md), under the same rules.
+
 Prepared, not yet qualified. Original brief pages 3-5 and 20; R3.4 A01-A10.
 
 A verified referral admission atomically creates the case, its three initial

@@ -169,6 +169,7 @@ internal static partial class Program
             await VerifyM19DocumentsAsync(admin, password);
             await VerifyM19EvidenceAsync(admin, password);
             await VerifyM19DecisionMakersAsync(admin, password);
+            await VerifyM20ReferralsAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -208,6 +209,12 @@ internal static partial class Program
         {
             await VerifyM19EvidenceAsync(admin, password);
             await VerifyM19DecisionMakersAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--referrals-only" }))
+        {
+            await VerifyM20ReferralsAsync(admin, password);
             return;
         }
 
@@ -391,6 +398,7 @@ internal static partial class Program
         await VerifyM19DocumentsAsync(admin, password);
         await VerifyM19EvidenceAsync(admin, password);
         await VerifyM19DecisionMakersAsync(admin, password);
+        await VerifyM20ReferralsAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,

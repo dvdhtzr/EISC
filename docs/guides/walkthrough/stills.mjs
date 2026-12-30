@@ -207,6 +207,24 @@ try {
   await authority.getByLabel('What you checked').fill('The record names the parent and is signed');
   await still(supervisor, 'decision-maker', authority);
 
+  await coordinator.go('/referrals');
+  await coordinator.button('Enter a referral').click();
+  await c.getByLabel('Referral document').setInputFiles({ name: 'referral.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7\nSynthetic referral') });
+  await c.getByLabel("Child's name").fill('Rowan Example');
+  await c.getByLabel('Referral date').fill('2026-12-01');
+  await c.getByLabel('Birth date').fill('2025-02-14');
+  await c.getByLabel('EI number').fill('SYNTHETIC-2041');
+  await coordinator.button('Save referral').click();
+  await coordinator.sees('The referral was saved.');
+  await supervisor.go('/referrals');
+  const referral = v.locator('[data-referral]');
+  await Promise.all([v.waitForEvent('download'), referral.getByRole('button', { name: /^Open original/ }).click()]);
+  await referral.getByLabel('Your decision').selectOption('verified');
+  await referral.getByLabel('First coordinator').selectOption('OSC-001');
+  await referral.getByLabel('What you compared').fill('Name, birth date and number match the document');
+  await still(supervisor, 'referral', referral);
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');

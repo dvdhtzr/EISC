@@ -83,6 +83,18 @@ const reasons: Record<string, string> = {
   person_not_found: 'EISC knows no verified person with exactly this name. Check the spelling in the document.',
   person_ambiguous: 'Several people have this name. Enter the person ID as well.',
   authority_document_person: 'This document does not name the person yet. Use "Name a person from a document" first.',
+  referral_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  referral_changed: 'The referral or a similar record changed since you opened this page. Reload it, then decide again.',
+  referral_not_opened: 'Open the original first, then decide.',
+  referral_admitted: 'This referral was already admitted. Reload the page to see the case.',
+  referral_already_verified: 'This referral is already verified. Put it on hold first if something must change.',
+  referral_undecided_match:
+    'Another referral has the same EI number and no decision yet. Put the wrong one on hold first.',
+  referral_match_undecided: 'Say for each child with the same name and birth date whether it is this child.',
+  referral_identity_conflict:
+    'The identity conflicts with another record, so this referral cannot be admitted. Put it on hold and find out which record is wrong.',
+  referral_policy_missing:
+    'Not admitted. An approved policy value is missing for one of the four intake deadlines. A supervisor can propose it under Policy values.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

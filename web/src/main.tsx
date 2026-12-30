@@ -10,6 +10,7 @@ import Accounts from './routes/Accounts';
 import Documents from './routes/Documents';
 import Evidence from './routes/Evidence';
 import PolicyValues from './routes/PolicyValues';
+import Referrals from './routes/Referrals';
 import CaseAccess from './routes/CaseAccess';
 import CaseSupervision from './routes/CaseSupervision';
 import CaseClosing from './routes/CaseClosing';
@@ -27,6 +28,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<App />}>
           <Route index element={<Navigate to="/queue" replace />} />
           <Route path="queue" element={<RoleQueue />} />
+          <Route path="referrals" element={<Referrals />} />
           <Route path="coverage" element={<Coverage />} />
           <Route path="delegated-reports" element={<DelegatedReview />} />
           <Route path="cases/:caseId/delegated-reports" element={<DelegatedReview />} />

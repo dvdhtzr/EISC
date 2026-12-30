@@ -52,7 +52,7 @@ public sealed partial class ScopedEventRepository
         }
         catch (InvalidOperationException failure)
             when (failure.Message==
-                "Exactly one applicable policy identity required.")
+                ApplicablePolicyRequired)
         {
             // Missing or ambiguous policy is explicit.
             // No implicit fallback policy.
