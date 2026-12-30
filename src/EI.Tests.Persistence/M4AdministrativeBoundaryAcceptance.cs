@@ -48,7 +48,7 @@ internal static partial class Program
             "/admin/features/ai";
 
         var auditBody =
-            new AuditPacketBody("DEMO-001");
+            new AuditPacketBody("DEMO-001", "payer_audit", "Synthetic payer");
 
         var noScope = await ApiPostAsync(
             supervisor, auditPath, auditBody,
@@ -105,7 +105,7 @@ internal static partial class Program
             (
                 Response: await ApiPostAsync(
                     supervisor, auditPath,
-                    new AuditPacketBody("M3-CASE"),
+                    new AuditPacketBody("M3-CASE", "payer_audit", "Synthetic payer"),
                     "M4-BOUNDARY-PROBE", "0"),
                 Status: 403
             ),

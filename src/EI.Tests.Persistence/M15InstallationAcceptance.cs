@@ -154,7 +154,8 @@ internal static partial class Program
                     "--BrowserAuth:Enabled=true",
                     "--BrowserAuth:Origin=" + (demo ? $"http://127.0.0.1:{port}" : origin),
                     "--BrowserAuth:KeyPath=" + keyPath,
-                    "--BrowserAuth:DataMode=" + dataMode
+                    "--BrowserAuth:DataMode=" + dataMode,
+                    "--Blobs:RootPath=" + Path.Combine(directory, "blobs")
                 ]);
 
             async Task<bool> Starts(bool demo, string dataMode, string? connection = null)
@@ -227,6 +228,7 @@ internal static partial class Program
                 ["GET /api/workspace/evaluation/cases"] = "evaluator",
                 ["GET /api/workspace/supervision/queue"] = "supervisor",
                 ["GET /api/workspace/billing/reviews"] = "supervisor",
+                ["GET /api/workspace/exports/cases"] = "supervisor",
                 ["GET /api/workspace/billing/lines"] = "biller",
                 ["GET /api/admin/accounts"] = "admin",
                 ["GET /api/admin/history"] = "admin",

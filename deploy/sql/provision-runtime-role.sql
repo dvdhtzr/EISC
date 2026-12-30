@@ -465,6 +465,12 @@ TO eisc_runtime;
 GRANT EXECUTE ON FUNCTION eisc_billing_review_record(text,text,text,text,text,jsonb,text,text)
 TO eisc_runtime;
 
+-- M18: an assigned supervisor exports one case. The functions check the
+-- supervisor and read tables that stay closed to the web service itself.
+GRANT EXECUTE ON FUNCTION eisc_case_export_authorize(text,text),
+    eisc_case_export_records(text,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

@@ -988,3 +988,34 @@ input[type="checkbox"], input[type="radio"] {
   user-select: all;
 }
 .setup-key small { color: var(--muted); }
+
+/* Reviewer export */
+.export-hash, .export-record summary, .export-record dd {
+  overflow-wrap: anywhere;
+}
+
+.export-record dl > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: .25rem 1rem;
+  padding: .3rem 0;
+}
+
+.export-record dt {
+  font-weight: 600;
+}
+
+.export-record dd {
+  margin: 0;
+}
+
+.export-record pre {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  .export-record dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -75,6 +75,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 ## Working on it
 
 - Specification: [`docs/spec.md`](docs/spec.md). Its deployment sections predate the native Windows rewrite.
+- Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
 - AI drafting trial on invented cases: [`docs/M17_DRAFTING_TRIAL.md`](docs/M17_DRAFTING_TRIAL.md).
 - Milestone history and acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
 - Current plan, M9-M16: [`docs/POST_M8_PRODUCT_ROADMAP.md`](docs/POST_M8_PRODUCT_ROADMAP.md).
@@ -217,8 +218,9 @@ These are recorded here rather than resolved by assumption:
   closing commit's CI run (`8fbfd45`). It has passed on `main` since `6aee52b`. The
   roadmap's required `air-gap` and `compose-config` jobs no longer exist.
 - **M7 and M8 scope.** The roadmap's original criteria include an indexed PDF export, a
-  signed release archive and encrypted backups. The scorecards and scripts describe JSONL
-  with a manifest, an unsigned ZIP with checksums, and plain database and blob backups.
+  signed release archive and encrypted backups. The [reviewer export](docs/M18_REVIEWER_EXPORT.md)
+  has a data file and a manifest but no PDF yet. The scorecards and scripts describe
+  an unsigned ZIP with checksums, and plain database and blob backups.
 - **Windows migration.** [WINDOWS_NATIVE_REWRITE_PLAN.md](docs/WINDOWS_NATIVE_REWRITE_PLAN.md)
   is headed "implementation not started" but ends by calling the native path
   release-ready. [WINDOWS_ONLY_PLATFORM_MIGRATION.md](docs/WINDOWS_ONLY_PLATFORM_MIGRATION.md)

@@ -218,8 +218,9 @@ internal static partial class Program
         try
         {
             var blobs = new WindowsFileBlobStore(root);
-            var export = await new AuditExportWriter(Connection("eisc_m2_probe", password), blobs)
-                .WriteAsync(Agency, "OSC-001", CaseId, "M14-EXPORT", DateTimeOffset.UtcNow, CancellationToken.None);
+            var export = await new AuditExportService(Connection("eisc_m2_probe", password), blobs)
+                .WriteAsync(new(Agency, "OSC-001", CaseId, "M14-EXPORT", "internal_review",
+                    "Synthetic billing lead"), CancellationToken.None);
             var text = string.Concat(Directory.GetFiles(root, "*", SearchOption.AllDirectories)
                 .Select(File.ReadAllText));
             Check(!export.Released && text.Contains("\"DEMO-LINE-003\"", StringComparison.Ordinal) &&

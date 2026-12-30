@@ -162,12 +162,17 @@ internal static partial class Program
                 await VerifyBlobsAsync(admin);
             await VerifyRepositoryAsync(admin, password);
             await VerifyT02Async(admin);
-            await VerifyM7NativeExportAsync(admin);
             await VerifyM7ExportWriterAsync(admin, password);
             await VerifyM9DemoModeAsync(admin, password);
             await VerifyM10AccountAdministrationAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--audit-export-only" }))
+        {
+            await VerifyM7ExportWriterAsync(admin, password);
             return;
         }
 

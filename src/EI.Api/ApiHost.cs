@@ -197,7 +197,7 @@ public static class ApiHost
 
         var auditExports = blobStore is null
             ? null
-            : new AuditExportWriter(connectionString, blobStore);
+            : new AuditExportService(connectionString, blobStore);
 
         var revenue = new ScopedRevenueRepository(
             connectionString, agency);
@@ -247,7 +247,8 @@ public static class ApiHost
             .Install(app);
 
         BrowserAuthenticationEndpoints.EnableIfConfigured(
-            app, configuration, connectionString, agency, dataMode);
+            app, configuration, connectionString, agency, dataMode,
+            auditExports);
 
         app.MapGet("/health", () => Results.Ok(new
         {
@@ -884,11 +885,12 @@ public static class ApiHost
                                 auditExports is not null)
                             {
                                 var exported = await auditExports.WriteAsync(
-                                    context.AgencyId,
-                                    context.ActorId,
-                                    body.CaseId,
-                                    write.IdempotencyKey,
-                                    result.KnownAt,
+                                    new(context.AgencyId,
+                                        context.ActorId,
+                                        body.CaseId,
+                                        write.IdempotencyKey,
+                                        body.Purpose,
+                                        body.Recipient),
                                     http.RequestAborted);
                                 return Results.Json(exported, statusCode: 200);
                             }

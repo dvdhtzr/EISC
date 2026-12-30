@@ -1,6 +1,6 @@
 # Case assignment administration
 
-`/admin/assignments` lets an administrator grant and end the seven case
+`/admin/assignments` lets an administrator grant and end the eight case
 assignments that closing, evaluating, supervising and billing a case need. Before this page they could only be set
 in the database.
 
@@ -13,6 +13,7 @@ in the database.
 | `evaluation` | an evaluator who is not the coordinator's own person | see the case in the evaluation queue and work on its evaluation (added after M16) |
 | `billing` | a biller who is not the coordinator's own person | [calculate and record the case's claims](M14_BILLING_SLICE.md) (added by M14) |
 | `billing_review` | an independent supervisor | [confirm activity, approve claims and payments](M14_BILLING_SLICE.md) (added by M14) |
+| `audit_export` | an independent supervisor | [prepare, open and download reviewer exports](M18_REVIEWER_EXPORT.md) (added by M18) |
 
 ## Rules
 
@@ -23,7 +24,8 @@ in the database.
   coordinate, even through a second account of the same person.
 - A reviewer cannot be the coordinator's own person or hold a coordinator
   assignment on the case.
-- Granting needs an open case. An assignment lasts until it is ended.
+- Granting needs an open case, except for `audit_export`, because reviews often come
+  after a case is closed. An assignment lasts until it is ended.
 - No other scope or role can be granted or ended here.
 - Every read, grant and end is in the audit history. The administrator is
   recorded as the approver.
@@ -52,7 +54,7 @@ accounts or change roles.
 
 ## Upgrade
 
-Apply migrations up to `20261230100000_EvaluationCaseAccess`, then rerun
+Apply migrations up to `20261230120000_ReviewerExport`, then rerun
 `deploy/sql/provision-runtime-role.sql`.
 
 Acceptance: `M5_CASE_ACCESS_ADMINISTRATION_PASS` (`--referral-clock-only`) and

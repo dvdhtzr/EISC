@@ -78,7 +78,8 @@ internal static class BrowserAuthenticationEndpoints
         IConfiguration configuration,
         string connectionString,
         string agency,
-        string dataMode)
+        string dataMode,
+        AuditExportService? auditExports = null)
     {
         if (!configuration.GetValue<bool>(
             "BrowserAuth:Enabled"))
@@ -160,6 +161,8 @@ internal static class BrowserAuthenticationEndpoints
         SupervisionBrowserEndpoints.Install(app,browserContexts,supervision);
 
         CaseAccessEndpoints.Install(app,browserContexts,recovery);
+
+        AuditExportBrowserEndpoints.Install(app,browserContexts,auditExports);
 
         AccountAdministrationEndpoints.Install(app,browserContexts,recovery);
 
