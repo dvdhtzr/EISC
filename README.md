@@ -219,7 +219,8 @@ These are recorded here rather than resolved by assumption:
   roadmap's required `air-gap` and `compose-config` jobs no longer exist.
 - **M7 and M8 scope.** The roadmap's original criteria include an indexed PDF export, a
   signed release archive and encrypted backups. The [reviewer export](docs/M18_REVIEWER_EXPORT.md)
-  has a data file and a manifest but no PDF yet. The scorecards and scripts describe an unsigned ZIP with checksums, and plain database and blob backups.
+  has a data file and a manifest but no PDF yet. The scorecards and scripts describe
+  an unsigned ZIP with checksums, and plain database and blob backups.
 - **Windows migration.** [WINDOWS_NATIVE_REWRITE_PLAN.md](docs/WINDOWS_NATIVE_REWRITE_PLAN.md)
   is headed "implementation not started" but ends by calling the native path
   release-ready. [WINDOWS_ONLY_PLATFORM_MIGRATION.md](docs/WINDOWS_ONLY_PLATFORM_MIGRATION.md)
