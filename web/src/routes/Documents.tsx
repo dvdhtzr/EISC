@@ -78,6 +78,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     <PageHeading eyebrow={data.caseId} title={`Documents of ${data.childName}`}
       description="File what arrived and ask for what is missing. A supervisor decides what each document is."
       actions={data.isOpen && <div className="action-row">
+        <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/family`}>Child and family</Link>
         {session.roles.includes('supervisor') &&
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/evidence`}>Evidence</Link>}
         <button className="primary-button" disabled={busy} onClick={() => show({ form: 'file', request: null })}>File a document</button>

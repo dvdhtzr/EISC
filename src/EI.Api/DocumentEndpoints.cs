@@ -151,6 +151,16 @@ internal static class DocumentEndpoints
             (HttpContext http, string caseId, string area, string subject, EvidenceDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecideEvidenceAsync(identity, caseId, area, subject, body, ct))));
 
+        app.MapGet(Case + "/family", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadFamilyAsync(identity, caseId, ct))));
+
+        app.MapPost(Case + "/family/names", (HttpContext http, string caseId, NameCorrection body) =>
+            Run(http, true, (identity, ct) => Json(repository.ProposeNameAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/family/names/{correctionId}/reviews",
+            (HttpContext http, string caseId, string correctionId, NameDecision body) =>
+                Run(http, true, (identity, ct) => Json(repository.DecideNameAsync(identity, caseId, correctionId, body, ct))));
+
         app.MapGet(Referrals, (Delegate)((HttpContext http) =>
             Run(http, false, (identity, ct) => Json(repository.ReadReferralsAsync(identity, ct)))));
 

@@ -44,6 +44,8 @@ public static class CaseExportSections
             ["document_request_step"] = "document_request_step",
             ["browser_evidence_review"] = "browser_evidence_review",
             ["document_person"] = "document_person",
+            ["name_correction"] = "child_name_correction",
+            ["name_correction_review"] = "child_name_correction_review",
             ["evaluation_followup"] = "evaluation_followup_assignment",
             ["evaluation_followup_completion"] = "evaluation_followup_completion",
             ["evaluation_packet_requirement"] = "mde_packet_applicability",

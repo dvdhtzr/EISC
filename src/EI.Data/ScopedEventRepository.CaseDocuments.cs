@@ -36,7 +36,8 @@ public sealed partial class ScopedEventRepository
         "evidence_correction_ineligible", "evidence_receipt_mismatch", "evidence_receipt_used", "evidence_signing_policy",
         "evidence_consent_scope", "person_not_found", "person_ambiguous", "authority_document_person",
         "referral_save_reused", "referral_changed", "referral_not_opened", "referral_admitted", "referral_already_verified",
-        "referral_undecided_match", "referral_match_undecided", "referral_identity_conflict"
+        "referral_undecided_match", "referral_match_undecided", "referral_identity_conflict",
+        "name_save_reused", "name_pending", "name_document_unverified", "name_decided", "name_changed", "name_of_another_child"
     ];
 
     public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>

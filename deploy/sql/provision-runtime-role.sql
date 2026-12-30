@@ -513,6 +513,11 @@ GRANT EXECUTE ON FUNCTION eisc_referral_entry_list(text),
     eisc_referral_entry_decide(text,text,text,text,text,text,text,text[],text),
     eisc_referral_entry_evidence(text,text)
 TO eisc_runtime;
+REVOKE ALL ON child_name_correction,child_name_correction_review FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_family_read(text,text),
+    eisc_family_name_propose(text,text,text,text,text,text),
+    eisc_family_name_decide(text,text,text,text,text,text)
+TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any

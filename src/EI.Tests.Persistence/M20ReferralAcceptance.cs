@@ -151,6 +151,11 @@ internal static partial class Program
             await host.ExpectAsync(HttpStatusCode.OK, coordinator, $"/api/workspace/cases/{caseId}/documents", null, "The new case does not open");
             await Refused("referral_admitted", reviewer, first, coordinator);
 
+            // A corrected name replaces the typed one on the page.
+            await Execute(admin, $"UPDATE person SET display_name='Rowan Corrected' WHERE id=(SELECT child_id FROM \"case\" WHERE id='{caseId}')");
+            Check((await Find(coordinator, first)).GetProperty("childName").GetString() == "Rowan Corrected", "An admitted referral shows the old name.");
+            await Execute(admin, $"UPDATE person SET display_name='Rowan Synthetic' WHERE id=(SELECT child_id FROM \"case\" WHERE id='{caseId}')");
+
             // The same EI number with another birth date is a conflict. Nobody can verify it.
             var conflicting = await Enter(other, "Rowan Synthetic", "2024-05-16", "M20-EI-100", "2026-10-02");
             await Open(reviewer, conflicting);
