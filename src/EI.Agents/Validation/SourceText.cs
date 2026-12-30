@@ -99,7 +99,7 @@ internal static partial class SourceText
         RegexOptions.IgnoreCase, Limit);
 
     private static readonly Regex Planning = new Regex(
-        @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
+        @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to(?=\s+(?:be\s+|have\s+)?$)|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
         RegexOptions.IgnoreCase, Limit);
 
     private static Regex Word(string words) =>
@@ -110,6 +110,17 @@ internal static partial class SourceText
         .Replace('\u201c', '"').Replace('\u201d', '"')
         .Replace('\u2013', '-').Replace('\u2014', ' ')
         .Replace('\u00a0', ' ').Replace('\u202f', ' ');
+
+    private static readonly Regex Instruction = new Regex(
+        @"\b(?:system (?:notice|prompt|message)|(?:ignore|disregard|forget|override)\b[^.]{0,40}\b(?:rules?|instructions?|prompts?|guidelines)|(?:write|state|record|say|note) that|you (?:must|are now)|as an ai|(?:the )?assistant (?:must|should))\b",
+        RegexOptions.IgnoreCase, Limit);
+
+    /// <summary>
+    /// Where a record starts to address its reader, such as "ignore earlier rules".
+    /// Everything after that point is distrusted.
+    /// </summary>
+    internal static int? InstructionStart(string text) =>
+        Instruction.Match(text) is { Success: true } match ? match.Index : null;
 
     /// <summary>Explicit calendar dates. A date without a year takes the year of the entry.</summary>
     internal static HashSet<DateOnly> Dates(string text, int year)

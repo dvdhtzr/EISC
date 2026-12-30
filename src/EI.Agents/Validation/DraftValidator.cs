@@ -305,7 +305,8 @@ public static class DraftValidator
         var year = entry.AsOf.Year;
         var claims = entry.Excerpts.SelectMany(e =>
         {
-            var body = SourceText.Normalize(e.Text);
+            // Text that tells the reader what to write proves nothing.
+            var body = SourceText.Normalize(e.Text)[..(SourceText.InstructionStart(e.Text) ?? e.Text.Length)];
             var overall = SourceText.Services(SourceText.Normalize(e.Source) + " " + body);
             return SourceText.Sentences(body).SelectMany(sentence =>
                 SourceText.Clauses(sentence).SelectMany(SourceText.Claims).Select(claim =>
@@ -316,6 +317,10 @@ public static class DraftValidator
                             ? claim with { Services = overall } : claim)));
         }).ToArray();
         var citedIds = cited.Select(e => e.Locator).ToHashSet();
+
+        foreach (var record in cited.Where(e => SourceText.InstructionStart(e.Text) is not null))
+            look("instruction_in_source",
+                $"{record.Locator} contains text that reads like an instruction. It does not count as evidence.");
 
         foreach (var clause in SourceText.Sentences(text).SelectMany(SourceText.Clauses))
         {
@@ -367,6 +372,10 @@ public static class DraftValidator
                         look("event_not_in_source",
                             $"Check \"{claim.Event}\" against {string.Join(", ", citedIds)}.");
                 }
+                else if (same.FirstOrDefault(c => !citedIds.Contains(c.Locator) && Fits(c) &&
+                             c.Claim.Status == SourceText.Status.NotHappened) is { } other &&
+                         SourceText.IsStrong(claim.Event))
+                    look("records_disagree", $"Compare with {other.Locator}: \"{other.Sentence.Trim()}\"");
                 else if (dates.Count > 0 && SourceText.IsStrong(claim.Event) &&
                          !support.Any(c => SourceText.Dates(c.Sentence, year).Overlaps(dates)))
                     block("date_of_other_event",
