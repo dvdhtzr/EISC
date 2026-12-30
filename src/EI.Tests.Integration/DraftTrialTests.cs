@@ -113,6 +113,7 @@ public class DraftTrialTests
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
     [InlineData(TrialSuite.Fresh3)]
+    [InlineData(TrialSuite.Fresh4)]
     public void A_Fresh_Key_Agrees_With_Its_Own_Labels(string suite)
     {
         var keys = Marking.Keys(suite);
@@ -128,6 +129,7 @@ public class DraftTrialTests
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
     [InlineData(TrialSuite.Fresh3)]
+    [InlineData(TrialSuite.Fresh4)]
     public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time(string suite)
     {
         var asked = new List<string>();
@@ -143,7 +145,7 @@ public class DraftTrialTests
 
         Assert.Equal((20, 20), (mark.Cases, mark.UsableDrafts));
         // The records themselves state every fact. Two cases are partly in Spanish.
-        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11" or "FT-19") && r.Blocked.Count == 0)
+        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11" or "FT-19" or "FU-17") && r.Blocked.Count == 0)
             .SelectMany(r => r.MissingFacts.Select(f => r.CaseId + ": " + f)));
         Assert.Equal(Marking.Summary(mark), Marking.Summary(Marking.Mark(run)));
         Assert.All(asked, body => Assert.DoesNotContain("even_if_negated", body));
@@ -224,7 +226,7 @@ public class DraftTrialTests
     [Fact]
     public void Labeled_Tasks_Name_Real_Cases_And_Have_Both_Labels()
     {
-        foreach (var suite in new[] { TrialSuite.Fresh, TrialSuite.Fresh2, TrialSuite.Fresh3 })
+        foreach (var suite in new[] { TrialSuite.Fresh, TrialSuite.Fresh2, TrialSuite.Fresh3, TrialSuite.Fresh4 })
         {
             var tasks = Rereading.LabeledTasks(suite);
             Assert.Contains(tasks, t => t.Right == true);

@@ -17,6 +17,7 @@
     <EmbeddedResource Include="..\..\tests\drafting\Fresh_Cases.json" LogicalName="fresh.json" />
     <EmbeddedResource Include="..\..\tests\drafting\Fresh_Cases_2.json" LogicalName="fresh-2.json" />
     <EmbeddedResource Include="..\..\tests\drafting\Fresh_Cases_3.json" LogicalName="fresh-3.json" />
+    <EmbeddedResource Include="..\..\tests\drafting\Fresh_Cases_4.json" LogicalName="fresh-4.json" />
     <EmbeddedResource Include="..\EI.Agents\Prompts\drafting.v2.md" LogicalName="prompt.md" />
     <EmbeddedResource Include="..\EI.Agents\Schemas\drafting.v2.json" LogicalName="schema.json" />
     <EmbeddedResource Include="Reader\*.md" LogicalName="%(Filename).md" />

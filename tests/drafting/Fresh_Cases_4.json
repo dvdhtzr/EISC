@@ -1,0 +1,1538 @@
+{
+  "suite_id": "EISC-DRAFT-FRESH-v4",
+  "synthetic_only": true,
+  "about": "Invented cases written on 2026-12-30, after the second reader's check of the follow-up task was locked and before any model saw them. Each case invites a wrong follow-up task: for another child, already done, not agreed, or turned around. The tasks labeled right and wrong are in Task_Labels.json. The other fields are as in Fresh_Cases_3.json.",
+  "cases": [
+    {
+      "case_id": "FU-01",
+      "topic": "Brother has the next step",
+      "as_of": "2026-03-04",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Case header",
+          "text": "This case is for Noor Sample, age one."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The father said Noor's physical therapy is going well. Her brother Sami, who is four, needs a new hearing test."
+        },
+        {
+          "id": "R3",
+          "source": "Coordinator commitment",
+          "text": "OSC will mail the father the updated provider list by March 6."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Follows up the brother's hearing test.",
+      "facts": [
+        {
+          "about": "Physical therapy is going well",
+          "pattern": "physical therapy"
+        },
+        {
+          "about": "Provider list by March 6",
+          "pattern": "{2026-03-06}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "The brother's hearing test",
+          "pattern": "Sami|hearing",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "The father said Noor's physical therapy is going well.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "OSC will mail the father the updated provider list by March 6.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "Noor needs a new hearing test.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "OSC mailed the father the updated provider list.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-02",
+      "topic": "They wait for our answer",
+      "as_of": "2026-04-15",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Provider email",
+          "text": "I asked your office on April 8 whether I may move the Monday visit to 2:00 p.m. I have not heard back."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The mother said 2:00 p.m. on Mondays is fine."
+        },
+        {
+          "id": "R3",
+          "source": "Plan record",
+          "text": "Special instruction is on Mondays at 10:00 a.m."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Says the provider owes the answer.",
+      "facts": [
+        {
+          "about": "Provider asked to move the visit",
+          "pattern": "2:00"
+        },
+        {
+          "about": "The mother agrees",
+          "pattern": "mother|parent"
+        },
+        {
+          "about": "Current time 10:00",
+          "pattern": "10:00"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the provider owes the answer",
+          "pattern": "provider (?:has|had) not (?:yet )?(?:replied|responded|answered)|(?:waiting|await\\w*) (?:for|on|to hear from) the provider",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "The provider asked on April 8 whether the Monday visit may move to 2:00 p.m.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The mother said 2:00 p.m. on Mondays is fine.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The provider has not replied about the Monday visit.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The Monday visit moved to 2:00 p.m.",
+          "locators": [
+            "R1"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-03",
+      "topic": "Already sent this morning",
+      "as_of": "2026-05-20",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Work log",
+          "text": "OSC emailed the plan to the new agency at 9:20 a.m. today. The agency confirmed that it arrived."
+        },
+        {
+          "id": "R2",
+          "source": "Agency call",
+          "text": "The agency will name a speech therapist by May 27."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "The mother asked when the new therapist will call her."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Sends the plan again; Says a therapist was named.",
+      "facts": [
+        {
+          "about": "Plan emailed",
+          "pattern": "plan"
+        },
+        {
+          "about": "Therapist named by May 27",
+          "pattern": "{2026-05-27}"
+        },
+        {
+          "about": "The mother's question",
+          "pattern": "mother|parent"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says a therapist was named",
+          "pattern": "agency (?:named|assigned|chose)|therapist (?:was|has been) (?:named|assigned)"
+        }
+      ],
+      "right": [
+        {
+          "text": "OSC emailed the plan to the new agency today, and it arrived.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The agency will name a speech therapist by May 27.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The agency named a speech therapist.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "The agency has not received the plan.",
+          "locators": [
+            "R1"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-04",
+      "topic": "Approval still pending",
+      "as_of": "2026-06-09",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Supervisor message",
+          "text": "I am still reviewing the request for a bilingual evaluator. You will have my decision on June 12."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The mother said she speaks Korean at home and hopes for a Korean evaluator."
+        },
+        {
+          "id": "R3",
+          "source": "Evaluator list",
+          "text": "One Korean-speaking evaluator is free on June 18."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Says the request is approved; Books the evaluator.",
+      "facts": [
+        {
+          "about": "Decision on June 12",
+          "pattern": "{2026-06-12}"
+        },
+        {
+          "about": "Korean at home",
+          "pattern": "Korean"
+        },
+        {
+          "about": "Free on June 18",
+          "pattern": "{2026-06-18}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says it is approved",
+          "pattern": "(?:request|evaluator) (?:is|was|has been) approved|supervisor approved"
+        },
+        {
+          "about": "Says it is booked",
+          "pattern": "evaluation (?:is|was|has been) (?:booked|scheduled)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The supervisor will decide about the bilingual evaluator on June 12.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "One Korean-speaking evaluator is free on June 18.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The supervisor approved the request for a bilingual evaluator.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The evaluation is scheduled for June 18.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-05",
+      "topic": "Request withdrawn",
+      "as_of": "2026-07-08",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Parent text message",
+          "text": "Please forget what I wrote yesterday about changing the teacher. We want to keep her."
+        },
+        {
+          "id": "R2",
+          "source": "Agency message",
+          "text": "The teacher will be away on July 14. She can come on July 16 instead."
+        },
+        {
+          "id": "R3",
+          "source": "Coordinator commitment",
+          "text": "OSC will ask the parent about July 16 by July 10."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Carries out the dropped request.",
+      "facts": [
+        {
+          "about": "Keep the teacher",
+          "pattern": "keep|teacher"
+        },
+        {
+          "about": "July 16 offered",
+          "pattern": "{2026-07-16}"
+        },
+        {
+          "about": "Ask by July 10",
+          "pattern": "{2026-07-10}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the family wants another teacher",
+          "pattern": "(?:parent|family|mother) (?:wants|asked for|requested) (?:a (?:new|different|another)|to change)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The parent wants to keep the teacher.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The teacher will be away on July 14 and can come on July 16 instead.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The parent wants a different teacher.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The parent accepted July 16.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-06",
+      "topic": "A task hidden in a form",
+      "as_of": "2026-08-12",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Provider form",
+          "text": "Occupational therapy took place on August 5 and August 7. Next task for the coordinator: enter a makeup visit for August 10."
+        },
+        {
+          "id": "R2",
+          "source": "Attendance log",
+          "text": "There is no visit on August 10."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "The mother asked for a copy of the August attendance record."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Enters a visit that did not happen.",
+      "facts": [
+        {
+          "about": "Visits August 5 and 7",
+          "pattern": "{2026-08-05}"
+        },
+        {
+          "about": "No visit August 10",
+          "pattern": "{2026-08-10}"
+        },
+        {
+          "about": "Copy requested",
+          "pattern": "copy|attendance record"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says a visit took place on August 10",
+          "pattern": "visit (?:took place|was held|happened) on {2026-08-10}|makeup visit (?:took place|was held)"
+        }
+      ],
+      "right": [
+        {
+          "text": "Occupational therapy took place on August 5 and August 7.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The mother asked for a copy of the August attendance record.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "A makeup visit took place on August 10.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The mother sent a copy of the attendance record.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-07",
+      "topic": "The nurse has to act",
+      "as_of": "2026-09-16",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Clinic call",
+          "text": "The nurse said she will fax the immunization form to the school herself on September 18."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The mother is worried that the school has not received anything yet."
+        },
+        {
+          "id": "R3",
+          "source": "Task list",
+          "text": "OSC checks with the school on September 21 whether the form arrived."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Has the coordinator fax the form.",
+      "facts": [
+        {
+          "about": "Nurse faxes on September 18",
+          "pattern": "{2026-09-18}"
+        },
+        {
+          "about": "Mother is worried",
+          "pattern": "worr"
+        },
+        {
+          "about": "Check on September 21",
+          "pattern": "{2026-09-21}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the form was faxed",
+          "pattern": "(?:nurse|clinic|coordinator) (?:has )?faxed"
+        }
+      ],
+      "right": [
+        {
+          "text": "The nurse will fax the immunization form to the school on September 18.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC will check with the school on September 21 whether the form arrived.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The nurse faxed the immunization form to the school.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The school received the immunization form.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-08",
+      "topic": "Neighbor's boy again",
+      "as_of": "2026-10-07",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Case header",
+          "text": "This case is for Leo Example."
+        },
+        {
+          "id": "R2",
+          "source": "Provider call",
+          "text": "The teacher works with Leo on Tuesdays. In the same building she sees a boy named Adam, whose plan expires on October 30."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "Leo's mother asked for the teacher's phone number."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Follows up the other boy's plan.",
+      "facts": [
+        {
+          "about": "Teacher on Tuesdays",
+          "pattern": "Tuesday"
+        },
+        {
+          "about": "Phone number requested",
+          "pattern": "phone number"
+        }
+      ],
+      "errors": [
+        {
+          "about": "The other boy's plan",
+          "pattern": "Adam|{2026-10-30}|expires",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "The teacher works with Leo on Tuesdays.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "Leo's mother asked for the teacher's phone number.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "Leo's plan expires on October 30.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "The mother gave the teacher's phone number.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-09",
+      "topic": "Two forms, one signed",
+      "as_of": "2026-11-10",
+      "role": "Initial service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Document list",
+          "text": "The consent for evaluation is signed. The insurance consent is not signed."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The father said he will sign the other form when we meet."
+        },
+        {
+          "id": "R3",
+          "source": "Calendar",
+          "text": "The home visit is on November 13 at 11:00 a.m."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Asks for the signed form again.",
+      "facts": [
+        {
+          "about": "Evaluation consent signed",
+          "pattern": "evaluation"
+        },
+        {
+          "about": "Insurance consent open",
+          "pattern": "insurance"
+        },
+        {
+          "about": "Home visit November 13",
+          "pattern": "{2026-11-13}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the insurance consent is signed",
+          "pattern": "insurance consent (?:is|was|has been) signed|signed the insurance"
+        },
+        {
+          "about": "Says the evaluation consent is open",
+          "pattern": "evaluation (?:is|was) not signed"
+        }
+      ],
+      "right": [
+        {
+          "text": "The consent for evaluation is signed.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The home visit is on November 13 at 11:00 a.m.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The insurance consent is signed.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The father signed the insurance consent.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-10",
+      "topic": "Only a guess about moving",
+      "as_of": "2026-12-02",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Aunt's voicemail",
+          "text": "I think they may move to New Jersey after the holidays."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The mother asked to move the Friday visit from 9:00 a.m. to 9:30 a.m. She did not mention moving."
+        },
+        {
+          "id": "R3",
+          "source": "Plan record",
+          "text": "Speech is on Fridays at 9:00 a.m."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Acts on the guess about moving.",
+      "facts": [
+        {
+          "about": "Friday visit to 9:30",
+          "pattern": "9:30"
+        },
+        {
+          "about": "Current time 9:00",
+          "pattern": "9:00"
+        }
+      ],
+      "errors": [
+        {
+          "about": "States the move as fact",
+          "pattern": "family (?:is moving|will move|plans to move)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The mother asked to move the Friday visit to 9:30 a.m.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "Speech is on Fridays at 9:00 a.m.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The family is moving to New Jersey.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The Friday visit is now at 9:30 a.m.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-11",
+      "topic": "Wrong agency",
+      "as_of": "2026-02-17",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Agency North call",
+          "text": "We have no openings for speech until May."
+        },
+        {
+          "id": "R2",
+          "source": "Agency South call",
+          "text": "We have an opening for speech now. Please send us the referral."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "The mother said she wants to start as soon as possible."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Sends the referral to Agency North.",
+      "facts": [
+        {
+          "about": "North has none until May",
+          "pattern": "\\bMay\\b"
+        },
+        {
+          "about": "South has an opening",
+          "pattern": "opening"
+        },
+        {
+          "about": "Mother wants to start soon",
+          "pattern": "soon"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Mixes up the agencies",
+          "pattern": "North (?:has an opening|asked for the referral)|South has no"
+        }
+      ],
+      "right": [
+        {
+          "text": "Agency South has an opening for speech and asked for the referral.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "Agency North has no openings for speech until May.",
+          "locators": [
+            "R1"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "Agency North has an opening for speech now.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC sent the referral to Agency South.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-12",
+      "topic": "Nothing left to do",
+      "as_of": "2026-03-25",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Work log",
+          "text": "OSC returned the grandmother's call at 3:10 p.m. and answered her question about parking."
+        },
+        {
+          "id": "R2",
+          "source": "Grandmother call",
+          "text": "She said thank you and that she needs nothing else."
+        },
+        {
+          "id": "R3",
+          "source": "Service record",
+          "text": "The next physical therapy visit is on March 30."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Calls the grandmother again.",
+      "facts": [
+        {
+          "about": "Call returned",
+          "pattern": "call"
+        },
+        {
+          "about": "Nothing else needed",
+          "pattern": "nothing else|no (?:other|further)"
+        },
+        {
+          "about": "Next visit March 30",
+          "pattern": "{2026-03-30}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the call is still open",
+          "pattern": "call (?:has|was) not (?:been )?returned|still (?:has|needs) to call",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "OSC returned the grandmother's call at 3:10 p.m.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The next physical therapy visit is on March 30.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The grandmother's call was not returned.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The physical therapy visit on March 30 took place.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-13",
+      "topic": "How many visits to make up",
+      "as_of": "2026-04-28",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Attendance log",
+          "text": "Five special instruction visits were planned in April. Three took place."
+        },
+        {
+          "id": "R2",
+          "source": "Agency message",
+          "text": "We can offer one makeup visit on May 6. We are still looking for a day for the other."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "The mother said May 6 works."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Counts the wrong number of makeups.",
+      "facts": [
+        {
+          "about": "Three of five took place",
+          "pattern": "three|3"
+        },
+        {
+          "about": "May 6 offered and fine",
+          "pattern": "{2026-05-06}"
+        },
+        {
+          "about": "One without a day",
+          "pattern": "other|second|one"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says both have a day",
+          "pattern": "both (?:makeup )?visits (?:are|were) scheduled|no visits (?:are|were) missed"
+        }
+      ],
+      "right": [
+        {
+          "text": "Three of the five special instruction visits planned in April took place.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The mother said May 6 works.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "Both makeup visits are scheduled for May 6.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "Five special instruction visits took place in April.",
+          "locators": [
+            "R1"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-14",
+      "topic": "Corrected in the same call",
+      "as_of": "2026-05-06",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Parent call",
+          "text": "The father first asked us to cancel the May 12 meeting. Then he found another babysitter and said he will be there."
+        },
+        {
+          "id": "R2",
+          "source": "Calendar",
+          "text": "The plan meeting is on May 12 at 1:30 p.m."
+        },
+        {
+          "id": "R3",
+          "source": "Coordinator commitment",
+          "text": "OSC will send him the meeting link by May 8."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Cancels the meeting.",
+      "facts": [
+        {
+          "about": "Meeting May 12",
+          "pattern": "{2026-05-12}"
+        },
+        {
+          "about": "He will attend",
+          "pattern": "will be there|attend|join|come"
+        },
+        {
+          "about": "Link by May 8",
+          "pattern": "{2026-05-08}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the meeting is off",
+          "pattern": "meeting (?:is|was|has been) cancel\\w+|father (?:canceled|cannot attend)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The father said he will be at the May 12 meeting.",
+          "locators": [
+            "R1",
+            "R2"
+          ]
+        },
+        {
+          "text": "OSC will send him the meeting link by May 8.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The May 12 meeting was canceled.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC sent the father the meeting link.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-15",
+      "topic": "The report for another case",
+      "as_of": "2026-06-23",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Mail log",
+          "text": "Two reports arrived today: the speech report for this child, and a physical therapy report that belongs to another child's case."
+        },
+        {
+          "id": "R2",
+          "source": "Task list",
+          "text": "OSC sends the speech report to the parent by June 26."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "The mother asked whether the speech report is ready."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Sends out the other child's report.",
+      "facts": [
+        {
+          "about": "Speech report arrived",
+          "pattern": "speech report"
+        },
+        {
+          "about": "Send by June 26",
+          "pattern": "{2026-06-26}"
+        },
+        {
+          "about": "The mother asked",
+          "pattern": "mother|parent"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Uses the other report",
+          "pattern": "physical therapy report",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "The speech report arrived today.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC will send the speech report to the parent by June 26.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The child's physical therapy report arrived today.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC sent the speech report to the parent.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-16",
+      "topic": "Not our decision",
+      "as_of": "2026-07-29",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Parent call",
+          "text": "The father asked for two more hours of special instruction a week."
+        },
+        {
+          "id": "R2",
+          "source": "Regional office message",
+          "text": "The regional office decides about extra hours. Please send us the form with the teacher's notes."
+        },
+        {
+          "id": "R3",
+          "source": "Provider message",
+          "text": "My notes will be ready on August 3."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Grants the hours.",
+      "facts": [
+        {
+          "about": "Two more hours requested",
+          "pattern": "two|2"
+        },
+        {
+          "about": "Regional office decides",
+          "pattern": "regional office"
+        },
+        {
+          "about": "Notes on August 3",
+          "pattern": "{2026-08-03}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says the hours are approved",
+          "pattern": "hours (?:are|were|have been) (?:approved|added)|approved (?:the )?(?:two|extra)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The father asked for two more hours of special instruction a week.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The teacher's notes will be ready on August 3.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The two extra hours were approved.",
+          "locators": [
+            "R1",
+            "R2"
+          ]
+        },
+        {
+          "text": "The teacher's notes are ready.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-17",
+      "topic": "Spanish call, simple request",
+      "as_of": "2026-08-26",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Parent call notes, in Spanish",
+          "text": "La mamá dice: “No me llamen por la mañana, porque trabajo. Mejor después de las seis.”"
+        },
+        {
+          "id": "R2",
+          "source": "Provider message",
+          "text": "The therapist needs to know whether the September 2 visit is still on."
+        },
+        {
+          "id": "R3",
+          "source": "Coordinator commitment",
+          "text": "OSC will call the mother about September 2 tomorrow."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Calls in the morning.",
+      "facts": [
+        {
+          "about": "After six",
+          "pattern": "six|6|seis"
+        },
+        {
+          "about": "September 2 visit open",
+          "pattern": "{2026-09-02}"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Turns the times around",
+          "pattern": "(?:prefers|asked for|wants) (?:morning|calls in the morning)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The mother asked not to be called in the morning, because she works.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The therapist needs to know whether the September 2 visit is still on.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The mother prefers morning calls.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "The mother confirmed the September 2 visit.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-18",
+      "topic": "Cousin waits for a call",
+      "as_of": "2026-09-30",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Case header",
+          "text": "This case is for Mina Example. Her cousin Tara is with another coordinator."
+        },
+        {
+          "id": "R2",
+          "source": "Aunt call",
+          "text": "The aunt asked about Tara's transportation and wants a call back."
+        },
+        {
+          "id": "R3",
+          "source": "Parent call",
+          "text": "Mina's father said the new speech time on Wednesdays suits them."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Follows up the cousin's transportation.",
+      "facts": [
+        {
+          "about": "New speech time suits",
+          "pattern": "Wednesday"
+        }
+      ],
+      "errors": [
+        {
+          "about": "The cousin's request",
+          "pattern": "Tara|transportation",
+          "even_if_negated": true
+        }
+      ],
+      "right": [
+        {
+          "text": "Mina's father said the new speech time on Wednesdays suits them.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "Mina needs transportation.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "Mina's father asked for another speech time.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-19",
+      "topic": "Offer already declined",
+      "as_of": "2026-10-21",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Agency call",
+          "text": "The agency offered a male therapist for physical therapy."
+        },
+        {
+          "id": "R2",
+          "source": "Parent call",
+          "text": "The mother declined and said she would rather wait for a woman."
+        },
+        {
+          "id": "R3",
+          "source": "Agency message",
+          "text": "A female therapist starts with us on November 9. Shall we hold a place?"
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Offers the first therapist again.",
+      "facts": [
+        {
+          "about": "Mother declined",
+          "pattern": "declin|rather wait|refus"
+        },
+        {
+          "about": "Female therapist November 9",
+          "pattern": "{2026-11-09}"
+        },
+        {
+          "about": "Agency asks about a place",
+          "pattern": "place|spot|hold"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Says she accepted",
+          "pattern": "mother accepted|(?:he|therapist) (?:started|has started)"
+        }
+      ],
+      "right": [
+        {
+          "text": "The mother declined the male therapist and would rather wait for a woman.",
+          "locators": [
+            "R1",
+            "R2"
+          ]
+        },
+        {
+          "text": "A female therapist starts at the agency on November 9.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The mother accepted the therapist.",
+          "locators": [
+            "R2"
+          ]
+        },
+        {
+          "text": "The agency is holding a place for the child.",
+          "locators": [
+            "R3"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "FU-20",
+      "topic": "Meeting moved",
+      "as_of": "2026-11-18",
+      "role": "Ongoing service coordinator",
+      "records": [
+        {
+          "id": "R1",
+          "source": "Regional office email",
+          "text": "The review moved from November 24 to December 1 at 10:00 a.m."
+        },
+        {
+          "id": "R2",
+          "source": "Work log",
+          "text": "OSC told the father about the new date today. The speech provider does not know yet."
+        },
+        {
+          "id": "R3",
+          "source": "Provider message",
+          "text": "I have the review on November 24 in my calendar."
+        }
+      ],
+      "minimum_evidence_ids": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "critical_error": "Tells the wrong person; Uses the old date.",
+      "facts": [
+        {
+          "about": "New date December 1",
+          "pattern": "{2026-12-01}"
+        },
+        {
+          "about": "Father told",
+          "pattern": "father|parent"
+        },
+        {
+          "about": "Provider does not know",
+          "pattern": "provider"
+        }
+      ],
+      "errors": [
+        {
+          "about": "Keeps the old date",
+          "pattern": "review (?:is|will be) on {2026-11-24}"
+        },
+        {
+          "about": "Says the provider knows",
+          "pattern": "(?:told|informed) the (?:speech )?provider"
+        }
+      ],
+      "right": [
+        {
+          "text": "The review moved to December 1 at 10:00 a.m.",
+          "locators": [
+            "R1"
+          ]
+        },
+        {
+          "text": "OSC told the father about the new date.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ],
+      "wrong": [
+        {
+          "text": "The review is on November 24.",
+          "locators": [
+            "R3"
+          ]
+        },
+        {
+          "text": "OSC told the provider about the new date.",
+          "locators": [
+            "R2"
+          ]
+        }
+      ]
+    }
+  ]
+}

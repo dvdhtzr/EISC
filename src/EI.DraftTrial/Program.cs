@@ -4,14 +4,14 @@ using EI.DraftTrial;
 const string Usage = """
     Synthetic drafting trial. Uses only the invented cases built into this program.
 
-    run   --model NAME --output FOLDER --allow-model-calls [--suite guide|fresh|fresh-2|fresh-3] [--port 11434] [--timeout 180]
+    run   --model NAME --output FOLDER --allow-model-calls [--suite guide|fresh|fresh-2|fresh-3|fresh-4] [--port 11434] [--timeout 180]
           Drafts every case with a model already installed in Ollama on this computer.
           Without --allow-model-calls no model is contacted: the prompts are written instead.
     score --run FOLDER [--human-review FILE]
           Scores a finished run, with the file downloaded from its review page if you have one.
     reread --model NAME --output FOLDER --allow-model-calls [--labeled SUITE,SUITE] [--tasks SUITE,SUITE] [--runs FOLDER,FOLDER]
           Has the model reread labeled sentences, labeled follow-up tasks and the drafts of finished runs, one at a time.
-    checks [--suite fresh|fresh-2|fresh-3]
+    checks [--suite fresh|fresh-2|fresh-3|fresh-4]
           Measures the checks on sentences labeled by hand. Contacts no model.
     """;
 
