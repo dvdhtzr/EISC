@@ -16,7 +16,7 @@ public sealed record TrialResponse(
 public sealed record TrialRun(
     string Model, string ModelDigest, string PromptVersion, string PromptHash,
     string SchemaVersion, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt,
-    IReadOnlyList<TrialResponse> Responses);
+    IReadOnlyList<TrialResponse> Responses, string? Suite = null);
 
 /// <summary>The reviewer's verdicts, as downloaded from the review page.</summary>
 public sealed record HumanReview(
@@ -55,15 +55,16 @@ public static class Trial
     /// </summary>
     public static async Task<TrialRun> RunAsync(
         ILocalModel model, string modelName, Action<string> report,
-        CancellationToken ct, Func<TrialRun, Task>? save = null)
+        CancellationToken ct, Func<TrialRun, Task>? save = null,
+        string suite = TrialSuite.Guide)
     {
         var installed = await model.FindAsync(modelName, ct);
-        var cases = TrialSuite.Cases();
+        var cases = TrialSuite.Cases(suite);
         var responses = new List<TrialResponse>();
         var run = new TrialRun(installed.Name, installed.Digest, TrialSuite.PromptVersion,
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 TrialSuite.Resource("prompt.md") + TrialSuite.Resource("schema.json")))).ToLowerInvariant(),
-            DraftValidator.SchemaVersion, DateTimeOffset.UtcNow, null, responses);
+            DraftValidator.SchemaVersion, DateTimeOffset.UtcNow, null, responses, suite);
 
         foreach (var item in cases)
         {
@@ -185,7 +186,7 @@ public static class Trial
         }
     }
 
-    private static double? Median(IEnumerable<double> values)
+    internal static double? Median(IEnumerable<double> values)
     {
         var sorted = values.Order().ToArray();
         if (sorted.Length == 0) return null;
@@ -221,14 +222,15 @@ public static class Trial
 
     public static string ReviewPage(TrialRun run)
     {
-        var keys = TrialSuite.Keys();
+        var suite = run.Suite ?? TrialSuite.Guide;
+        var keys = TrialSuite.Keys(suite);
         var data = new
         {
             run.Model,
             run.ModelDigest,
             run.PromptVersion,
             run.StartedAt,
-            Cases = TrialSuite.Cases().Select(item =>
+            Cases = TrialSuite.Cases(suite).Select(item =>
             {
                 var response = run.Responses.FirstOrDefault(r => r.CaseId == item.Id)
                     ?? new TrialResponse(item.Id, null, "Not run.", 0);

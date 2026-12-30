@@ -14,6 +14,7 @@
     <EmbeddedResource Include="..\..\EI_25_Inputs.json" LogicalName="inputs.json" />
     <EmbeddedResource Include="..\..\EI_25_Answer_Key.json" LogicalName="answer-key.json" />
     <EmbeddedResource Include="..\..\tests\drafting\Trick_Cases.json" LogicalName="tricks.json" />
+    <EmbeddedResource Include="..\..\tests\drafting\Fresh_Cases.json" LogicalName="fresh.json" />
     <EmbeddedResource Include="..\EI.Agents\Prompts\drafting.v2.md" LogicalName="prompt.md" />
     <EmbeddedResource Include="..\EI.Agents\Schemas\drafting.v2.json" LogicalName="schema.json" />
     <EmbeddedResource Include="review.html" LogicalName="review.html" />

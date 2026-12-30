@@ -34,6 +34,26 @@ The cases are compiled into the program. There is no option to give it another
 file, so it cannot be pointed at a real record. The answer key is used for
 scoring only and is never sent to the model.
 
+## Fresh cases, marked by fixed rules
+
+`tests/drafting/Fresh_Cases.json` holds 20 more invented cases. They were
+written after the checks were last changed and before any model saw them. Each
+has a key: facts the note must state, sources it must cite, and errors it must
+not contain. The program marks the drafts against the key. The same drafts
+always get the same marks, and neither a person nor a model judges them.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\drafting\Invoke-DraftingTrial.ps1 -Suite fresh -Model gemma4:latest
+```
+
+A case passes when the statements that were not blocked give every fact, cite
+every needed source and contain no listed error. The marks look for word
+patterns, so they can miss an error nobody listed or a fact in unusual words.
+They do not judge whether a note reads well.
+
+The key also has sentences labeled right or wrong by hand. `EI.DraftTrial checks`
+runs the safety checks on those, with no model.
+
 ## Safety limits
 
 - Model calls need `--allow-model-calls`. Without it, the program writes the

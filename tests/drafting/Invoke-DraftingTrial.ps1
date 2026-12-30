@@ -6,7 +6,8 @@ Runs the synthetic drafting trial against models already installed in Ollama.
 Builds src/EI.DraftTrial and drafts all 32 invented cases with each model. The
 program contains its cases, so it cannot be given a real record. It contacts
 only 127.0.0.1, never downloads a model and refuses Ollama cloud models. It
-opens no EISC database. Press Ctrl+C to stop; finished drafts are kept.
+opens no EISC database. With -Suite fresh it drafts the 20 fresh cases
+instead, and marks them by fixed rules. Press Ctrl+C to stop; finished drafts are kept.
 
 Results go to a new folder per model: run.json, score.json, summary.txt and
 review.html, the page on which a person reviews the drafts.
@@ -18,7 +19,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\drafting\Invoke-Drafti
 param(
     [Parameter(Mandatory = $true)][string[]]$Model,
     [string]$OutputDirectory,
-    [int]$Port = 11434
+    [int]$Port = 11434,
+    [ValidateSet('guide', 'fresh')][string]$Suite = 'guide'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,7 +45,7 @@ $Folders = @()
 foreach ($Name in $Model) {
     $Folder = Join-Path $OutputDirectory ($Name -replace '[^A-Za-z0-9._-]', '-')
     Write-Host "`n=== $Name ===" -ForegroundColor Cyan
-    dotnet run --project $Project -c Release --no-build -- run --model $Name --output $Folder --port $Port --allow-model-calls
+    dotnet run --project $Project -c Release --no-build -- run --model $Name --output $Folder --suite $Suite --port $Port --allow-model-calls
     if ($LASTEXITCODE -ne 0) { $Failed += $Name } else { $Folders += $Folder }
 }
 

@@ -20,6 +20,8 @@ public sealed record TrialKey(
 public static class TrialSuite
 {
     public const string PromptVersion = "drafting.v2";
+    public const string Guide = "guide";
+    public const string Fresh = "fresh";
 
     public static string Resource(string name)
     {
@@ -29,10 +31,17 @@ public static class TrialSuite
         return reader.ReadToEnd().ReplaceLineEndings("\n");
     }
 
-    public static IReadOnlyList<TrialCase> Cases()
+    private static string[] Files(string suite, string guideFile) => suite switch
+    {
+        Guide => [guideFile, "tricks.json"],
+        Fresh => ["fresh.json"],
+        _ => throw new ArgumentException("Unknown suite: " + suite)
+    };
+
+    public static IReadOnlyList<TrialCase> Cases(string suite = Guide)
     {
         var cases = new List<TrialCase>();
-        foreach (var name in new[] { "inputs.json", "tricks.json" })
+        foreach (var name in Files(suite, "inputs.json"))
         {
             using var file = JsonDocument.Parse(Resource(name));
             var root = file.RootElement;
@@ -63,10 +72,10 @@ public static class TrialSuite
         return cases;
     }
 
-    public static IReadOnlyDictionary<string, TrialKey> Keys()
+    public static IReadOnlyDictionary<string, TrialKey> Keys(string suite = Guide)
     {
         var keys = new Dictionary<string, TrialKey>();
-        foreach (var name in new[] { "answer-key.json", "tricks.json" })
+        foreach (var name in Files(suite, "answer-key.json"))
         {
             using var file = JsonDocument.Parse(Resource(name));
             foreach (var item in file.RootElement.GetProperty("cases").EnumerateArray())

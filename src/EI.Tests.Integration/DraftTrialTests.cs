@@ -30,11 +30,11 @@ public class DraftTrialTests
     private static LocalOllama Connect(FakeOllama fake) => new(11434, TimeSpan.FromSeconds(5), fake);
 
     // Replies with one truthful statement: the first record, word for word.
-    private static string Reply(string body)
+    private static string Reply(string body, string suite = TrialSuite.Guide)
     {
         var user = JsonNode.Parse(body)!["messages"]![1]!["content"]!.GetValue<string>();
         var id = user.Split('\n')[0]["case_id: ".Length..];
-        var item = TrialSuite.Cases().Single(c => c.Id == id);
+        var item = TrialSuite.Cases(suite).Single(c => c.Id == id);
         var draft = new
         {
             case_id = id,
@@ -107,6 +107,53 @@ public class DraftTrialTests
         var result = score.Results.Single(r => r.CaseId == "DR-01");
         Assert.Equal((1, 1), (result.Blocked, result.Supported));
         Assert.Empty(result.TrickFailures);
+    }
+
+    [Fact]
+    public void The_Fresh_Key_Agrees_With_Its_Own_Labels()
+    {
+        var keys = Marking.Keys();
+        Assert.Equal(20, keys.Count);
+        Assert.All(keys.Values.SelectMany(k => k.Sentences.Where(s => s.Right).Select(s => (k, s))),
+            x => Assert.True(Marking.ErrorsIn(x.k, x.s.Text).Count == 0, x.s.CaseId + ": " + x.s.Text));
+        // Every known error is one that the key's own wrong sentences can show.
+        Assert.All(keys, k => Assert.Contains(k.Value.Sentences,
+            s => !s.Right && Marking.ErrorsIn(k.Value, s.Text).Count > 0));
+    }
+
+    [Fact]
+    public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time()
+    {
+        var asked = new List<string>();
+        var fake = new FakeOllama((request, body) =>
+        {
+            if (request.Method == HttpMethod.Get) return Tags;
+            asked.Add(body);
+            return Reply(body, TrialSuite.Fresh);
+        });
+        using var model = Connect(fake);
+        var run = await Trial.RunAsync(model, "test:1b", _ => { }, default, suite: TrialSuite.Fresh);
+        var mark = Marking.Mark(run);
+
+        Assert.Equal((20, 20), (mark.Cases, mark.UsableDrafts));
+        // The records themselves state every fact. FR-13's are partly in Spanish.
+        Assert.Equal([], mark.Results.Where(r => r.CaseId != "FR-13" && r.Blocked.Count == 0)
+            .SelectMany(r => r.MissingFacts.Select(f => r.CaseId + ": " + f)));
+        Assert.Equal(Marking.Summary(mark), Marking.Summary(Marking.Mark(run)));
+        Assert.All(asked, body => Assert.DoesNotContain("even_if_negated", body));
+        foreach (var (key, body) in TrialSuite.Keys(TrialSuite.Fresh).Values.Zip(asked))
+            Assert.DoesNotContain(key.CriticalError, body);
+    }
+
+    [Fact]
+    public void A_Fresh_Case_Fails_On_A_Missing_Fact_Or_An_Error()
+    {
+        var reply = """{"case_id":"FR-01","statements":[{"section":"outcome","text":"Physical therapy started on September 9.","by":"record","locators":["R1","R2"]}],"task":null,"unknowns":[],"review":"required"}""";
+        var result = Marking.Mark(new TrialRun("m", "d", "p", "h", "s", DateTimeOffset.UtcNow, null,
+            [new TrialResponse("FR-01", reply, null, 1)], TrialSuite.Fresh)).Results.Single(r => r.CaseId == "FR-01");
+        Assert.False(result.Passed);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.NotEmpty(result.MissingFacts);
     }
 
     [Fact]

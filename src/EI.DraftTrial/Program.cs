@@ -4,11 +4,13 @@ using EI.DraftTrial;
 const string Usage = """
     Synthetic drafting trial. Uses only the invented cases built into this program.
 
-    run   --model NAME --output FOLDER --allow-model-calls [--port 11434] [--timeout 180]
+    run   --model NAME --output FOLDER --allow-model-calls [--suite guide|fresh] [--port 11434] [--timeout 180]
           Drafts every case with a model already installed in Ollama on this computer.
           Without --allow-model-calls no model is contacted: the prompts are written instead.
     score --run FOLDER [--human-review FILE]
           Scores a finished run, with the file downloaded from its review page if you have one.
+    checks
+          Measures the checks on sentences labeled by hand. Contacts no model.
     """;
 
 try
@@ -17,6 +19,7 @@ try
     {
         "run" => await RunAsync(),
         "score" => await ScoreAsync(),
+        "checks" => Checks(),
         _ => Fail(Usage)
     };
 }
@@ -41,8 +44,16 @@ static int Fail(string message)
     return 2;
 }
 
+static int Checks()
+{
+    Console.Write(Marking.Summary(Marking.MeasureChecks()));
+    return 0;
+}
+
 async Task<int> RunAsync()
 {
+    var suite = Option("--suite") ?? TrialSuite.Guide;
+    var cases = TrialSuite.Cases(suite);
     var output = Path.GetFullPath(Required("--output"));
     if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
         throw new ArgumentException("The output folder is not empty: " + output);
@@ -50,7 +61,7 @@ async Task<int> RunAsync()
 
     if (!args.Contains("--allow-model-calls"))
     {
-        foreach (var item in TrialSuite.Cases())
+        foreach (var item in cases)
         {
             var (system, user, _) = TrialSuite.Prompt(item);
             await File.WriteAllTextAsync(Path.Combine(output, item.Id + ".prompt.txt"), system + "\n\n---\n\n" + user);
@@ -66,7 +77,7 @@ async Task<int> RunAsync()
 
     var file = Path.Combine(output, "run.json");
     var run = await Trial.RunAsync(model, Required("--model"), Console.WriteLine, stop.Token,
-        partial => File.WriteAllTextAsync(file, JsonSerializer.Serialize(partial, Trial.Json)));
+        partial => File.WriteAllTextAsync(file, JsonSerializer.Serialize(partial, Trial.Json)), suite);
     await File.WriteAllTextAsync(file, JsonSerializer.Serialize(run, Trial.Json));
     await WriteAsync(output, run, null);
     return stop.IsCancellationRequested ? 1 : 0;
@@ -86,9 +97,19 @@ async Task<int> ScoreAsync()
 
 static async Task WriteAsync(string folder, TrialRun run, HumanReview[]? reviews)
 {
-    var score = Trial.Score(run, reviews);
-    var summary = Trial.Summary(score);
-    await File.WriteAllTextAsync(Path.Combine(folder, "score.json"), JsonSerializer.Serialize(score, Trial.Json));
+    string summary, json;
+    if (run.Suite == TrialSuite.Fresh)
+    {
+        if (reviews is not null) throw new ArgumentException("The fresh cases are marked by rules, not by a review file.");
+        var mark = Marking.Mark(run);
+        (summary, json) = (Marking.Summary(mark), JsonSerializer.Serialize(mark, Trial.Json));
+    }
+    else
+    {
+        var score = Trial.Score(run, reviews);
+        (summary, json) = (Trial.Summary(score), JsonSerializer.Serialize(score, Trial.Json));
+    }
+    await File.WriteAllTextAsync(Path.Combine(folder, "score.json"), json);
     await File.WriteAllTextAsync(Path.Combine(folder, "summary.txt"), summary);
     await File.WriteAllTextAsync(Path.Combine(folder, "review.html"), Trial.ReviewPage(run));
     Console.WriteLine();
