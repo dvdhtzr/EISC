@@ -28,11 +28,23 @@ public sealed class AuditExportPacketTests
         Record("billing_revision", "L02", new { line_id = "L02", revision = 2, state = "Closed" })
     ];
 
+    private static readonly AuditExportOriginal Original =
+        new("BLOB-1", "originals", "text/plain", "Synthetic document."u8.ToArray());
+
     private static AuditExportPacket Build(
         IReadOnlyCollection<CaseExportRecord>? records = null,
-        AuditExportRelease? release = null, bool legalHold = false) =>
+        AuditExportRelease? release = null, bool legalHold = false,
+        IReadOnlyCollection<AuditExportOriginal>? originals = null,
+        AuditExportIndexRenderer? render = null) =>
         AuditExportPacketBuilder.Build("EXPORT-1", "AGY-A", "CASE-1",
-            release ?? Release, records ?? Records, At, legalHold);
+            release ?? Release, records ?? Records, originals ?? [Original],
+            render ?? ((_, _) => new("Synthetic PDF"u8.ToArray(), [])), At, legalHold);
+
+    private static byte[] Data(AuditExportPacket packet) =>
+        packet.Files.Single(x => x.Name == AuditExportPacketBuilder.DataFile).Bytes;
+
+    private static Dictionary<string, byte[]> Files(AuditExportPacket packet) =>
+        packet.Files.ToDictionary(x => x.Name, x => x.Bytes);
 
     [Fact]
     public void Packet_is_reproducible_whatever_the_input_order()
@@ -40,14 +52,14 @@ public sealed class AuditExportPacketTests
         var first = Build();
         var second = Build(Records.Reverse().ToArray());
 
-        Assert.Equal(first.Data, second.Data);
+        Assert.Equal(Data(first), Data(second));
         Assert.Equal(first.ManifestBytes, second.ManifestBytes);
     }
 
     [Fact]
     public void Every_record_is_one_line_that_names_its_section()
     {
-        var lines = Encoding.UTF8.GetString(Build().Data)
+        var lines = Encoding.UTF8.GetString(Data(Build()))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(x => JsonSerializer.Deserialize<JsonElement>(x)).ToArray();
 
@@ -59,15 +71,16 @@ public sealed class AuditExportPacketTests
     }
 
     [Fact]
-    public void Manifest_describes_the_release_and_its_file()
+    public void Manifest_describes_the_release_and_its_files()
     {
         var packet = Build();
-        var file = Assert.Single(packet.Manifest.Files);
+        Assert.Equal(["index.pdf", "records.ndjson", "originals/001-BLOB-1.txt"],
+            packet.Manifest.Files.Select(x => x.Name));
+        Assert.Equal(packet.Files.Select(x => (x.Name, x.ContentType, x.Bytes.LongLength, ContentHash.Sha256(x.Bytes))),
+            packet.Manifest.Files.Select(x => (x.Name, x.ContentType, x.Bytes, x.Sha256)));
 
         Assert.Equal(("payer_audit", "Synthetic payer audit team", "REVIEWER-1"),
             (packet.Manifest.Purpose, packet.Manifest.Recipient, packet.Manifest.PreparedBy));
-        Assert.Equal(ContentHash.Sha256(packet.Data), file.Sha256);
-        Assert.Equal(packet.Data.Length, file.Bytes);
         Assert.Equal(Records.Length, packet.Manifest.RecordCount);
         Assert.Equal(CaseExportSections.Included.Keys,
             packet.Manifest.Sections.Select(x => x.Name));
@@ -78,14 +91,14 @@ public sealed class AuditExportPacketTests
     [Fact]
     public void Manifest_lists_what_is_missing_or_unfinished()
     {
-        var gaps = Build().Manifest.Gaps.ToDictionary(x => x.Code, x => x.Items);
+        var gaps = Build(originals: []).Manifest.Gaps.ToDictionary(x => x.Code, x => x.Items);
 
         Assert.Equal(["BLOB-1"], gaps["original_documents_not_enclosed"]);
         Assert.Equal(["TASK-2"], gaps["open_tasks"]);
         Assert.Equal(["L01"], gaps["unsettled_billing_lines"]);
         Assert.Contains("consent", gaps["sections_without_records"]);
         Assert.DoesNotContain("task", gaps["sections_without_records"]);
-        Assert.Contains("indexed_pdf_not_enclosed", gaps.Keys);
+        Assert.DoesNotContain("letters_not_shown_in_pdf", gaps.Keys);
         Assert.Equal(CaseExportSections.Excluded.Keys, gaps["records_not_exported"]);
     }
 
@@ -135,7 +148,7 @@ public sealed class AuditExportPacketTests
     {
         var packet = Build();
         Assert.Equal(packet.Manifest.ManifestSha256,
-            AuditExportVerifier.Verify(packet.Data, packet.ManifestBytes).ManifestSha256);
+            AuditExportVerifier.Verify(Files(packet), packet.ManifestBytes).ManifestSha256);
     }
 
     [Theory]
@@ -149,14 +162,62 @@ public sealed class AuditExportPacketTests
 
         Assert.NotEqual(Encoding.UTF8.GetString(packet.ManifestBytes), changed);
         Assert.Throws<InvalidDataException>(() =>
-            AuditExportVerifier.Verify(packet.Data, Encoding.UTF8.GetBytes(changed)));
+            AuditExportVerifier.Verify(Files(packet), Encoding.UTF8.GetBytes(changed)));
+    }
+
+    [Theory]
+    [InlineData("index.pdf")]
+    [InlineData("records.ndjson")]
+    [InlineData("originals/001-BLOB-1.txt")]
+    public void A_changed_missing_or_added_file_is_refused(string name)
+    {
+        var packet = Build();
+        void Refused(Action<Dictionary<string, byte[]>> change)
+        {
+            var files = Files(packet);
+            change(files);
+            Assert.Throws<InvalidDataException>(() => AuditExportVerifier.Verify(files, packet.ManifestBytes));
+        }
+
+        Refused(files => files[name] = [.. files[name], .. "tampered\n"u8]);
+        Refused(files => files.Remove(name));
+        Refused(files => files["another"] = files[name]);
+        Refused(files => { files["another"] = files[name]; files.Remove(name); });
     }
 
     [Fact]
-    public void Changed_records_are_refused()
+    public void Enclosed_documents_are_no_gap() =>
+        Assert.DoesNotContain("original_documents_not_enclosed", Build().Manifest.Gaps.Select(x => x.Code));
+
+    [Fact]
+    public void Document_names_are_safe_and_different()
     {
-        var packet = Build();
-        Assert.Throws<InvalidDataException>(() => AuditExportVerifier.Verify(
-            [.. packet.Data, .. "tampered\n"u8], packet.ManifestBytes));
+        AuditExportOriginal Named(string id, string type) => new(id, "originals", type, []);
+        var names = Build(originals: [Named("../a/b", "application/pdf"), Named("..\\a:b", "text/html"),
+                Named("x", "text/plain; charset=utf-8")])
+            .Manifest.Files.Skip(2).Select(x => x.Name).ToArray();
+
+        Assert.Equal(["originals/001-___a_b.pdf", "originals/002-___a_b.bin", "originals/003-x.txt"], names);
+    }
+
+    [Fact]
+    public void Letters_the_pdf_cannot_show_are_a_gap()
+    {
+        var gap = Build(render: (_, _) => new([1], ["person/P1"])).Manifest.Gaps[^1];
+        Assert.Equal("letters_not_shown_in_pdf", gap.Code);
+        Assert.Equal(["person/P1"], gap.Items);
+    }
+
+    [Fact]
+    public void A_version_2_export_still_verifies()
+    {
+        var data = "{}\n"u8.ToArray();
+        var (manifest, bytes) = AuditExportPacketBuilder.Seal(Build().Manifest with
+        {
+            Contract = "eisc.audit-export.v2",
+            Files = [new("records.ndjson", "application/x-ndjson", data.Length, 1, ContentHash.Sha256(data))]
+        });
+        Assert.Equal(manifest.ManifestSha256, AuditExportVerifier.Verify(
+            new Dictionary<string, byte[]> { ["records.ndjson"] = data }, bytes).ManifestSha256);
     }
 }

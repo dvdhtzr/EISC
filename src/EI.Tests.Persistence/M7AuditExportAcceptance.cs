@@ -47,6 +47,9 @@ internal static partial class Program
             await AddStaffingEntriesAsync(admin);
 
             var store = new WindowsFileBlobStore(root);
+            // One document of the case is stored. The others are missing.
+            var plan = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "seed", "plan.txt"));
+            var planAddress = await store.PutAsync("originals", plan, "text/plain");
             var exports = new AuditExportService(Connection("eisc_m2_probe", password), store);
             Task<AuditExportResponse> Export(string key, string agency = Agency, string actor = ExportReviewer,
                 string caseId = CaseId, string purpose = "payer_audit", string recipient = "Synthetic payer") =>
@@ -120,6 +123,12 @@ internal static partial class Program
             Check(!text.Contains("argon2", StringComparison.Ordinal) && !text.Contains("totp", StringComparison.Ordinal) &&
                   !text.Contains("login_name", StringComparison.Ordinal),
                 "The export holds sign-in material.");
+            var missing = opened.Manifest.Gaps.Single(x => x.Code == "original_documents_not_enclosed").Items;
+            Check(opened.Manifest.Files.Select(x => x.Name).SequenceEqual(
+                      ["index.pdf", "records.ndjson", "originals/001-BLOB-PLAN.txt"]) &&
+                  missing.Order().SequenceEqual(SectionIds(records, "document").Where(x => x != "BLOB-PLAN").Order()) &&
+                  missing.Contains("BLOB-CONSENT"),
+                "The export does not say which documents it encloses.");
             Console.WriteLine("M18_EXPORT_COMPLETE_PASS");
 
             foreach (var name in new[] { "records", "manifest" })
@@ -130,10 +139,29 @@ internal static partial class Program
                       !file.Name.Contains(CaseId, StringComparison.Ordinal),
                     "A downloaded file differs from the recorded export.");
             }
+            var index = await exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "index", CancellationToken.None);
+            Check(index.Bytes.AsSpan().StartsWith("%PDF-"u8) && index.ContentType == "application/pdf",
+                "The index is not a PDF.");
+            var whole = await exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "packet", CancellationToken.None);
+            using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(whole.Bytes)))
+            {
+                byte[] Entry(string name)
+                {
+                    using var source = zip.GetEntry(name)!.Open();
+                    using var copy = new MemoryStream();
+                    source.CopyTo(copy);
+                    return copy.ToArray();
+                }
+                Check(zip.Entries.Count == 4 && Entry("originals/001-BLOB-PLAN.txt").SequenceEqual(plan) &&
+                      Entry("index.pdf").SequenceEqual(index.Bytes), "The packet does not hold its files.");
+                AuditExportVerifier.Verify(opened.Manifest.Files.ToDictionary(x => x.Name, x => Entry(x.Name)),
+                    Entry("manifest.json"));
+            }
             var history = await exports.ListAsync(Agency, ExportReviewer, CaseId, CancellationToken.None);
             Check(history.Exports.Single() is { Released: true } item &&
                   item.Releases.Select(x => x.Action).SequenceEqual(
-                      ["audit_export_opened", "audit_export_records_downloaded", "audit_export_manifest_downloaded"]) &&
+                      ["audit_export_opened", "audit_export_records_downloaded", "audit_export_manifest_downloaded",
+                       "audit_export_index_downloaded", "audit_export_packet_downloaded"]) &&
                   item.Releases.All(x => x.ActorId == ExportReviewer) &&
                   await True(admin, "SELECT eisc_verify_audit_chain()"),
                 "Opening and downloading the export were not recorded.");
@@ -150,7 +178,35 @@ internal static partial class Program
             await Reject<UnauthorizedAccessException>(() => exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "records", CancellationToken.None));
             await Execute(admin, $"UPDATE assignment SET \"end\"=NULL WHERE id='{ExportReviewer}-DEMO-001'");
 
+            // An export from before the PDF still opens, but has no PDF.
+            var (_, earlier) = AuditExportPacketBuilder.Seal(opened.Manifest with
+            {
+                Contract = "eisc.audit-export.v2", ExportId = new string('e', 64),
+                Files = [.. opened.Manifest.Files.Where(x => x.Name == "records.ndjson")]
+            });
+            var earlierAddress = await store.PutAsync("exports", earlier, "application/json");
+            await Execute(admin, $$"""
+                ALTER TABLE audit_export_receipt DROP CONSTRAINT audit_export_files_check;
+                INSERT INTO audit_export_receipt SELECT (jsonb_populate_record(r, jsonb_build_object(
+                    'id',repeat('e',64),'idempotency_key','M18-EARLIER','packet_files',NULL,
+                    'manifest_blob_sha256','{{earlierAddress.Sha256}}','manifest_bytes',{{earlierAddress.LengthBytes}}))).*
+                FROM audit_export_receipt r;
+                ALTER TABLE audit_export_receipt ADD CONSTRAINT audit_export_files_check CHECK (
+                    packet_files IS NOT NULL AND jsonb_typeof(packet_files)='array' AND packet_files<>'[]'::jsonb) NOT VALID;
+                """);
+            Check((await exports.OpenAsync(Agency, ExportReviewer, CaseId, new string('e', 64), CancellationToken.None))
+                    .Records.Count == records.Count &&
+                  (await exports.ListAsync(Agency, ExportReviewer, CaseId, CancellationToken.None)).Exports
+                    .Single(x => x.ExportId == new string('e', 64)) is { Available: true, HasIndex: false },
+                "An earlier export no longer opens.");
+            await Reject<InvalidOperationException>(() => exports.DownloadAsync(Agency, ExportReviewer, CaseId, new string('e', 64), "index", CancellationToken.None));
+
             // A file changed on disk is never handed out.
+            var planPath = Path.Combine(root, "originals", planAddress.Sha256);
+            await File.AppendAllTextAsync(planPath, "tampered");
+            await Reject<InvalidDataException>(() => exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "packet", CancellationToken.None));
+            await File.WriteAllBytesAsync(planPath, plan);
+            await exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "packet", CancellationToken.None);
             var path = Path.Combine(root, "exports", written.RecordsSha256);
             await File.AppendAllTextAsync(path, "tampered");
             await Reject<InvalidDataException>(() => exports.DownloadAsync(Agency, ExportReviewer, CaseId, written.ExportId, "records", CancellationToken.None));
@@ -260,6 +316,8 @@ internal static partial class Program
               SectionIds(records, "billing_line").Length > 0 && SectionIds(records, "contact").Length > 5 &&
               !packet.GetRawText().Contains(SupervisedCase, StringComparison.Ordinal),
             "The browser packet is incomplete or holds another case.");
+        Check(packet.GetProperty("manifest").GetProperty("files")[0].GetProperty("name").GetString() == "index.pdf",
+            "The browser packet has no PDF.");
         foreach (var file in new[] { "manifest", "unknown" })
             Check((await send(HttpMethod.Get, $"{exports}/{export}/files/{file}")).Status ==
                 (file == "unknown" ? HttpStatusCode.NotFound : HttpStatusCode.OK), "The download answer is wrong.");

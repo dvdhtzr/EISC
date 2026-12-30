@@ -7,12 +7,14 @@
   <ItemGroup>
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="PdfPig" Version="[0.1.16]" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
     <ProjectReference Include="..\EI.Domain\EI.Domain.csproj" />
+    <ProjectReference Include="..\EI.Export\EI.Export.csproj" />
     <ProjectReference Include="..\EI.Rules\EI.Rules.csproj" />
     <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />
   </ItemGroup>

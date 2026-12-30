@@ -1,7 +1,9 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using EI.Blobs;
 using EI.Data;
+using EI.Export;
 using EI.Shared;
 using Npgsql;
 
@@ -31,7 +33,7 @@ public sealed record AuditExportUse(string Action, string ActorId, DateTimeOffse
 public sealed record AuditExportItem(
     string ExportId, string? Purpose, string? Recipient, string PreparedBy,
     DateTimeOffset CreatedAt, int? RecordCount, DateTimeOffset RetainUntil,
-    bool LegalHold, bool Released, bool Available, IReadOnlyList<AuditExportUse> Releases);
+    bool LegalHold, bool Released, bool Available, bool HasIndex, IReadOnlyList<AuditExportUse> Releases);
 
 public sealed record AuditExportList(string CaseId, IReadOnlyList<AuditExportItem> Exports);
 
@@ -50,18 +52,26 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
 {
     private const string ReceiptColumns =
         "id,case_id,purpose,recipient,actor_id,created_at,record_count,jsonl_blob_sha256," +
-        "manifest_blob_sha256,retain_until,legal_hold,records_bytes,manifest_bytes,request_hash";
+        "manifest_blob_sha256,retain_until,legal_hold,records_bytes,manifest_bytes,request_hash,packet_files";
+
+    /// Opening checks every file, so the documents of one packet have a common limit.
+    private const long MaximumOriginalBytes = 100 * 1024 * 1024;
 
     private const string Uses =
-        "'audit_export_opened','audit_export_records_downloaded','audit_export_manifest_downloaded'";
+        "'audit_export_opened','audit_export_packet_downloaded','audit_export_index_downloaded'," +
+        "'audit_export_records_downloaded','audit_export_manifest_downloaded'";
+
+    private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web);
+
+    private sealed record StoredFile(string Name, string Bucket, string Sha256, long Bytes);
 
     private sealed record Receipt(
         string Id, string CaseId, string? Purpose, string? Recipient, string PreparedBy,
         DateTimeOffset CreatedAt, int? RecordCount, string RecordsSha256, string ManifestSha256,
         DateTimeOffset RetainUntil, bool LegalHold, long? RecordsBytes, long? ManifestBytes,
-        string RequestHash);
+        string RequestHash, IReadOnlyList<StoredFile>? Files);
 
-    public Task<AuditExportResponse> WriteAsync(AuditExportRequest request, CancellationToken ct)
+    public async Task<AuditExportResponse> WriteAsync(AuditExportRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.CaseId);
@@ -69,78 +79,75 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
         var release = AuditExportPurposes.Require(
             new(request.Purpose, request.Recipient, request.ActorId));
 
-        return InTransactionAsync(request.AgencyId, async (db, tx) =>
+        var requestHash = Hash(new
         {
-            var requestHash = Hash(new
-            {
-                Contract = "eisc.audit-export-request.v2",
-                request.AgencyId, request.ActorId, request.CaseId, request.IdempotencyKey,
-                release.Purpose, release.Recipient
-            });
-            var id = Hash(new
-            {
-                Contract = "eisc.audit-export-receipt.v1",
-                agencyId = request.AgencyId, idempotencyKey = request.IdempotencyKey
-            });
+            Contract = "eisc.audit-export-request.v2",
+            request.AgencyId, request.ActorId, request.CaseId, request.IdempotencyKey,
+            release.Purpose, release.Recipient
+        });
+        var id = Hash(new
+        {
+            Contract = "eisc.audit-export-receipt.v1",
+            agencyId = request.AgencyId, idempotencyKey = request.IdempotencyKey
+        });
 
+        async Task<AuditExportResponse?> RetainedAsync(NpgsqlConnection db, NpgsqlTransaction tx)
+        {
             // Authorized before a retained answer is given. This also takes the
-            // history lock, so no change can fall between the reads below.
+            // history lock, so no change can fall between the reads that follow.
             await AuthorizeAsync(db, tx, request.ActorId, request.CaseId, ct);
+            if (await ReadReceiptAsync(db, tx, request.AgencyId, id, ct) is not { } retained) return null;
+            if (retained.RequestHash != requestHash)
+                throw new InvalidOperationException("Conflicting audit export request.");
+            return Response(retained, "audit_export_replay",
+                await IsReleasedAsync(db, tx, request.AgencyId, id, ct));
+        }
 
-            if (await ReadReceiptAsync(db, tx, request.AgencyId, id, ct) is { } retained)
-            {
-                if (retained.RequestHash != requestHash)
-                    throw new InvalidOperationException("Conflicting audit export request.");
-                return Response(retained, "audit_export_replay",
-                    await IsReleasedAsync(db, tx, request.AgencyId, id, ct));
-            }
+        var (answer, records, now) = await InTransactionAsync(request.AgencyId, async (db, tx) =>
+            await RetainedAsync(db, tx) is { } retained
+                ? (retained, [], default)
+                : await ReadRecordsAsync(db, tx, request, ct), ct);
+        if (answer is not null) return answer;
 
-            await using (var chain = new NpgsqlCommand("SELECT eisc_verify_audit_chain()", db, tx))
-                if (await chain.ExecuteScalarAsync(ct) is not true)
-                    throw new InvalidDataException("The audit history is damaged.");
+        // Drawing the PDF takes a while, so nobody else waits for the history lock.
+        var packet = AuditExportPacketBuilder.Build(
+            id, request.AgencyId, request.CaseId, release, records,
+            await ReadOriginalsAsync(records, ct), CaseExportPdf.Render, now);
+        AuditExportVerifier.Verify(
+            packet.Files.ToDictionary(x => x.Name, x => x.Bytes), packet.ManifestBytes);
+        if (packet.Files.Any(x => x.Bytes.Length > WindowsFileBlobStore.MaximumBytes))
+            throw new InvalidOperationException("The case is too large to export.");
 
-            var records = new List<CaseExportRecord>();
-            await using (var command = new NpgsqlCommand(
-                "SELECT section,record_id,record::text FROM eisc_case_export_records(@actor,@case)", db, tx))
-            {
-                command.Parameters.AddWithValue("actor", request.ActorId);
-                command.Parameters.AddWithValue("case", request.CaseId);
-                await using var reader = await command.ExecuteReaderAsync(ct);
-                while (await reader.ReadAsync(ct))
-                    records.Add(new(reader.GetString(0), reader.GetString(1),
-                        JsonSerializer.Deserialize<JsonElement>(reader.GetString(2))));
-            }
+        var files = new List<StoredFile>();
+        foreach (var file in packet.Files)
+        {
+            // The original documents are in the document store already.
+            var address = file.Bucket is null
+                ? await blobs.PutAsync("exports", file.Bytes, file.ContentType, ct)
+                : LocalBlobStore.Describe(file.Bucket, file.Bytes);
+            files.Add(new(file.Name, address.Bucket, address.Sha256, address.LengthBytes));
+        }
+        var data = files.Single(x => x.Name == AuditExportPacketBuilder.DataFile);
+        var manifest = await blobs.PutAsync("exports", packet.ManifestBytes, "application/json", ct);
+        var receipt = new Receipt(id, request.CaseId, release.Purpose, release.Recipient,
+            request.ActorId, now, packet.Manifest.RecordCount, data.Sha256, manifest.Sha256,
+            packet.Manifest.RetainUntil, packet.Manifest.LegalHold,
+            data.Bytes, manifest.LengthBytes, requestHash, files);
 
-            DateTimeOffset now;
-            await using (var clock = new NpgsqlCommand("SELECT clock_timestamp()", db, tx))
-            await using (var reader = await clock.ExecuteReaderAsync(ct))
-            {
-                await reader.ReadAsync(ct);
-                now = reader.GetFieldValue<DateTimeOffset>(0);
-            }
-
-            var packet = AuditExportPacketBuilder.Build(
-                id, request.AgencyId, request.CaseId, release, records, now);
-            AuditExportVerifier.Verify(packet.Data, packet.ManifestBytes);
-            if (packet.Data.Length > WindowsFileBlobStore.MaximumBytes)
-                throw new InvalidOperationException("The case is too large to export.");
-
-            var data = await blobs.PutAsync("exports", packet.Data, "application/x-ndjson", ct);
-            var manifest = await blobs.PutAsync("exports", packet.ManifestBytes, "application/json", ct);
-            var receipt = new Receipt(id, request.CaseId, release.Purpose, release.Recipient,
-                request.ActorId, now, packet.Manifest.RecordCount, data.Sha256, manifest.Sha256,
-                packet.Manifest.RetainUntil, packet.Manifest.LegalHold,
-                data.LengthBytes, manifest.LengthBytes, requestHash);
+        return await InTransactionAsync(request.AgencyId, async (db, tx) =>
+        {
+            // The assignment may have ended, or the same request may have finished first.
+            if (await RetainedAsync(db, tx) is { } finished) return finished;
 
             await using (var insert = new NpgsqlCommand("""
                 INSERT INTO audit_export_receipt
                   (agency_id,id,actor_id,case_id,idempotency_key,request_hash,
                    jsonl_sha256,manifest_sha256,jsonl_blob_sha256,manifest_blob_sha256,
                    retain_until,legal_hold,released,release_blocked,created_by,created_at,
-                   purpose,recipient,record_count,records_bytes,manifest_bytes)
+                   purpose,recipient,record_count,records_bytes,manifest_bytes,packet_files)
                 VALUES (@agency,@id,@actor,@case,@key,@request,@data,@self,@data,@manifest,
                         @retain,@hold,false,false,@actor,@created,
-                        @purpose,@recipient,@count,@databytes,@manifestbytes)
+                        @purpose,@recipient,@count,@databytes,@manifestbytes,@files::jsonb)
                 """, db, tx))
             {
                 insert.Parameters.AddWithValue("agency", request.AgencyId);
@@ -158,8 +165,9 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
                 insert.Parameters.AddWithValue("purpose", release.Purpose);
                 insert.Parameters.AddWithValue("recipient", release.Recipient);
                 insert.Parameters.AddWithValue("count", packet.Manifest.RecordCount);
-                insert.Parameters.AddWithValue("databytes", data.LengthBytes);
+                insert.Parameters.AddWithValue("databytes", data.Bytes);
                 insert.Parameters.AddWithValue("manifestbytes", manifest.LengthBytes);
+                insert.Parameters.AddWithValue("files", JsonSerializer.Serialize(files, StoredJson));
                 await insert.ExecuteNonQueryAsync(ct);
             }
 
@@ -167,6 +175,57 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
                 "audit_export_built", "case", request.CaseId, requestHash, ct);
             return Response(receipt, "audit_export_built", false);
         }, ct);
+    }
+
+    private static async Task<(AuditExportResponse?, List<CaseExportRecord>, DateTimeOffset)> ReadRecordsAsync(
+        NpgsqlConnection db, NpgsqlTransaction tx, AuditExportRequest request, CancellationToken ct)
+    {
+        await using (var chain = new NpgsqlCommand("SELECT eisc_verify_audit_chain()", db, tx))
+            if (await chain.ExecuteScalarAsync(ct) is not true)
+                throw new InvalidDataException("The audit history is damaged.");
+
+        var records = new List<CaseExportRecord>();
+        await using (var command = new NpgsqlCommand(
+            "SELECT section,record_id,record::text FROM eisc_case_export_records(@actor,@case)", db, tx))
+        {
+            command.Parameters.AddWithValue("actor", request.ActorId);
+            command.Parameters.AddWithValue("case", request.CaseId);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                records.Add(new(reader.GetString(0), reader.GetString(1),
+                    JsonSerializer.Deserialize<JsonElement>(reader.GetString(2))));
+        }
+
+        await using var clock = new NpgsqlCommand("SELECT clock_timestamp()", db, tx);
+        await using var time = await clock.ExecuteReaderAsync(ct);
+        await time.ReadAsync(ct);
+        return (null, records, time.GetFieldValue<DateTimeOffset>(0));
+    }
+
+    /// Reads the stored documents of the case. The packet lists each document that
+    /// is missing, damaged or over the limit as a gap.
+    private async Task<IReadOnlyList<AuditExportOriginal>> ReadOriginalsAsync(
+        IEnumerable<CaseExportRecord> records, CancellationToken ct)
+    {
+        var originals = new List<AuditExportOriginal>();
+        long total = 0;
+        foreach (var record in records.Where(x => x.Section == "document")
+            .OrderBy(x => x.Id, StringComparer.Ordinal))
+        {
+            var length = record.Record.GetProperty("length_bytes").GetInt64();
+            if (length > WindowsFileBlobStore.MaximumBytes || total + length > MaximumOriginalBytes) continue;
+            var bucket = record.Record.GetProperty("bucket").GetString()!;
+            try
+            {
+                var bytes = await blobs.FetchVerifiedAsync(
+                    new(bucket, record.Record.GetProperty("hash").GetString()!, length), ct);
+                originals.Add(new(record.Id, bucket,
+                    record.Record.GetProperty("content_type").GetString() ?? "application/octet-stream", bytes));
+                total += length;
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException) { }
+        }
+        return originals;
     }
 
     public Task<IReadOnlyList<AuditExportCase>> ReadCasesAsync(
@@ -234,33 +293,61 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
                 AuditExportUse[] own = [.. uses.Where(x => x.ExportId == r.Id).Select(x => x.Use)];
                 return new AuditExportItem(r.Id, r.Purpose, r.Recipient, r.PreparedBy, r.CreatedAt,
                     r.RecordCount, r.RetainUntil, r.LegalHold, own.Length > 0,
-                    r.RecordsBytes is not null, own);
+                    r.RecordsBytes is not null, r.Files is not null, own);
             })]);
         }, ct);
 
     public Task<OpenedAuditExport> OpenAsync(
         string agencyId, string actorId, string caseId, string exportId, CancellationToken ct) =>
         ReleaseAsync(agencyId, actorId, caseId, exportId, "audit_export_opened",
-            (manifest, data, _) => new OpenedAuditExport(manifest,
-                [.. Encoding.UTF8.GetString(data).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            (manifest, files, _) => new OpenedAuditExport(manifest,
+                [.. Encoding.UTF8.GetString(files[AuditExportPacketBuilder.DataFile]).Split('\n', StringSplitOptions.RemoveEmptyEntries)
                     .Select(line => JsonSerializer.Deserialize<JsonElement>(line))]), ct);
+
+    /// What can be downloaded: everything in one ZIP, or one of its files.
+    public static readonly IReadOnlyList<string> DownloadFiles = ["packet", "index", "records", "manifest"];
 
     /// The file name holds no case or child identifier.
     public Task<AuditExportDownload> DownloadAsync(
         string agencyId, string actorId, string caseId, string exportId, string file, CancellationToken ct)
     {
-        if (file is not ("records" or "manifest"))
+        if (!DownloadFiles.Contains(file, StringComparer.Ordinal))
             throw new ArgumentException("Unknown export file.");
 
+        var name = $"EISC-export-{exportId[..Math.Min(12, exportId.Length)]}";
+
         return ReleaseAsync(agencyId, actorId, caseId, exportId, $"audit_export_{file}_downloaded",
-            (_, data, manifestBytes) => file == "records"
-                ? new AuditExportDownload($"EISC-export-{exportId[..12]}-records.ndjson", "application/x-ndjson", data)
-                : new AuditExportDownload($"EISC-export-{exportId[..12]}-manifest.json", "application/json", manifestBytes), ct);
+            (manifest, files, manifestBytes) => file switch
+            {
+                "manifest" => new AuditExportDownload($"{name}-manifest.json", "application/json", manifestBytes),
+                "records" => new($"{name}-records.ndjson", "application/x-ndjson",
+                    files[AuditExportPacketBuilder.DataFile]),
+                "index" => files.TryGetValue(AuditExportPacketBuilder.IndexFile, out var pdf)
+                    ? new($"{name}-index.pdf", "application/pdf", pdf)
+                    : throw new InvalidOperationException("This earlier export has no PDF."),
+                _ => new($"{name}.zip", "application/zip", Zip(manifest, files, manifestBytes))
+            }, ct);
+    }
+
+    private static byte[] Zip(
+        AuditExportManifest manifest, IReadOnlyDictionary<string, byte[]> files, byte[] manifestBytes)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, bytes) in manifest.Files.Select(x => (x.Name, files[x.Name]))
+                .Prepend(("manifest.json", manifestBytes)))
+            {
+                var entry = zip.CreateEntry(name);
+                entry.LastWriteTime = manifest.CreatedAt;
+                using var target = entry.Open();
+                target.Write(bytes);
+            }
+        return stream.ToArray();
     }
 
     private Task<T> ReleaseAsync<T>(
         string agencyId, string actorId, string caseId, string exportId, string action,
-        Func<AuditExportManifest, byte[], byte[], T> present, CancellationToken ct) =>
+        Func<AuditExportManifest, IReadOnlyDictionary<string, byte[]>, byte[], T> present, CancellationToken ct) =>
         InTransactionAsync(agencyId, async (db, tx) =>
         {
             await AuthorizeAsync(db, tx, actorId, caseId, ct);
@@ -271,13 +358,16 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
             if (receipt is not { RecordsBytes: { } recordsBytes, ManifestBytes: { } manifestBytes })
                 throw new InvalidOperationException("This earlier export cannot be opened.");
 
-            var data = await FetchAsync(new("exports", receipt.RecordsSha256, recordsBytes), ct);
+            var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var file in receipt.Files ?? [new(AuditExportPacketBuilder.DataFile,
+                "exports", receipt.RecordsSha256, recordsBytes)])
+                files.Add(file.Name, await FetchAsync(new(file.Bucket, file.Sha256, file.Bytes), ct));
             var manifestData = await FetchAsync(new("exports", receipt.ManifestSha256, manifestBytes), ct);
-            var manifest = AuditExportVerifier.Verify(data, manifestData);
+            var manifest = AuditExportVerifier.Verify(files, manifestData);
             if (manifest.ExportId != receipt.Id || manifest.CaseId != caseId || manifest.AgencyId != agencyId)
                 throw new InvalidDataException("The export belongs to another receipt.");
 
-            var result = present(manifest, data, manifestData);
+            var result = present(manifest, files, manifestData);
             await AuditAsync(db, tx, agencyId, actorId, action, "audit_export", receipt.Id,
                 Hash(new { receipt.Id, action, receipt.Purpose, receipt.Recipient }), ct);
             return result;
@@ -350,7 +440,8 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
         return new(r.GetString(0), r.GetString(1), Text(2), Text(3), r.GetString(4),
             r.GetFieldValue<DateTimeOffset>(5), r.IsDBNull(6) ? null : r.GetInt32(6),
             r.GetString(7), r.GetString(8), r.GetFieldValue<DateTimeOffset>(9), r.GetBoolean(10),
-            Long(11), Long(12), r.GetString(13));
+            Long(11), Long(12), r.GetString(13), Text(14) is { } files
+                ? JsonSerializer.Deserialize<StoredFile[]>(files, StoredJson) : null);
     }
 
     private static async Task<bool> IsReleasedAsync(

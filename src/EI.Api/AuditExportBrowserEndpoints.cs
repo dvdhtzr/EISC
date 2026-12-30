@@ -81,7 +81,7 @@ internal static class AuditExportBrowserEndpoints
             (HttpContext http, string caseId, string exportId, string file) =>
                 Run(http, false, async (service, context, ct) =>
                 {
-                    if (file is not ("records" or "manifest")) return Results.NotFound();
+                    if (!AuditExportService.DownloadFiles.Contains(file)) return Results.NotFound();
                     var download = await service.DownloadAsync(
                         context.AgencyId, context.ActorId, caseId, exportId, file, ct);
                     return Results.File(download.Bytes, download.ContentType, download.Name);

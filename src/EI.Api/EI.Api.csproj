@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
     <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
+    <ProjectReference Include="..\EI.Export\EI.Export.csproj" />
   </ItemGroup>
 </Project>

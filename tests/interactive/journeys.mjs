@@ -509,7 +509,7 @@ async function checkExport(person) {
   const { page } = person;
   const item = page.locator('[data-export-id]').first();
   await person.button('Open', item).click();
-  await person.sees('The data file matches the hashes in its manifest.');
+  await person.sees('Every file matches its hash in the manifest.');
   await page.getByLabel('Section').selectOption('contact');
   await page.locator('.export-record summary').first().click();
   await page.locator('.export-record dl').first().waitFor();
@@ -519,14 +519,18 @@ async function checkExport(person) {
     await person.sees(done);
     return readFileSync(await file.path());
   };
-  const data = await save('Download data file', /^Downloaded .*-records\.jsonl\.$/);
+  const data = await save('Download data file', /^Downloaded .*-records\.ndjson\.$/);
   const manifest = JSON.parse(await save('Download manifest', /^Downloaded .*-manifest\.json\.$/));
-  assert.equal(createHash('sha256').update(data).digest('hex'), manifest.files[0].sha256);
+  const matches = (name, bytes) => assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    manifest.files.find(file => file.name === name)?.sha256, `${name} differs from its manifest.`);
+  matches('records.ndjson', data);
+  matches('index.pdf', await save('Download PDF', /^Downloaded .*-index\.pdf\.$/));
+  assert.equal((await save('Download packet (ZIP)', /^Downloaded .*\.zip\.$/)).subarray(0, 2).toString(), 'PK');
   const records = data.toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line));
   assert.equal(records.length, manifest.recordCount);
   for (const section of ['contact', 'task'])
     assert.ok(records.some(record => record.section === section), `The data file has no ${section}.`);
-  await item.locator('summary', { hasText: /^Release history \([3-9]\)$/ }).click();
+  await item.locator('summary', { hasText: /^Release history \((?:[5-9]|\d\d)\)$/ }).click();
   await person.sees(/^Manifest downloaded by /);
 }
 
