@@ -1,11 +1,14 @@
 # M5 independent staffing evidence review
 
+Since M19 the same review is also possible
+[in the browser](M19_DECISION_MAKERS.md), under the same rules.
+
 ## Operator boundary
 
 A currently enrolled, explicitly assigned supervisor uses an
 individually bound, non-owner offline packet-operator database
-login. The browser runtime cannot insert review records or
-execute review functions.
+login. The browser runtime cannot insert review records. It can only
+run the checked functions of the Evidence page.
 
 Timing-source review additionally requires explicit consent scope.
 The supervisor must not be the author of the report under review.

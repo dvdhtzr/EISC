@@ -79,6 +79,10 @@ const reasons: Record<string, string> = {
     'The receipt does not match. Check the note fingerprint, the signer and the time, which must be after the note was written.',
   evidence_receipt_used: 'This receipt already proves the signature of another note.',
   evidence_signing_policy: 'No approved policy value covers this signing system on that date.',
+  evidence_consent_scope: 'This date may reveal consent, so it needs the "Consent evidence" assignment on this case.',
+  person_not_found: 'EISC knows no verified person with exactly this name. Check the spelling in the document.',
+  person_ambiguous: 'Several people have this name. Enter the person ID as well.',
+  authority_document_person: 'This document does not name the person yet. Use "Name a person from a document" first.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

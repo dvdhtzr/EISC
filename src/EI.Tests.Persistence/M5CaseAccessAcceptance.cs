@@ -48,7 +48,7 @@ internal static partial class Program
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: selfIssuer));
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, target: "R34-MISSING"));
         await Reject<ArgumentException>(() => Grant("events", coordinator));
-        await Reject<ArgumentException>(() => Grant("consents", reviewer));
+        await Reject<InvalidOperationException>(() => Grant("consents", coordinator));
         await Reject<ArgumentException>(() => Grant("transition", coordinator, id: "not-an-id"));
         await Reject<InvalidOperationException>(() => Grant("transition", reviewer));
         await Reject<InvalidOperationException>(() => Grant("documents_review", coordinator));
@@ -80,6 +80,12 @@ internal static partial class Program
             await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + first);
         await Grant("transition", coordinator, first);
         Check(await Current("transition", caseId) is null, "A retry restored ended case access.");
+
+        // A supervisor can also be given the consent dates of service starts.
+        var consentAccess = Id();
+        await Grant("consents", reviewer, consentAccess);
+        Check(await Current("consents", caseId) == "access-" + consentAccess, "Consent evidence was not granted.");
+        await repository.EndCaseAccessAsync(As(issuer), caseId, "access-" + consentAccess);
 
         // Other assignments, such as the coordinator's basic access, stay out of reach.
         var basic = (string)(await Scalar(admin, """
@@ -138,7 +144,7 @@ internal static partial class Program
         Check(await True(admin, $"""
             SELECT count(*) FILTER (WHERE action='case_access_granted')
                     = (SELECT count(*) FROM assignment WHERE id LIKE 'access-%')
-                AND count(*) FILTER (WHERE action='case_access_ended')=4
+                AND count(*) FILTER (WHERE action='case_access_ended')=5
                 AND (SELECT bool_and(approver_id='{issuer}' AND created_by='{issuer}')
                     FROM assignment WHERE id LIKE 'access-%')
                 AND eisc_verify_audit_chain()

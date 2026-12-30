@@ -557,6 +557,82 @@ async function signedIn(run) {
     await note.getByText('Fingerprint of this note').waitFor();
     await supervisor.accessible('signature review');
 
+    // Dates of a service start need their own assignment, because they may reveal consent.
+    const signature = review.locator('[data-evidence^="staffing|"][data-evidence$="|parent_signature"]');
+    await supervisor.sees('Dates of service starts are not shown');
+    assert.equal(await signature.count(), 0);
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Case ID').fill('DEMO-001');
+    await admin.button('Open case').click();
+    const consentAccess = admin.page.locator('[data-access-scope="consents"]');
+    await consentAccess.getByLabel('Supervisor').selectOption('DEMO-REVIEWER');
+    await admin.button('Grant access', consentAccess).click();
+    await admin.sees('Access granted to DEMO-REVIEWER.');
+    await supervisor.go('/cases/DEMO-001/evidence');
+    await signature.getByRole('button', { name: /^Review: Parent signature date/ }).click();
+    await signature.getByText('2026-10-12').waitFor();
+    await signature.getByLabel('Document', { exact: true }).selectOption({ label: 'Synthetic visit record, attendance page' });
+    await signature.getByLabel('Does it prove this?').selectOption('rejected');
+    await signature.getByLabel('What you checked').fill('The synthetic record shows no signature');
+    await supervisor.accessible('staffing evidence');
+    await signature.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('Parent signature date: occupational therapy: your decision was recorded.');
+  });
+
+  await run.check('decision-makers: name a person from a document, verify the authority once, then withdraw it', async () => {
+    const review = supervisor.page, count = table => sql(`SELECT count(*) FROM ${table}`);
+    const panel = review.locator('section').filter({ has: review.getByRole('heading', { name: 'Decision-makers' }) });
+    await panel.getByText('Name a person from a document', { exact: true }).click();
+    await panel.getByLabel('Document that names the person').selectOption({ label: 'Synthetic visit record' });
+    await panel.getByLabel('Full name, as the document shows it').fill('Nobody Example');
+    await supervisor.expecting(refused(409, '/people'), () => panel.getByRole('button', { name: 'Name this person' }).click());
+    await supervisor.alert('EISC knows no verified person');
+    await panel.getByLabel('Full name, as the document shows it').fill('Avery Example');
+    await panel.getByRole('button', { name: 'Name this person' }).click();
+    await supervisor.sees('Avery Example is linked to this case.');
+    await panel.getByText('Nobody has verified this person').waitFor();
+    assert.equal(count('document_person'), '1');
+
+    await panel.getByText("Review a person's authority", { exact: true }).click();
+    await panel.getByLabel('Person', { exact: true }).selectOption('PRN-001');
+    await panel.getByLabel('Service', { exact: true }).selectOption('SVC-DEMO-OT');
+    await panel.getByLabel('Purpose', { exact: true }).selectOption('cpse_transition');
+    await supervisor.accessible('decision-makers');
+    await panel.getByRole('button', { name: 'Start review' }).click();
+    await panel.getByLabel('Document', { exact: true }).selectOption({ label: 'Synthetic visit record, names Avery Example' });
+    await panel.getByLabel(/^Relationship to the child/).selectOption('parent');
+    await panel.getByLabel('May this person decide?').selectOption('authorized');
+    await panel.getByLabel('From this day').fill('2026-10-01');
+    await panel.getByLabel('What you checked').fill('The synthetic record names the parent');
+    await supervisor.accessible('authority decision');
+    await supervisor.screenshot('supervisor-decision-maker');
+    await review.route('**/decision-makers/PRN-001/reviews', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => panel.getByRole('button', { name: 'Record decision' }).click());
+    await supervisor.alert('The outcome is uncertain.');
+    await panel.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('Avery Example: your decision was recorded.');
+    const decision = panel.locator('[data-authority="PRN-001|SVC-DEMO-OT|cpse_transition"]');
+    await decision.getByText('May decide').first().waitFor();
+    assert.equal(count('decision_authority_review'), '1');
+
+    await decision.getByRole('button', { name: /^Review again/ }).click();
+    await decision.getByLabel('Document', { exact: true }).selectOption({ label: 'Synthetic visit record, names Avery Example' });
+    await decision.getByLabel(/^Relationship to the child/).selectOption('parent');
+    await decision.getByLabel('May this person decide?').selectOption('revoked');
+    await decision.getByLabel('From this day').fill('2026-10-01');
+    await decision.getByLabel('What you checked').fill('The synthetic authority was withdrawn');
+    await decision.getByRole('button', { name: 'Record decision' }).click();
+    await decision.getByText('Withdrawn').first().waitFor();
+    await supervisor.accessible('withdrawn authority');
+    assert.equal(count('decision_authority_review'), '2');
+  });
+
+  await run.check('evidence: the coordinator closes the task with the verified visit', async () => {
+    const { page } = coordinator;
+
     // Verifying closed nothing. The coordinator does that.
     assert.equal(sql("SELECT status FROM task WHERE kind='confirm_first_visit' AND service_id='SVC-DEMO-OT'"), 'open');
     await coordinator.go('/cases/DEMO-001/coordinator');
