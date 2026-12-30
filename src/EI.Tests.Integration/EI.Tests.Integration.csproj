@@ -17,6 +17,7 @@
     <ProjectReference Include="..\EI.Agents\EI.Agents.csproj" />
     <ProjectReference Include="..\EI.Api\EI.Api.csproj" />
     <ProjectReference Include="..\EI.Shared\EI.Shared.csproj" />
+    <ProjectReference Include="..\EI.DraftTrial\EI.DraftTrial.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

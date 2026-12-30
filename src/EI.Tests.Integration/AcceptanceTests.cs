@@ -147,6 +147,7 @@ public class AcceptanceTests
     [Fact]
     public void T10_Parent_Signed_Reduction_Does_Not_Alter_Authorization_Until_Effective() => M1AcceptanceScenarios.T10();
 
-    [Fact(Skip = "M6: drafting — a draft binding F1 and F3 inconsistently surfaces a blocked statement.")]
-    public void T11_Draft_With_Contradiction_Is_Blocked_In_Review() { }
+    [Fact]
+    public void T11_Draft_With_Contradiction_Is_Blocked_In_Review() =>
+        DraftValidatorTests.T11();
 }

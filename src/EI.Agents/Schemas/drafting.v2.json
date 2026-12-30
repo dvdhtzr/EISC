@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eisc.local/schemas/drafting.v2.json",
+  "title": "PAPONE draft output",
+  "description": "Locked output schema for drafting.v2: PAPONE statements and at most one proposed follow-up task, each bound to source records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "statements", "task", "unknowns", "review"],
+  "properties": {
+    "case_id": { "type": "string" },
+    "statements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["section", "text", "by", "locators"],
+        "properties": {
+          "section": { "type": "string", "enum": ["purpose", "action", "participant_response", "outcome", "next_steps", "evidence"] },
+          "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+          "by": { "type": "string", "enum": ["parent", "provider", "agency", "coordinator", "record"] },
+          "locators": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string" } }
+        }
+      }
+    },
+    "task": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["text", "owner", "due", "locators"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "owner": { "type": "string", "enum": ["coordinator", "supervisor", "evaluator", "provider", "biller"] },
+        "due": { "type": ["string", "null"] },
+        "locators": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string" } }
+      }
+    },
+    "unknowns": { "type": "array", "maxItems": 24, "items": { "type": "string", "minLength": 1, "maxLength": 600 } },
+    "review": { "type": "string", "enum": ["required"] }
+  }
+}

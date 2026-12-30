@@ -34,7 +34,7 @@ The priority is to make the application fully functional with persisted disposab
 ## Non-negotiable constraints
 
 - Preserve deterministic rules as authoritative.
-- AI remains OFF. Do not add model calls, Ollama dependencies, corpus signing, or model-backed execution.
+- AI remains OFF. Do not add model calls, Ollama dependencies, corpus signing, or model-backed execution. The one exception, approved on 2026-12-29, is the separate synthetic trial in `src/EI.DraftTrial` (see `docs/M17_DRAFTING_TRIAL.md`). The application must not reference it.
 - Do not use the long-lived runtime database for disposable acceptance tests.
 - Every acceptance run uses a disposable database created from migrations and synthetic seed, with cleanup in `finally`.
 - Destructive database actions must be disposable-only, explicitly confirmed, recoverable, and auditable.
