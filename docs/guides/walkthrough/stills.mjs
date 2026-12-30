@@ -225,6 +225,20 @@ try {
   await referral.getByLabel('What you compared').fill('Name, birth date and number match the document');
   await still(supervisor, 'referral', referral);
 
+  await coordinator.go('/cases/DEMO-001/family');
+  await coordinator.button('Correct the name').click();
+  await c.getByLabel('Full name, as the document shows it').fill('Maya Sample');
+  await c.getByLabel('Verified document that shows it').selectOption({ index: 1 });
+  await c.getByLabel('Why the name changes').fill('The family name was wrong on the referral');
+  await coordinator.button('Send for approval').click();
+  await coordinator.sees('The correction was sent.');
+  await supervisor.go('/cases/DEMO-001/family');
+  const correction = v.locator('[data-correction]');
+  await Promise.all([v.waitForEvent('download'), correction.getByRole('button', { name: /^Open original/ }).click()]);
+  await correction.getByLabel('Your decision').selectOption('approved');
+  await correction.getByLabel('What you checked').fill('The record shows this name');
+  await still(supervisor, 'name-correction', correction);
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');

@@ -201,6 +201,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
           : undefined}
         actions={<div className="action-row">
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/documents`}>Documents</Link>
+          <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/family`}>Child and family</Link>
           <button className="secondary-button"
             disabled={loading || writePending} onClick={refresh}>Refresh</button>
         </div>}

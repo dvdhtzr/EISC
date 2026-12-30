@@ -93,6 +93,13 @@ const reasons: Record<string, string> = {
   referral_match_undecided: 'Say for each child with the same name and birth date whether it is this child.',
   referral_identity_conflict:
     'The identity conflicts with another record, so this referral cannot be admitted. Put it on hold and find out which record is wrong.',
+  name_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  name_pending: 'Another correction of this name is waiting for a supervisor. Reload the page to see it.',
+  name_document_unverified: 'This document is not verified. A supervisor must verify it under Documents first.',
+  name_decided: 'Somebody already decided on this correction. Reload the page to see the decision.',
+  name_changed: 'The name changed since this correction was proposed. Reject it and propose it again.',
+  name_of_another_child:
+    'Another child has this name and birth date, and no different EI number tells them apart. Reject the correction and find out who this is.',
   referral_policy_missing:
     'Not admitted. An approved policy value is missing for one of the four intake deadlines. A supervisor can propose it under Policy values.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'

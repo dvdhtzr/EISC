@@ -38,8 +38,8 @@ child.
 EISC never merges two children. The database applies the rules of
 [identity review](M5_R34_IDENTITY_REVIEW.md) when the supervisor verifies, and again at admission.
 
-A name that changed since the earlier case also leads to a hold. Name corrections are the second
-part of M20.
+A former name counts as the same name. A name that nobody [corrected](M20_FAMILY_RECORD.md) in the
+earlier case leads to a hold.
 
 ## Who sees what
 

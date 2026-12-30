@@ -732,6 +732,67 @@ async function signedIn(run) {
     await admin.alert('Coordinator or supervisor access required.');
   });
 
+  await run.check('name: propose, lose the answer, save once, approve, and keep the change form open', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    const people = count('person'), forms = "document_request WHERE kind='change_form'";
+    const former = sql(`SELECT p.display_name FROM person p JOIN "case" c ON c.child_id=p.id WHERE c.id='DEMO-001'`);
+    const corrected = 'Maya Corrected';
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    await page.getByRole('link', { name: 'Child and family', exact: true }).click();
+    await coordinator.sees('The name was never corrected.');
+    await coordinator.button('Correct the name').click();
+    assert.equal(await coordinator.button('Send for approval').isDisabled(), true);
+    await page.getByLabel('Full name, as the document shows it').fill(corrected);
+    await page.getByLabel('Verified document that shows it').selectOption({ index: 1 });
+    await page.getByLabel('Why the name changes').fill('The certificate shows another family name');
+    await coordinator.accessible('name correction form');
+    await page.route('**/api/workspace/cases/DEMO-001/family/names', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Send for approval').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Send for approval').click();
+    await coordinator.sees('The correction was sent.');
+    assert.equal(count('child_name_correction'), '1');
+    await page.getByRole('heading', { level: 1, name: former }).waitFor();
+    assert.equal(await coordinator.button('Record decision').count(), 0);
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: '1 waiting, child and family of DEMO-001' }).click();
+    const item = review.locator('[data-correction]');
+    await Promise.all([review.waitForEvent('download'), item.getByRole('button', { name: /^Open original/ }).click()]);
+    await item.getByLabel('Your decision').selectOption('approved');
+    await item.getByLabel('What you checked').fill('The certificate shows this name');
+    await supervisor.accessible('name decision');
+    await supervisor.screenshot('supervisor-name-correction');
+    await item.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees(`The name is now ${corrected}.`);
+    await item.getByText('Not sent yet').waitFor();
+    assert.equal(count('person'), people);
+    assert.equal(count(forms), '1');
+
+    for (const path of ['/queue', '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing']) {
+      await coordinator.go(path);
+      await page.getByText(corrected).first().waitFor();
+      // Earlier contact notes keep it. They are folded.
+      assert.equal(await page.getByText(former).locator('visible=true').count(), 0, `${path} still shows the old name.`);
+    }
+    await coordinator.go('/cases/DEMO-001/documents');
+    const form = page.locator('[data-request]', { hasText: 'Change form for the corrected name' });
+    await form.getByText('Not sent yet').waitFor();
+    await form.getByRole('button', { name: /^Record as sent/ }).click();
+    await form.getByLabel('Sent on').fill(await form.getByLabel('Sent on').getAttribute('max'));
+    await form.getByRole('button', { name: 'Record as sent' }).click();
+    await form.getByText('Sent, not returned').waitFor();
+    await page.getByRole('link', { name: 'Child and family', exact: true }).click();
+    await page.getByText('Sent, not returned').waitFor();
+    await coordinator.accessible('corrected name');
+    await admin.go('/cases/DEMO-001/family');
+    await admin.alert('Coordinator or supervisor access required.');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -757,9 +818,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
