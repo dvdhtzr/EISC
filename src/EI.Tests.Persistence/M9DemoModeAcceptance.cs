@@ -157,6 +157,19 @@ internal static partial class Program
                     Connection("eisc_m2_probe", password));
             }
 
+            // A demo prepared by an earlier version gets the export assignments
+            // too, and one that was ended stays ended.
+            await Execute(admin, """
+                DELETE FROM assignment WHERE scope='audit_export' AND case_id='DEMO-001';
+                UPDATE assignment SET "end"=clock_timestamp() WHERE scope='audit_export' AND case_id='DEMO-002';
+                """);
+            await Execute(admin, preparation);
+            Check(await True(admin, """
+                SELECT count(*)=2 AND bool_and(("end" IS NULL)=(case_id='DEMO-001'))
+                FROM assignment WHERE scope='audit_export'
+                """), "The demo update did not add the missing export assignment.");
+            await Execute(admin, "UPDATE assignment SET \"end\"=NULL WHERE scope='audit_export'");
+
             var queue = await Send(HttpMethod.Get, queuePath);
 
             Check(queue.Status == HttpStatusCode.OK,
