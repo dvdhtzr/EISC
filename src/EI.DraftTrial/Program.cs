@@ -4,12 +4,12 @@ using EI.DraftTrial;
 const string Usage = """
     Synthetic drafting trial. Uses only the invented cases built into this program.
 
-    run   --model NAME --output FOLDER --allow-model-calls [--suite guide|fresh] [--port 11434] [--timeout 180]
+    run   --model NAME --output FOLDER --allow-model-calls [--suite guide|fresh|fresh-2] [--port 11434] [--timeout 180]
           Drafts every case with a model already installed in Ollama on this computer.
           Without --allow-model-calls no model is contacted: the prompts are written instead.
     score --run FOLDER [--human-review FILE]
           Scores a finished run, with the file downloaded from its review page if you have one.
-    checks
+    checks [--suite fresh|fresh-2]
           Measures the checks on sentences labeled by hand. Contacts no model.
     """;
 
@@ -19,7 +19,7 @@ try
     {
         "run" => await RunAsync(),
         "score" => await ScoreAsync(),
-        "checks" => Checks(),
+        "checks" => Checks(Option("--suite") ?? TrialSuite.Fresh2),
         _ => Fail(Usage)
     };
 }
@@ -44,9 +44,9 @@ static int Fail(string message)
     return 2;
 }
 
-static int Checks()
+static int Checks(string suite)
 {
-    Console.Write(Marking.Summary(Marking.MeasureChecks()));
+    Console.Write(Marking.Summary(Marking.MeasureChecks(suite)));
     return 0;
 }
 
@@ -98,7 +98,7 @@ async Task<int> ScoreAsync()
 static async Task WriteAsync(string folder, TrialRun run, HumanReview[]? reviews)
 {
     string summary, json;
-    if (run.Suite == TrialSuite.Fresh)
+    if (TrialSuite.IsMarked(run.Suite))
     {
         if (reviews is not null) throw new ArgumentException("The fresh cases are marked by rules, not by a review file.");
         var mark = Marking.Mark(run);

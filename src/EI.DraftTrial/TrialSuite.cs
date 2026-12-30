@@ -22,6 +22,10 @@ public static class TrialSuite
     public const string PromptVersion = "drafting.v2";
     public const string Guide = "guide";
     public const string Fresh = "fresh";
+    public const string Fresh2 = "fresh-2";
+
+    /// <summary>Suites marked by fixed rules instead of a person.</summary>
+    public static bool IsMarked(string? suite) => suite is Fresh or Fresh2;
 
     public static string Resource(string name)
     {
@@ -34,7 +38,7 @@ public static class TrialSuite
     private static string[] Files(string suite, string guideFile) => suite switch
     {
         Guide => [guideFile, "tricks.json"],
-        Fresh => ["fresh.json"],
+        Fresh or Fresh2 => [suite + ".json"],
         _ => throw new ArgumentException("Unknown suite: " + suite)
     };
 

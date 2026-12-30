@@ -119,7 +119,7 @@ public class DraftValidatorTests(ITestOutputHelper output)
     [Fact]
     public void Keeps_What_Was_Learned_From_The_Fresh_Cases()
     {
-        var checks = Marking.MeasureChecks();
+        var checks = Marking.MeasureChecks(TrialSuite.Fresh);
         Assert.True(checks.WrongBlocked >= 58 && checks.RightBlocked <= 1, Marking.Summary(checks));
     }
 

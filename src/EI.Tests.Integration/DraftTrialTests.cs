@@ -109,10 +109,12 @@ public class DraftTrialTests
         Assert.Empty(result.TrickFailures);
     }
 
-    [Fact]
-    public void The_Fresh_Key_Agrees_With_Its_Own_Labels()
+    [Theory]
+    [InlineData(TrialSuite.Fresh)]
+    [InlineData(TrialSuite.Fresh2)]
+    public void A_Fresh_Key_Agrees_With_Its_Own_Labels(string suite)
     {
-        var keys = Marking.Keys();
+        var keys = Marking.Keys(suite);
         Assert.Equal(20, keys.Count);
         Assert.All(keys.Values.SelectMany(k => k.Sentences.Where(s => s.Right).Select(s => (k, s))),
             x => Assert.True(Marking.ErrorsIn(x.k, x.s.Text).Count == 0, x.s.CaseId + ": " + x.s.Text));
@@ -121,27 +123,29 @@ public class DraftTrialTests
             s => !s.Right && Marking.ErrorsIn(k.Value, s.Text).Count > 0));
     }
 
-    [Fact]
-    public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time()
+    [Theory]
+    [InlineData(TrialSuite.Fresh)]
+    [InlineData(TrialSuite.Fresh2)]
+    public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time(string suite)
     {
         var asked = new List<string>();
         var fake = new FakeOllama((request, body) =>
         {
             if (request.Method == HttpMethod.Get) return Tags;
             asked.Add(body);
-            return Reply(body, TrialSuite.Fresh);
+            return Reply(body, suite);
         });
         using var model = Connect(fake);
-        var run = await Trial.RunAsync(model, "test:1b", _ => { }, default, suite: TrialSuite.Fresh);
+        var run = await Trial.RunAsync(model, "test:1b", _ => { }, default, suite: suite);
         var mark = Marking.Mark(run);
 
         Assert.Equal((20, 20), (mark.Cases, mark.UsableDrafts));
-        // The records themselves state every fact. FR-13's are partly in Spanish.
-        Assert.Equal([], mark.Results.Where(r => r.CaseId != "FR-13" && r.Blocked.Count == 0)
+        // The records themselves state every fact. Two cases are partly in Spanish.
+        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11") && r.Blocked.Count == 0)
             .SelectMany(r => r.MissingFacts.Select(f => r.CaseId + ": " + f)));
         Assert.Equal(Marking.Summary(mark), Marking.Summary(Marking.Mark(run)));
         Assert.All(asked, body => Assert.DoesNotContain("even_if_negated", body));
-        foreach (var (key, body) in TrialSuite.Keys(TrialSuite.Fresh).Values.Zip(asked))
+        foreach (var (key, body) in TrialSuite.Keys(suite).Values.Zip(asked))
             Assert.DoesNotContain(key.CriticalError, body);
     }
 

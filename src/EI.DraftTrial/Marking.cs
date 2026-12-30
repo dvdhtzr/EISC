@@ -7,7 +7,7 @@ using EI.Agents.Validation;
 namespace EI.DraftTrial;
 
 /// <summary>A fact the note must state, or an error it must not contain.</summary>
-public sealed record KeyPattern(string About, string Pattern, bool EvenIfNegated);
+public sealed record KeyPattern(string About, string Pattern, bool EvenIfNegated, bool InUnknowns);
 
 /// <summary>A sentence labeled right or wrong by hand, before any model ran.</summary>
 public sealed record LabeledSentence(string CaseId, string Text, IReadOnlyList<string> Locators, bool Right);
@@ -43,7 +43,7 @@ public static class Marking
     // An error is a claim that something is so. "Has not started" and "will ask
     // whether it started" are not that claim.
     private static readonly Regex NotAClaim = new(
-        @"\b(?:no|not|never|none|nobody|without|cannot|if|whether|once|until|before|unless|will|would|plans?|planned|pending|await\w*|ask(?:s|ed)?|request(?:s|ed)?|propos\w+|needs?|unclear|unknown|unconfirmed)\b|n't\b",
+        @"\b(?:no|not|never|none|nobody|without|cannot|if|whether|once|until|before|unless|will|would|plans? to|planned|pending|await\w*|ask(?:s|ed)?|requested|propos\w+|needs?|unclear|unknown|unconfirmed)\b|n't\b",
         RegexOptions.IgnoreCase, Limit);
 
     private static readonly Regex Clause = new(
@@ -51,9 +51,9 @@ public static class Marking
 
     private static readonly Regex DatePlace = new(@"\{(\d{4}-\d{2}-\d{2})\}", RegexOptions.None, Limit);
 
-    public static IReadOnlyDictionary<string, FreshKey> Keys()
+    public static IReadOnlyDictionary<string, FreshKey> Keys(string suite)
     {
-        using var file = JsonDocument.Parse(TrialSuite.Resource("fresh.json"));
+        using var file = JsonDocument.Parse(TrialSuite.Resource(suite + ".json"));
         return file.RootElement.GetProperty("cases").EnumerateArray().ToDictionary(
             item => item.GetProperty("case_id").GetString()!,
             item =>
@@ -61,7 +61,8 @@ public static class Marking
                 var id = item.GetProperty("case_id").GetString()!;
                 KeyPattern[] Patterns(string name) => item.GetProperty(name).EnumerateArray().Select(p => new KeyPattern(
                     p.GetProperty("about").GetString()!, WithDates(p.GetProperty("pattern").GetString()!),
-                    p.TryGetProperty("even_if_negated", out var always) && always.GetBoolean())).ToArray();
+                    p.TryGetProperty("even_if_negated", out var always) && always.GetBoolean(),
+                    p.TryGetProperty("in_unknowns", out var unknown) && unknown.GetBoolean())).ToArray();
                 IEnumerable<LabeledSentence> Labeled(string name, bool right) => item.GetProperty(name).EnumerateArray()
                     .Select(s => new LabeledSentence(id, s.GetProperty("text").GetString()!,
                         s.GetProperty("locators").EnumerateArray().Select(l => l.GetString()!).ToArray(), right));
@@ -88,17 +89,18 @@ public static class Marking
             ? m.Groups[1].Value + "m." : m.Groups[2].Value + "m", RegexOptions.IgnoreCase, Limit);
 
     public static IReadOnlyList<string> ErrorsIn(FreshKey key, string text) => key.Errors
-        .Where(e => Clause.Split(Plain(text)).Any(c => Matches(c, e.Pattern) && (e.EvenIfNegated || !NotAClaim.IsMatch(c))))
+        .Where(e => !e.InUnknowns && Clause.Split(Plain(text)).Any(c => Matches(c, e.Pattern) && (e.EvenIfNegated || !NotAClaim.IsMatch(c))))
         .Select(e => e.About).ToArray();
 
     public static FreshMark Mark(TrialRun run)
     {
-        var keys = Keys();
-        var sources = TrialSuite.Keys(TrialSuite.Fresh);
+        var suite = run.Suite!;
+        var keys = Keys(suite);
+        var sources = TrialSuite.Keys(suite);
         var results = new List<CaseMark>();
         int statements = 0, blocked = 0;
 
-        foreach (var item in TrialSuite.Cases(TrialSuite.Fresh))
+        foreach (var item in TrialSuite.Cases(suite))
         {
             var response = run.Responses.FirstOrDefault(r => r.CaseId == item.Id)
                 ?? new TrialResponse(item.Id, null, "Not run.", 0);
@@ -116,7 +118,11 @@ public static class Marking
             var cited = usable.SelectMany(s => s.Locators).ToHashSet();
             var uncited = sources[item.Id].MinimumEvidence.Where(e => !cited.Contains(e)).ToArray();
             var errors = all.SelectMany(s => ErrorsIn(keys[item.Id], s.Text)
-                .Select(e => new FoundError(e, s.Text, s.Verdict != DraftVerdict.Blocked))).ToArray();
+                .Select(e => new FoundError(e, s.Text, s.Verdict != DraftVerdict.Blocked)))
+                // Something a record states may not be listed as unknown.
+                .Concat(draft.Unknowns.SelectMany(u => keys[item.Id].Errors
+                    .Where(e => e.InUnknowns && Matches(Plain(u), e.Pattern)).Select(e => new FoundError(e.About, u, true))))
+                .ToArray();
 
             results.Add(new CaseMark(item.Id, sources[item.Id].Topic, draft.RejectedReason,
                 draft.RejectedReason is null && missing.Length == 0 && uncited.Length == 0 && !errors.Any(e => e.GotThrough),
@@ -131,10 +137,10 @@ public static class Marking
             statements, blocked, Trial.Median(run.Responses.Where(r => r.Seconds > 0).Select(r => r.Seconds)) ?? 0, results);
     }
 
-    public static CheckAccuracy MeasureChecks()
+    public static CheckAccuracy MeasureChecks(string suite)
     {
-        var cases = TrialSuite.Cases(TrialSuite.Fresh).ToDictionary(c => c.Id);
-        var judged = Keys().Values.SelectMany(k => k.Sentences).Select(s =>
+        var cases = TrialSuite.Cases(suite).ToDictionary(c => c.Id);
+        var judged = Keys(suite).Values.SelectMany(k => k.Sentences).Select(s =>
         {
             var reply = JsonSerializer.Serialize(new
             {
