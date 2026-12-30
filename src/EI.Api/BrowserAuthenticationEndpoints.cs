@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using EI.Agents;
+using EI.Blobs;
 using EI.Data;
 using EI.Data.Authentication;
 
@@ -79,7 +80,8 @@ internal static class BrowserAuthenticationEndpoints
         string connectionString,
         string agency,
         string dataMode,
-        AuditExportService? auditExports = null)
+        AuditExportService? auditExports = null,
+        WindowsFileBlobStore? blobs = null)
     {
         if (!configuration.GetValue<bool>(
             "BrowserAuth:Enabled"))
@@ -167,6 +169,8 @@ internal static class BrowserAuthenticationEndpoints
         AccountAdministrationEndpoints.Install(app,browserContexts,recovery);
 
         PolicyValueEndpoints.Install(app,browserContexts,recovery);
+
+        DocumentEndpoints.Install(app,browserContexts,recovery,blobs);
 
         AccountSetupEndpoints.Install(app,authentication,admission);
 

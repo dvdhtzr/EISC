@@ -248,7 +248,7 @@ public static class ApiHost
 
         BrowserAuthenticationEndpoints.EnableIfConfigured(
             app, configuration, connectionString, agency, dataMode,
-            auditExports);
+            auditExports, blobStore);
 
         app.MapGet("/health", () => Results.Ok(new
         {

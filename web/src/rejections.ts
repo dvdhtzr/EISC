@@ -46,6 +46,23 @@ const reasons: Record<string, string> = {
   policy_period_overlaps:
     'Another rule already covers some of these dates. Change that rule, or choose dates that do not overlap.',
   policy_proposal_decided: 'Someone already decided on this proposal. Reload the page to see the decision.',
+  document_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  document_case_closed: 'The case is closed. Its documents can be read and not changed.',
+  document_already_filed: 'This file is already filed on this case, as another kind or for another request.',
+  document_type_unsupported: 'This file is not a PDF, PNG or JPEG, or it is empty.',
+  document_too_large: 'This file is larger than 16 MB. Choose a smaller one.',
+  document_storage_unavailable: 'Documents are not available, because this installation has no document storage.',
+  document_integrity_blocked:
+    'Blocked. The stored file does not match its recorded fingerprint. Tell your administrator.',
+  document_received_too_early: 'The document was received before the request was sent. Check both dates.',
+  document_changed: 'The document or the case changed since you opened this page. Reload it, then decide again.',
+  document_not_opened: 'Open the original first, also when you correct an earlier decision.',
+  document_kind_mismatch: 'The request asks for another kind of document, so this one cannot complete it.',
+  document_request_not_sent: 'Record when the request was sent first.',
+  document_request_withdrawn: 'This request was withdrawn. Reload the page to see why.',
+  document_request_completed: 'Another document already completed this request.',
+  document_request_answered: 'A document was already filed for this request, so it cannot be withdrawn.',
+  document_step_recorded: 'This step is already recorded. Reload the page to see it.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

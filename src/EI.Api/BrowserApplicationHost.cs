@@ -130,6 +130,7 @@ internal static class BrowserApplicationHost
             "/policy-values",
             "/admin/accounts",
             "/cases/{caseId}/coordinator",
+            "/cases/{caseId}/documents",
             "/cases/{caseId}/closing",
             "/cases/{caseId}/supervision",
             "/cases/{caseId}/billing-review",

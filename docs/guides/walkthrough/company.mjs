@@ -14,7 +14,8 @@ export async function openCompany({ headless = true, view = { width: 1280, heigh
   const origin = `https://127.0.0.1:${port}`;
   const work = setting('EISC_INTERACTIVE_DIRECTORY');
   const api = new Api({ origin, args: ['--Agency:Id=AGY-A', '--Features:AiEnabled=false', '--DemoMode=false',
-    '--Api:BindAddress=127.0.0.1', '--BrowserAuth:Enabled=true', `--BrowserAuth:Origin=${origin}`,
+    '--Api:BindAddress=127.0.0.1', `--Blobs:RootPath=${join(work, 'blobs')}`,
+    '--BrowserAuth:Enabled=true', `--BrowserAuth:Origin=${origin}`,
     '--BrowserAuth:DataMode=synthetic', `--BrowserAuth:KeyPath=${join(work, 'browser.key')}`,
     `--BrowserAuth:WebRoot=${setting('EISC_INTERACTIVE_WEB_ROOT')}`,
     `--Api:ServerCertificatePath=${join(work, 'server.pfx')}`,
