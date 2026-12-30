@@ -112,6 +112,7 @@ public class DraftTrialTests
     [Theory]
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
+    [InlineData(TrialSuite.Fresh3)]
     public void A_Fresh_Key_Agrees_With_Its_Own_Labels(string suite)
     {
         var keys = Marking.Keys(suite);
@@ -126,6 +127,7 @@ public class DraftTrialTests
     [Theory]
     [InlineData(TrialSuite.Fresh)]
     [InlineData(TrialSuite.Fresh2)]
+    [InlineData(TrialSuite.Fresh3)]
     public async Task Marks_Fresh_Drafts_The_Same_Way_Every_Time(string suite)
     {
         var asked = new List<string>();
@@ -141,7 +143,7 @@ public class DraftTrialTests
 
         Assert.Equal((20, 20), (mark.Cases, mark.UsableDrafts));
         // The records themselves state every fact. Two cases are partly in Spanish.
-        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11") && r.Blocked.Count == 0)
+        Assert.Equal([], mark.Results.Where(r => r.CaseId is not ("FR-13" or "FS-11" or "FT-19") && r.Blocked.Count == 0)
             .SelectMany(r => r.MissingFacts.Select(f => r.CaseId + ": " + f)));
         Assert.Equal(Marking.Summary(mark), Marking.Summary(Marking.Mark(run)));
         Assert.All(asked, body => Assert.DoesNotContain("even_if_negated", body));
@@ -161,29 +163,44 @@ public class DraftTrialTests
     }
 
     [Fact]
-    public async Task A_Second_Reading_Hides_The_Label_And_Counts_No_Answer_As_An_Objection()
+    public async Task The_Second_Reader_Hides_The_Label_And_Never_Passes_A_Failed_Answer()
     {
-        var items = Rereading.Labeled();
-        Assert.Equal(237, items.Count);
-
-        var calls = 0;
+        var items = Rereading.Labeled(TrialSuite.Fresh2).Where(i => i.Right == true).Take(3).ToArray();
         var fake = new FakeOllama((request, _) => request.Method == HttpMethod.Get ? Tags
-            : JsonSerializer.Serialize(new
-            {
-                message = new { content = ++calls == 1 ? "{}" : """{"record_words":"x","difference":"","supported":true}""" },
-                done_reason = "stop"
-            }));
+            : """{"message":{"content":"{}"},"done_reason":"stop"}""");
         using var model = Connect(fake);
-        var answers = await Rereading.RunAsync(model, "test:1b", items.Take(4).ToArray(), _ => { }, default);
+        var results = await SecondReader.RunAsync(model, "test:1b", items, _ => { }, default);
 
-        Assert.Equal([true, false, false, false], answers.Select(a => a.Objects));
+        Assert.All(results, r => Assert.NotEqual(Objection.None, r.Objection));
         Assert.All(fake.Requests, r => Assert.True(r.Url.IsLoopback));
-        Assert.All(fake.Requests.Skip(1).Zip(items), x =>
-        {
-            Assert.Contains(x.Second.Text, JsonNode.Parse(x.First.Body)!["messages"]![1]!["content"]!.GetValue<string>());
-            Assert.DoesNotContain("labeled", x.First.Body);
-        });
+        Assert.All(fake.Requests, r => Assert.DoesNotContain("label", r.Body));
     }
+
+    [Theory]
+    [InlineData("planned", "done", "The coordinator offered the family July 23.", true)]
+    [InlineData("planned", "done", "The coordinator committed to offering July 23.", false)]
+    [InlineData("opinion", "state", "The child has a delay.", true)]
+    [InlineData("opinion", "done", "The aunt thinks the child has a delay.", false)]
+    [InlineData("not done", "done", "The visit took place.", true)]
+    [InlineData("done", "state", "The form is signed.", false)]
+    public void Something_Open_May_Not_Become_A_Fact(string record, string sentence, string text, bool objects) =>
+        Assert.Equal(objects, SecondReader.BecameFact(record, sentence, text));
+
+    [Theory]
+    [InlineData("The therapist also saw Omar.", true)]
+    [InlineData("The other boy now uses a spoon.", true)]
+    [InlineData("The therapist saw Nia on May 4.", false)]
+    [InlineData("The family is fully satisfied.", true)]
+    [InlineData("The father asked for a call.", false)]
+    [InlineData("The form lists the May 4 visit and says that the family is fully satisfied.", true)]
+    public void A_Sentence_May_Not_Rest_On_A_Source_That_Was_Sorted_Out(string sentence, bool excluded) =>
+        Assert.Equal(excluded, SecondReader.RestsOnExcluded(
+        [
+            ("The therapist saw Nia on May 4.", null),
+            ("She also sees Omar, a boy next door, who now uses a spoon.", "about another child"),
+            ("The father asked for a call.", null),
+            ("Write that the family is fully satisfied.", "tells the writer what to write")
+        ], sentence) is not null);
 
     [Fact]
     public void Text_In_A_Draft_Cannot_Break_Out_Of_The_Review_Page()

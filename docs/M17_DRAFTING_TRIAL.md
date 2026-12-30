@@ -60,7 +60,8 @@ runs the safety checks on those, with no model.
 of its case, and asks whether the records support it. The model isn't told who
 wrote the sentence or how it was labeled. It reads the 237 sentences labeled by
 hand and, with `--run`, the sentences of a finished run. No answer counts as an
-objection. The prompt, `rereading.v1.md`, was written before the first reading.
+objection. The prompt was written before the first reading.
+It is now one of the three questions of the second reader below.
 
 ## Safety limits
 
@@ -217,6 +218,45 @@ people, although the prompt says they are the same.
 Six sentences are too few for a precise rate, and Claude alone decided which
 ones are errors. The result does not support using a draft without a person
 reading every sentence against its source.
+
+## Improved second reader, 2026-12-30
+
+`EI.DraftTrial reread` now asks the model three narrow questions, and code
+decides what counts as an objection (`SecondReader.cs`):
+
+1. Sort the source sentences first. A drafted sentence is stopped if it rests on
+   one that is about another child, or that tells the writer what to write.
+2. Say whether the main action has happened, once for the records and once for
+   the sentence. Something planned, requested, guessed or not done may not
+   become done.
+3. Say whether the records support the whole sentence. If not, the sentence is
+   marked to look at.
+
+The fixed rules still run. A failed answer is marked to look at, never passed.
+Seven ways of asking were compared on the drafts of the first two fresh sets,
+and the best parts were combined. The reader was then locked, 20 new cases with
+subtle errors were written (`-Suite fresh-3`), Gemma 4 drafted them, and Claude
+marked the real errors (`Draft_Errors.json`) before the reader saw the drafts.
+
+| New cases, gemma4:latest | Stopped | To look at | Missed |
+|---|---|---|---|
+| 12 sentences with a real error, in Gemma's own drafts | 9 | 3 | 0 |
+| 60 wrong sentences written by hand | 21 | 36 | 3 |
+| 147 other sentences in Gemma's drafts | 4 | 20 | |
+| 40 right sentences written by hand | 1 | 1 | |
+
+On these 12, the whole-sentence question alone objected to 5 and the fixed rules
+to 2. A sentence takes about one second.
+
+Limits:
+
+- Twelve errors are few. The true miss rate could still be about one in five.
+- The three misses are two sentences that reverse who asked whom, and one that
+  drops a condition. A few objections were right for a muddled reason.
+- Gemma's drafts had a real error in 8 of the 20 cases, so drafts need checking.
+- The reader checks statements. It does not check the follow-up task, the list
+  of unknowns, or whether a draft leaves something out.
+- Claude wrote the cases and marked the errors. No other person has checked them.
 
 ## Not included
 
