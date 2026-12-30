@@ -79,6 +79,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Policy values and their approval: [`docs/M19_POLICY_VALUES.md`](docs/M19_POLICY_VALUES.md).
 - Case documents, requests and their review: [`docs/M19_DOCUMENTS.md`](docs/M19_DOCUMENTS.md).
 - Evidence for stages, intake and signed notes: [`docs/M19_EVIDENCE.md`](docs/M19_EVIDENCE.md).
+- Staffing evidence and who may decide for the child: [`docs/M19_DECISION_MAKERS.md`](docs/M19_DECISION_MAKERS.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
 - AI drafting trial on invented cases: [`docs/M17_DRAFTING_TRIAL.md`](docs/M17_DRAFTING_TRIAL.md).
 - Milestone history and acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).

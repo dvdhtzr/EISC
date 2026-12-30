@@ -5,7 +5,9 @@ import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
 import { originalName } from '../documents';
 import { evidenceKey, evidenceStatus, evidenceTitle, groups } from '../evidence';
-import type { CaseEvidence, EvidenceDocument, EvidenceEntries, EvidenceItem, EvidenceTarget } from '../evidence';
+import type { AuthorityEntries, AuthorityTarget, CaseEvidence, EvidenceDocument, EvidenceEntries, EvidenceItem, EvidenceTarget } from '../evidence';
+import { DecisionMakers } from '../DecisionMakers';
+import type { AuthorityScope } from '../DecisionMakers';
 import { EvidenceFactsList, EvidenceForm } from '../EvidenceForm';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
@@ -27,9 +29,11 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const documentsPath = `/cases/${encodeURIComponent(caseId)}/documents`;
   const [data, setData] = useState<CaseEvidence | null>(null);
   const [open, setOpen] = useState<{ key: string; target: EvidenceTarget } | null>(null);
+  const [authority, setAuthority] = useState<{ scope: AuthorityScope; target: AuthorityTarget } | null>(null);
   const { busy, error, notice, setError, clear, run, save } = useCaseSaves<CaseEvidence>(root, session, onSessionExpired, saved => {
     setData(saved);
     setOpen(null);
+    setAuthority(null);
   });
 
   const load = useCallback(async () => {
@@ -51,7 +55,16 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     const detail = item.detail ? `?detail=${encodeURIComponent(item.detail)}` : '';
     const target = await browserRequest<EvidenceTarget>(root + address(item) + detail);
     setData(await browserRequest<CaseEvidence>(`${root}/evidence`));
+    setAuthority(null);
     setOpen({ key: evidenceKey(item), target });
+  }, '', 'The review could not be opened. Try again.');
+
+  const reviewAuthority = ({ personId, serviceId, purpose }: AuthorityScope) => void run(async () => {
+    const target = await browserRequest<AuthorityTarget>(`${root}/evidence/decision-makers/${encodeURIComponent(personId)
+      }?service=${encodeURIComponent(serviceId)}&purpose=${encodeURIComponent(purpose)}`);
+    setData(await browserRequest<CaseEvidence>(`${root}/evidence`));
+    setOpen(null);
+    setAuthority({ scope: { personId, serviceId, purpose }, target });
   }, '', 'The review could not be opened. Try again.');
 
   const openOriginal = (document: EvidenceDocument) => void run(async () => {
@@ -63,6 +76,18 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     const content = { detail: item.detail, targetHash: target.targetHash, reviewVersion: target.reviewVersion,
       documentId: document.id, documentState: document.state, ...entries };
     save(`${address(item)}/reviews`, content, id => ({ id, ...content }), `${evidenceTitle(item)}: your decision was recorded.`);
+  }
+
+  function decideAuthority(scope: AuthorityScope, name: string, document: EvidenceDocument, entries: AuthorityEntries) {
+    const content = { serviceId: scope.serviceId, purpose: scope.purpose, targetHash: authority?.target.targetHash,
+      reviewVersion: authority?.target.reviewVersion, documentId: document.id, documentState: document.state, ...entries };
+    save(`/evidence/decision-makers/${encodeURIComponent(scope.personId)}/reviews`, content, id => ({ id, ...content }),
+      `${name}: your decision was recorded.`);
+  }
+
+  function namePerson(document: EvidenceDocument, name: string, personId: string) {
+    const content = { documentId: document.id, documentState: document.state, name, personId: personId || null };
+    save('/evidence/people', content, () => content, `${name} is linked to this case.`);
   }
 
   if (!data) return error ? <ErrorState message={error} retry={() => void load()} /> : <LoadingState />;
@@ -79,6 +104,8 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     {data.isOpen && groups.map(group => {
       const items = data.items.filter(item => group.areas.includes(item.area));
       return <Panel title={group.title} key={group.title}>
+        {group.areas.includes('staffing') && !data.reviewsTiming && <p className="muted">Dates of service starts are not shown, because they
+          may reveal consent. An administrator can give you the "Consent evidence" assignment on Case assignments.</p>}
         {items.length === 0 && <EmptyState message={group.empty} />}
         {items.map(item => {
           const key = evidenceKey(item), title = evidenceTitle(item);
@@ -105,5 +132,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
         })}
       </Panel>;
     })}
+    {data.isOpen && <DecisionMakers data={data} documentsPath={documentsPath} busy={busy} open={authority} onReview={reviewAuthority}
+      onCancel={() => { clear(); setAuthority(null); }} onOpen={openOriginal} onDecide={decideAuthority} onName={namePerson} />}
   </>;
 }

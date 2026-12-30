@@ -189,6 +189,23 @@ try {
   await visit.getByLabel('Visit ended').fill('2026-10-27T10:45');
   await visit.getByLabel('What you checked').fill('Times and signatures on the record');
   await still(supervisor, 'evidence', visit);
+  await v.getByText('Name a person from a document', { exact: true }).click();
+  await v.getByLabel('Document that names the person').selectOption({ index: 1 });
+  await v.getByLabel('Full name, as the document shows it').fill('Avery Example');
+  await v.getByRole('button', { name: 'Name this person' }).click();
+  await supervisor.sees('Avery Example is linked to this case.');
+  await v.getByText("Review a person's authority", { exact: true }).click();
+  await v.getByLabel('Person', { exact: true }).selectOption('PRN-001');
+  await v.getByLabel('Service', { exact: true }).selectOption('SVC-DEMO-OT');
+  await v.getByLabel('Purpose', { exact: true }).selectOption('cpse_transition');
+  await v.getByRole('button', { name: 'Start review' }).click();
+  const authority = v.getByRole('form', { name: 'Authority of Avery Example' });
+  await authority.getByLabel('Document', { exact: true }).selectOption({ index: 1 });
+  await authority.getByLabel(/^Relationship to the child/).selectOption('parent');
+  await authority.getByLabel('May this person decide?').selectOption('authorized');
+  await authority.getByLabel('From this day').fill('2026-10-01');
+  await authority.getByLabel('What you checked').fill('The record names the parent and is signed');
+  await still(supervisor, 'decision-maker', authority);
 
   const b = biller.page;
   await biller.go('/queue');

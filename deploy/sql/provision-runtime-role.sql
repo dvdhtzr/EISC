@@ -498,6 +498,11 @@ GRANT EXECUTE ON FUNCTION eisc_evidence_list(text,text),
     eisc_evidence_decide(text,text,text,text,text,text,text,integer,text,text,text,text,timestamptz,timestamptz,
         text,text,timestamptz,text,text,integer)
 TO eisc_runtime;
+REVOKE ALL ON document_person FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_evidence_person(text,text,text,text,text,text),
+    eisc_evidence_authority_source(text,text,text,text,text),
+    eisc_evidence_authority_decide(text,text,text,text,text,text,text,integer,text,text,text,text,date,date,text)
+TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any

@@ -1,6 +1,6 @@
 # Case assignment administration
 
-`/admin/assignments` lets an administrator grant and end the eight case
+`/admin/assignments` lets an administrator grant and end the nine case
 assignments that closing, evaluating, supervising and billing a case need. Before this page they could only be set
 in the database.
 
@@ -9,6 +9,7 @@ in the database.
 | `transition` | the case's assigned coordinator | record the plan and notification, close the case |
 | `staffing` | the case's assigned coordinator | close first-visit tasks |
 | `documents_review` | an independent supervisor | verify the evidence |
+| `consents` | an independent supervisor | together with `documents_review`: [verify service-start dates](M19_DECISION_MAKERS.md), which may reveal consent (added by M19) |
 | `coordination_assignment` | an independent supervisor | see the case in the supervision queue, [cover or reassign it](M13_SUPERVISION_SLICE.md) (added by M13) |
 | `evaluation` | an evaluator who is not the coordinator's own person | see the case in the evaluation queue and work on its evaluation (added after M16) |
 | `billing` | a biller who is not the coordinator's own person | [calculate and record the case's claims](M14_BILLING_SLICE.md) (added by M14) |
@@ -44,8 +45,8 @@ and accounts created in the browser are not until an administrator
 The web application's database role still cannot write or change assignments
 directly beyond referral admission. It can only run three functions
 (`eisc_case_access_read`, `_grant` and `_end`), which check these rules
-themselves. Verifying evidence still needs the separate offline reviewer login,
-so this page cannot create evidence.
+themselves. This page cannot create evidence. A supervisor verifies it on the
+[Evidence page](M19_EVIDENCE.md) or with the separate offline reviewer login.
 
 Requests: `GET` and `POST /api/admin/cases/{id}/assignments`, and
 `POST /api/admin/cases/{id}/assignments/{assignmentId}/end`. They use the same
@@ -54,7 +55,7 @@ accounts or change roles.
 
 ## Upgrade
 
-Apply migrations up to `20261230120000_ReviewerExport`, then rerun
+Apply migrations up to `20261231200000_BrowserDecisionMakers`, then rerun
 `deploy/sql/provision-runtime-role.sql`.
 
 Acceptance: `M5_CASE_ACCESS_ADMINISTRATION_PASS` (`--referral-clock-only`) and

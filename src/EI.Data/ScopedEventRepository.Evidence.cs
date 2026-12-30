@@ -14,6 +14,16 @@ public sealed record EvidenceDecision(string? Id, string? Detail, string? Target
     DateTimeOffset? OccurredAt, DateTimeOffset? EndedAt,
     string? NoteHash, string? SignerId, DateTimeOffset? SignedAt, string? Receipt, string? PolicyId, int? PolicyVersion);
 
+/// <summary>The name as the document prints it. PersonId is only needed when several people share it.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DocumentPerson(string? DocumentId, string? DocumentState, string? Name, string? PersonId);
+
+/// <summary>Who may decide for the child, for one service and purpose. Both days count, and no last day means open-ended.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record AuthorityDecision(string? Id, string? ServiceId, string? Purpose, string? TargetHash, int? ReviewVersion,
+    string? DocumentId, string? DocumentState, string? Relationship, string? Decision,
+    DateOnly? ValidFrom, DateOnly? ValidUntil, string? Finding);
+
 public sealed partial class ScopedEventRepository
 {
     public Task<string> ReadEvidenceAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
@@ -41,6 +51,34 @@ public sealed partial class ScopedEventRepository
                 {decision.TargetHash ?? ""},{decision.ReviewVersion ?? -1},{decision.DocumentId ?? ""},{decision.DocumentState ?? ""},
                 {decision.Decision ?? ""},{decision.Finding ?? ""},{occurred},{ended},{note},{signer},{signed},{receipt},
                 {policy},{version})::text AS "Value"
+            """, ct);
+    }
+
+    public Task<string> NameDocumentPersonAsync(RepositoryIdentity identity, string caseId, DocumentPerson body,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var person = OptionalText("person", body.PersonId);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_evidence_person({identity.ActorId},{caseId},{body.DocumentId ?? ""},{body.DocumentState ?? ""},
+                {body.Name ?? ""},{person})::text AS "Value"
+            """, ct);
+    }
+
+    public Task<string> ReadAuthorityTargetAsync(RepositoryIdentity identity, string caseId, string person, string service,
+        string purpose, CancellationToken ct = default) => DocumentAsync(identity,
+            $"SELECT eisc_evidence_authority_source({identity.ActorId},{caseId},{person},{service},{purpose})::text AS \"Value\"", ct);
+
+    public Task<string> DecideAuthorityAsync(RepositoryIdentity identity, string caseId, string person, AuthorityDecision decision,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        NpgsqlParameter from = OptionalDay("from", decision.ValidFrom), until = OptionalDay("until", decision.ValidUntil);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_evidence_authority_decide({identity.ActorId},{caseId},{person},{decision.ServiceId ?? ""},{decision.Purpose ?? ""},
+                {decision.Id ?? ""},{decision.TargetHash ?? ""},{decision.ReviewVersion ?? -1},{decision.DocumentId ?? ""},
+                {decision.DocumentState ?? ""},{decision.Relationship ?? ""},{decision.Decision ?? ""},{from},{until},
+                {decision.Finding ?? ""})::text AS "Value"
             """, ct);
     }
 

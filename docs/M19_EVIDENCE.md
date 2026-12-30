@@ -17,6 +17,8 @@ of M19 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md).
 | Approval to close the case | The coordinator closes the case |
 | Signature on a contact note | The note shows as signed outside EISC |
 
+The page also covers [staffing reports and decision-makers](M19_DECISION_MAKERS.md).
+
 Verifying closes nothing. The coordinator does that afterwards, under the same rules as before.
 
 ## Who can use it

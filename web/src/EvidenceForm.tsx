@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { kindLabels } from './documents';
-import { stageTime } from './evidence';
+import { reportedValue, stageTime } from './evidence';
 import type { EvidenceDocument, EvidenceEntries, EvidenceItem, EvidenceTarget, SigningSystem } from './evidence';
 import { sections } from './Papone';
+import { humanize } from './queue';
 
 const time = (value: string) => new Date(value).toLocaleString();
 
@@ -12,6 +13,7 @@ const time = (value: string) => new Date(value).toLocaleString();
 export function EvidenceFactsList({ item, target }: { item: EvidenceItem; target: EvidenceTarget }) {
   const { target: facts, targetHash } = target;
   const note = facts.note ?? facts.record?.papone_json;
+  const reported = reportedValue(item, facts);
   const happened = facts.occurredAt ?? facts.record?.bt_effective_at;
   return <>
     <dl>
@@ -19,6 +21,12 @@ export function EvidenceFactsList({ item, target }: { item: EvidenceItem; target
       {facts.planEffectiveFrom && <><dt>Plan applies from</dt><dd>{facts.planEffectiveFrom}</dd></>}
       {facts.registered && <><dt>Verified now</dt><dd>{time(facts.registered.occurredAt)}
         {facts.registered.endedAt && ` to ${time(facts.registered.endedAt)}`}, by {facts.registered.reviewerId}</dd></>}
+      {reported && <><dt>Reported</dt><dd>{humanize(reported).toLowerCase() === reported ? humanize(reported) : reported}</dd></>}
+      {facts.report?.Anchors?.LaterProjectionReference && <><dt>Reason in the report</dt><dd>{facts.report.Anchors.LaterProjectionReference}</dd></>}
+      {facts.report?.SourceReference && <><dt>Source in the report</dt><dd>{facts.report.SourceReference}</dd></>}
+      {facts.report?.ProviderId && <><dt>Provider</dt><dd>{facts.report.ProviderId}</dd></>}
+      {facts.report?.Report && <><dt>Reported for</dt><dd>{time(facts.report.Report.ReportedAt)}</dd></>}
+      {facts.reporterId && <><dt>Reported by</dt><dd>{facts.reporterId}</dd></>}
       {happened && <><dt>Happened</dt><dd>{time(happened)}</dd></>}
       {facts.participantName && <><dt>With</dt><dd>{facts.participantName}</dd></>}
       {facts.authorId && <><dt>Written by</dt><dd>{note?.authorName ? `${note.authorName} (${facts.authorId})` : facts.authorId}</dd></>}

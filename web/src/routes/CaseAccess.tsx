@@ -5,7 +5,7 @@ import { ApiError, browserRequest, roleLabel } from '../auth';
 import type { Session } from '../auth';
 import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
 
-type Scope = 'transition' | 'staffing' | 'documents_review' | 'coordination_assignment'
+type Scope = 'transition' | 'staffing' | 'documents_review' | 'consents' | 'coordination_assignment'
   | 'evaluation' | 'billing' | 'billing_review' | 'audit_export';
 
 interface Access {
@@ -26,6 +26,8 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
     purpose: 'Lets the case\'s coordinator work on staffing and close first-visit tasks.' },
   { scope: 'documents_review', title: 'Evidence review',
     purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' },
+  { scope: 'consents', title: 'Consent evidence',
+    purpose: 'Lets a supervisor who reviews evidence also verify the dates of a service start, which may reveal consent.' },
   { scope: 'coordination_assignment', title: 'Coverage and reassignment',
     purpose: 'Lets a supervisor see this case in the supervision queue, start or end temporary coverage, and reassign the case.' },
   { scope: 'evaluation', title: 'Evaluation',

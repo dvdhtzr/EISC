@@ -297,6 +297,7 @@ internal static partial class Program
                     AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname ~ '^eisc_(evidence|stage_evidence|papone_signing|intake_review|intake_operator|intake_reconciliation)_'
                         AND (has_function_privilege('public',p.oid,'EXECUTE') OR has_function_privilege('eisc_runtime',p.oid,'EXECUTE')
                             <>(p.proname IN ('eisc_evidence_list','eisc_evidence_source','eisc_evidence_decide',
+                                'eisc_evidence_person','eisc_evidence_authority_source','eisc_evidence_authority_decide',
                                 'eisc_papone_signing_projection','eisc_intake_reconciliation_projection'))))
                     AND (SELECT count(*) FROM browser_evidence_review w JOIN audit_event a ON a.target_id=w.id
                         AND a.actor_id=w.reviewed_by AND a.action ~ '_(verified|rejected)$')=(SELECT count(*) FROM browser_evidence_review)
