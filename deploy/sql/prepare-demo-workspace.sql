@@ -93,7 +93,6 @@ BEGIN
         ('OSC-001','coordinator','evaluation'),
         ('OSC-001','biller','billing'),
         ('OSC-001','supervisor','coordination_assignment'),
-        ('OSC-001','supervisor','audit_export'),
         ('DEMO-REVIEWER','supervisor','documents_review')
     ) AS scopes(actor,role,scope);
 
@@ -300,8 +299,7 @@ BEGIN
         ('DEMO-001','OSC-001','evaluator','evaluation'),
         ('DEMO-002','DEMO-COORD-A','coordinator','events'),
         ('DEMO-002','DEMO-COORD-A','coordinator','intake'),
-        ('DEMO-002','OSC-001','supervisor','coordination_assignment'),
-        ('DEMO-002','OSC-001','supervisor','audit_export')
+        ('DEMO-002','OSC-001','supervisor','coordination_assignment')
     ) AS scopes(case_id,actor,role,scope);
 
     INSERT INTO task
@@ -425,6 +423,26 @@ BEGIN
       AND e.id IN ('DEMO-CALL-1028-A','DEMO-CALL-1028-B','DEMO-CALL-1029-A',
                    'DEMO-CALL-1029-B','DEMO-CALL-1102-A','DEMO-CALL-1110-A',
                    'DEMO-CALL-1110-B');
+END;
+$$;
+
+-- Reviewer exports. Kept apart from the blocks above, which skip a demo that was
+-- prepared by an earlier version. An assignment that was ended stays ended.
+DO $$
+BEGIN
+    PERFORM set_config('eisc.agency_id', 'AGY-A', true);
+
+    INSERT INTO assignment
+        (agency_id,id,case_id,agency_user_id,role,scope,"start",
+         approver_id,created_by,created_at)
+    SELECT 'AGY-A',id,case_id,'OSC-001','supervisor','audit_export',
+           clock_timestamp(),'DEMO-REVIEWER','DEMO-SEED',clock_timestamp()
+    FROM (VALUES
+        ('DEMO-ASGN-AUDIT_EXPORT-OSC-001','DEMO-001'),
+        ('DEMO-ASGN-DEMO-002-AUDIT_EXPORT-supervisor','DEMO-002')
+    ) AS exports(id,case_id)
+    WHERE NOT EXISTS (SELECT 1 FROM assignment a
+                      WHERE a.agency_id = 'AGY-A' AND a.id = exports.id);
 END;
 $$;
 
