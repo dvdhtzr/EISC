@@ -1,0 +1,170 @@
+// Takes the screenshots of the guides: node stills.mjs [output folder]
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { localInput } from '../../../tests/interactive/harness.mjs';
+import { assign, hire, openCompany } from './company.mjs';
+import { prepare } from './environment.mjs';
+import { acknowledge, act, openTask, panel, promise, said } from './scenes.mjs';
+import { Stage } from './stage.mjs';
+
+process.env.TZ = 'America/New_York';
+const output = resolve(process.argv[2] ?? join(import.meta.dirname, '../source/images'));
+mkdirSync(output, { recursive: true });
+const environment = await prepare(output);
+const s = new Stage({ output, durations: {}, record: false });
+let company;
+
+// A picture of the whole window, or of the area that the given parts cover.
+async function still(guest, name, parts, { space = 8 } = {}) {
+  const { page } = guest;
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement?.blur());
+  const path = join(output, `${name}.jpg`), look = { path, type: 'jpeg', quality: 88 };
+  if (!parts) { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot(look); return; }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const boxes = await Promise.all([parts].flat().map(part => part.boundingBox()));
+  const left = Math.min(...boxes.map(b => b.x)) - space, top = Math.min(...boxes.map(b => b.y)) - space;
+  const clip = { x: Math.max(0, left), y: Math.max(0, top), width: Math.max(...boxes.map(b => b.x + b.width)) + space - left, height: Math.max(...boxes.map(b => b.y + b.height)) + space - top };
+  await page.screenshot({ ...look, fullPage: true, clip });
+}
+
+try {
+  company = await openCompany({ view: { width: 1180, height: 760 }, scale: 2 });
+  const { admin } = company;
+  await admin.go('/queue');
+  await still(admin, 'sign-in', admin.page.locator('.login-card'), { space: 0 });
+  const { coordinator, supervisor, evaluator, biller, second } = await hire(company);
+  await assign(company);
+  const c = coordinator.page;
+  await still(admin, 'case-assignments', admin.page.locator('[data-access-scope=evaluation]'));
+
+  await coordinator.go('/queue');
+  await still(coordinator, 'coordinator-queue');
+  await c.getByRole('link', { name: /^Open case DEMO-001/ }).first().click();
+  await c.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
+  await coordinator.settled();
+  await still(coordinator, 'case-workspace');
+  await still(coordinator, 'service-status', panel(coordinator, 'Service status'));
+  await still(coordinator, 'monthly', panel(coordinator, 'Monthly conversation'));
+  await coordinator.button('Document contact').click();
+  await c.getByLabel('Activity date and time').fill(localInput(-20));
+  await c.getByLabel('Fact 1').fill(said);
+  await c.getByLabel('Reported by').selectOption('parent');
+  await c.getByLabel('Actual participant (if known)').selectOption('PRN-001');
+  await c.getByLabel('What have you agreed to do?').fill(promise);
+  await c.locator('#commitment-due').fill(localInput(24 * 60));
+  await still(coordinator, 'contact-facts', c.locator('fieldset').filter({ has: c.getByLabel('Fact 1') }));
+  await still(coordinator, 'contact-next', c.locator('fieldset').filter({ has: c.locator('#commitment-due') }));
+  await coordinator.button('Save confirmed contact').click();
+  await coordinator.button('Acknowledge and return to workspace').waitFor();
+  await still(coordinator, 'saved', c.locator('#main-content > *').first());
+  await acknowledge(s, coordinator);
+  await c.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
+  await still(coordinator, 'commitments', panel(coordinator, 'Outstanding commitments'));
+  await openTask(s, coordinator, 'Confirm first visit');
+  await c.locator('#closing-evidence').selectOption({ index: 1 });
+  await still(coordinator, 'first-visit', c.locator('.task-completion'));
+
+  await coordinator.go('/cases/DEMO-001/coordinator');
+  await coordinator.button('Open staffing work for SVC-DEMO-OT').click();
+  const service = c.locator('#service-SVC-DEMO-OT');
+  await coordinator.button('Record timing evidence', service).click();
+  await service.getByLabel('Reported parent signature date').fill('2026-10-12');
+  await service.getByLabel('Reported written consent date').fill('2026-10-12');
+  await service.getByLabel('Reported projected initiation date').fill('2026-10-26');
+  await service.getByLabel('Device applicability').selectOption('ordinary');
+  await service.getByLabel('Reported source reference').fill('Signed plan, page 4');
+  await still(coordinator, 'timing', service.locator('form').filter({ has: c.getByLabel('Reported parent signature date') }));
+  await coordinator.go('/cases/DEMO-001/closing');
+  await still(coordinator, 'closing', [panel(coordinator, '1. Transition plan'), panel(coordinator, '3. Close the case')]);
+  await coordinator.go('/cases/DEMO-001/ai');
+  await still(coordinator, 'ai-off', c.getByRole('heading', { name: 'AI is OFF' }).locator('xpath=..'));
+
+  // A correction: the earlier version stays in the history.
+  await coordinator.go('/cases/DEMO-001/coordinator');
+  const text = 'Agency offered one weekly visit. The plan needs two.';
+  await coordinator.button('Document contact').click();
+  await c.getByLabel('Activity type').selectOption({ label: 'Staffing phone call' });
+  await c.getByLabel('Activity date and time').fill(localInput(-40));
+  await c.getByLabel('Start time (if known)').fill(localInput(-40));
+  await c.getByLabel('End time (if known)').fill(localInput(-31));
+  await c.getByLabel('Fact 1').fill(text);
+  await coordinator.button('Save confirmed contact').click();
+  await acknowledge(s, coordinator);
+  const history = panel(coordinator, 'Case history');
+  await history.locator('tr', { hasText: text }).first().getByRole('button', { name: 'Correct PAPONE note' }).click();
+  await c.getByLabel('Correct the start or end time').check();
+  await c.getByLabel('Corrected end time').fill(`${localInput(-32)}:00`);
+  await c.getByLabel('Reason for the time correction').fill('Call ended one minute earlier');
+  await still(coordinator, 'correction', c.locator('fieldset').filter({ has: c.getByLabel('Corrected end time') }));
+  await coordinator.button('Save linked correction').click();
+  await acknowledge(s, coordinator);
+  await still(coordinator, 'history', c.locator('table[aria-label="Case history"] tbody').nth(0));
+
+  await evaluator.go('/queue');
+  await still(evaluator, 'evaluation-queue');
+  await evaluator.go('/cases/DEMO-001/evaluation');
+  await still(evaluator, 'evaluation');
+  await evaluator.go('/cases/DEMO-001/coordinator');
+  await evaluator.alert('You do not have access to this case.');
+  await still(evaluator, 'refused-access');
+
+  const v = supervisor.page;
+  await supervisor.go('/queue');
+  await v.getByLabel('Show only cases needing attention').uncheck();
+  await still(supervisor, 'supervision-queue');
+  await supervisor.go('/cases/DEMO-001/supervision');
+  const form = v.locator('form').filter({ has: supervisor.button('Start coverage') });
+  await form.getByRole('combobox', { name: 'Coordinator' }).selectOption('DEMO-COORD-B');
+  await form.getByLabel('Coverage ends').fill(localInput(8 * 60));
+  await form.getByLabel('Reason').fill('Planned absence this afternoon');
+  await still(supervisor, 'coverage', [panel(supervisor, 'Open tasks of the primary coordinator'), panel(supervisor, 'Temporary coverage')]);
+  await supervisor.go('/cases/DEMO-001/billing-review');
+  await v.locator('tr[data-event-id=E01]').getByRole('button', { name: 'Confirm time' }).click();
+  const confirm = v.getByRole('form', { name: 'Confirm E01' });
+  await confirm.getByLabel('Source reference').fill('Call log, October 26');
+  await confirm.getByRole('checkbox').check();
+  await still(supervisor, 'confirm-time', [v.locator('table[aria-label="Billable activity"] thead'), v.locator('tr[data-event-id=E01]'), confirm]);
+  await still(supervisor, 'billing-review', panel(supervisor, 'Billing lines'));
+
+  const b = biller.page;
+  await biller.go('/queue');
+  await still(biller, 'billing-queue');
+  await biller.go('/billing/lines/DEMO-LINE-001');
+  await still(biller, 'billing-line');
+  await act(s, biller, 'Validate eligibility', { 'Registered evidence': 1 });
+  await act(s, biller, 'Review for release', { 'Registered evidence': 1 });
+  await act(s, biller, 'Record submission', { 'Registered evidence': 1, 'Submission approval': 1 });
+  await supervisor.go('/cases/DEMO-001/billing-review');
+  await act(s, biller, 'Record delivery', { 'Delivery reference': 'DELIVERY-01', 'Sent to': 'Synthetic payer portal' });
+  const line = v.locator('tbody[data-line-id=DEMO-LINE-001]');
+  await supervisor.button('Confirm remittance', line).click();
+  await line.getByLabel('Remittance reference').fill('REMITTANCE-01');
+  await line.getByLabel('Amount paid').fill('38.18');
+  await line.getByLabel('Source reference').fill('Synthetic remittance advice');
+  await line.locator('button[type=submit]').click();
+  await supervisor.sees(/Nothing was saved\./);
+  await still(supervisor, 'refused-save', v.locator('#main-content > *').first());
+  await biller.go('/billing/lines/DEMO-LINE-003');
+  await still(biller, 'billing-difference');
+
+  await admin.go('/admin/accounts');
+  await still(admin, 'accounts');
+  await still(admin, 'admin-history', panel(admin, 'Administrative history'));
+  await admin.go('/admin/emergency');
+  await admin.page.getByLabel('Case reference').fill('DEMO-001');
+  await admin.page.getByLabel('Recipient account ID').fill('DEMO-COORD-B');
+  await admin.page.getByLabel('Justification').fill('Coordinator unreachable, deadline today');
+  await still(admin, 'emergency-grant', admin.page.locator('form.operational-form'));
+  await admin.button('Issue emergency grant').click();
+  await admin.button('Revoke grant').waitFor();
+  await second.go('/emergency');
+  await second.button('Open restricted summary').click();
+  await second.sees('Restricted coordination summary');
+  await still(second, 'emergency-summary');
+  console.log('EISC_GUIDE_STILLS_PASS');
+} catch (error) {
+  console.error(error);
+  for (const guest of company?.run.people ?? []) await guest.page.screenshot({ path: `/tmp/still-${guest.label}.png` }).catch(() => undefined);
+  process.exitCode = 1;
+} finally { await company?.close().catch(() => undefined); environment.stop(); }

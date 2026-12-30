@@ -1,0 +1,7 @@
+{
+  "name": "eisc-guides-walkthrough",
+  "private": true,
+  "type": "module",
+  "description": "Records the EISC guide videos on synthetic data",
+  "dependencies": { "@ffmpeg-installer/ffmpeg": "1.1.0" }
+}

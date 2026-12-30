@@ -1,0 +1,165 @@
+=== COVER
+<div class="top"><div class="kicker">EISC &nbsp; / &nbsp; Reviewer guide</div><h1><b>Controls,</b><br>evidence and<br>open questions</h1><div class="sub">For privacy, security, audit and compliance reviewers of the EISC pilot software.</div><branch></div>
+<div class="letter"><h4>How to use this guide</h4><p>Each page names a control, says how EISC enforces it and points to the source or test behind it. The test evidence starts on page 11.</p><p>Page 13 lists what has not been shown. Read it before you rely on anything else.</p><p>This guide describes software. It is not legal advice, a certification or an approval to use real data.</p></div>
+<div class="end"><b>For reviewers</b><span>December 2026 &nbsp; / &nbsp; Version 1.0 &nbsp; / &nbsp; Code e8489d0</span></div>
+=== SCOPE | README.md; docs/spec.md
+<h1>What you are reviewing</h1><p class="lead">EISC is a workflow and evidence tool for one Early Intervention agency in New York City. It has run only on synthetic data.</p>
+<table><tr><th style="width:190px">Topic</th><th>Status in the reviewed version</th></tr>
+<tr><td>Data</td><td>Synthetic only. No approval for real family records, claims or payments.</td></tr>
+<tr><td>Official systems</td><td>EI-Hub and the payer’s systems stay the official ones. EISC is not connected to them.</td></tr>
+<tr><td>Decisions</td><td>People decide. EISC applies fixed rules, and stops with a reason when evidence is missing.</td></tr>
+<tr><td>AI</td><td>Off. The service refuses to start if AI is enabled in the configuration.</td></tr>
+<tr><td>Rules and rates</td><td>A synthetic New York City policy pack for testing. A real one needs its own review.</td></tr></table>
+<h2>Which page answers your question</h2>
+<table class="tight"><tr><th style="width:190px">You review</th><th style="width:120px">Pages</th><th>Main question</th></tr>
+<tr><td>Privacy</td><td>03, 05, 06, 09</td><td>Who can see a child’s record, why, and for how long?</td></tr>
+<tr><td>Security</td><td>03, 04, 08, 10</td><td>What protects sign-in, the network boundary and the data?</td></tr>
+<tr><td>Audit</td><td>07, 09, 11, 12</td><td>Can the history be trusted and exported?</td></tr>
+<tr><td>Billing compliance</td><td>07, 08, 12</td><td>Is each amount supported, and approved independently?</td></tr></table>
+<div class="note"><h3>Words used in this guide</h3><p>“Enforced” means that the server or the database refuses the action. “Tested” means that an automated test tried it and passed. “Written” means that only a procedure exists.</p></div>
+=== SYSTEM BOUNDARY | deploy/windows-native/README.md; src/EI.Api
+<h1>Where the data lives</h1><p class="lead">All parts run on the agency’s own Windows computer. EISC has no cloud service, telemetry or outside account.</p>
+<div class="flow"><div><b>Browser</b>Shows pages. Holds a pending save until the server answers.</div><div><b>EISC service</b>Checks identity, role, case and version for each request.</div><div><b>PostgreSQL</b>Separates agencies by row. Holds history and audit.</div><div><b>File store</b>Documents and exports, named by their hash.</div></div>
+<table><tr><th style="width:190px">Boundary</th><th>Control</th></tr>
+<tr><td>Browser to service</td><td>HTTPS, except for Demo Mode on the same computer. Cookies are Secure, HttpOnly and SameSite=Strict. Changes need a CSRF token.</td></tr>
+<tr><td>Page content</td><td>A content security policy, and protection against display in a foreign frame. The browser walkthrough fails on any request to another address.</td></tr>
+<tr><td>Service to database</td><td>A login role without administrator rights that is subject to row-level security. It cannot write accounts, assignments or evidence directly, only through checked functions.</td></tr>
+<tr><td>Offline commands</td><td>Document reviews and a few other decisions run on the server, under separate operator logins.</td></tr>
+<tr><td>Export interface</td><td>Requires a client certificate. There is no button for it in the browser.</td></tr></table>
+<div class="note warn"><h3>Left to the agency</h3><p>Disk encryption, Windows accounts, patching, the server certificate, network rules and the protection of backups are outside EISC. Review them with the installation.</p></div>
+=== SIGN-IN | docs/BROWSER_AUTHENTICATION.md; docs/M10_ACCOUNT_ADMINISTRATION.md
+<h1>Who is at the keyboard</h1><p class="lead">Every person has their own account, a password and an authenticator code. Administrators never see either secret.</p>
+<table><tr><th style="width:210px">Control</th><th>Setting</th></tr>
+<tr><td>Password storage</td><td>Argon2id with 64 MiB of memory and 3 iterations</td></tr>
+<tr><td>Password length</td><td>At least 15 characters for passwords set in EISC</td></tr>
+<tr><td>Second factor</td><td>Time-based six-digit code (TOTP). Each code is accepted once.</td></tr>
+<tr><td>Session</td><td>Ends after 30 minutes without activity, and after 8 hours in any case</td></tr>
+<tr><td>Attempts</td><td>8 for the password and 8 for the code, per account in 5 minutes. 60 per agency in a minute.</td></tr>
+<tr><td>Temporary password</td><td>Valid for 24 hours, for setup only. The person must replace it.</td></tr>
+<tr><td>Reset or disable</td><td>Ends all sessions of the account at once</td></tr></table>
+<h2>Limits on administrators</h2>
+<ul><li>They cannot change their own account or grant themselves access to a case.</li><li>The first administrator is created on the server, outside the browser.</li><li>Every account change is stored with the person, the time and the result.</li></ul>
+<figure class="crop"><div style="height:200px"><img src="images/admin-history.jpg" alt="Administrative history"></div><figcaption>The administrative history of the synthetic agency.</figcaption></figure>
+<div class="note warn"><h3>Consider in your review</h3><p>There is no single sign-on and no phishing-resistant factor such as a passkey. An administrator who creates an evaluator may also confirm that person’s identity.</p></div>
+=== CASE ACCESS | docs/M5_CASE_ACCESS_ADMINISTRATION.md; tests: M15_ROUTE_AUTHORIZATION_PASS
+<h1>Role, case and purpose</h1><p class="lead">A person needs the right role and an assignment to the case. The server checks both on every request. Hiding a menu item is not the control.</p>
+<table class="tight"><tr><th style="width:175px">Role</th><th>Can open</th><th>Cannot do</th></tr>
+<tr><td>Coordinator</td><td>Cases they coordinate, or tasks handed to them for coverage</td><td>Verify evidence, approve billing, manage accounts</td></tr>
+<tr><td>Evaluator</td><td>Evaluations assigned to them</td><td>Open the coordinator’s case page or billing</td></tr>
+<tr><td>Supervisor</td><td>Cases assigned for coverage, evidence review or billing review</td><td>Review their own work, or cases they coordinate</td></tr>
+<tr><td>Biller</td><td>Billing lines of assigned cases</td><td>Approve activity, remittances or differences</td></tr>
+<tr><td>Administrator</td><td>Accounts, assignments, emergency grants</td><td>Open a case, or grant access to themselves</td></tr>
+<tr><td>Privacy lead</td><td>No case today. The role is reserved for later privacy policies.</td><td>Open a case page</td></tr></table>
+<figure class="crop"><div style="height:210px"><img src="images/refused-access.jpg" alt="Refused access"></div><figcaption>An evaluator typed the address of a page outside their role. The server answered with a refusal.</figcaption></figure>
+<ul><li>There are seven kinds of assignment. Each one shows who approved it and since when.</li><li>Granting and ending access takes effect immediately, and both are recorded.</li><li>Rows of another agency are invisible to the service’s database login.</li></ul>
+<div class="note"><h3>How it was tested</h3><p>A test calls every route of the service without sign-in, and as each of the six roles. New routes are included automatically, so a forgotten check makes the test fail.</p></div>
+=== EMERGENCY ACCESS | docs/M5_CASE_ACCESS_ADMINISTRATION.md; tests: M16_INTERACTIVE_ACCEPTANCE_PASS
+<h1>When a deadline cannot wait</h1><p class="lead">Emergency access is a narrow exception. It is limited in who, what and how long, and it leaves a record.</p>
+<figure class="crop"><div style="height:375px"><img src="images/emergency-summary.jpg" alt="Restricted emergency summary"></div><figcaption>What the recipient sees: a restricted coordination summary.</figcaption></figure>
+<table><tr><th style="width:190px">Limit</th><th>Rule</th></tr>
+<tr><td>Who</td><td>An administrator names one recipient, and cannot name themselves.</td></tr>
+<tr><td>What</td><td>One case, read only. No clinical documents and no billing.</td></tr>
+<tr><td>How long</td><td>1 to 60 minutes, 15 by default. The displayed summary clears after 15 seconds.</td></tr>
+<tr><td>Why</td><td>A written justification of at least 12 characters is required.</td></tr>
+<tr><td>Afterwards</td><td>The grant can be revoked at once. Its issue, use and end stay in the audit trail.</td></tr></table>
+<div class="note"><h3>A question for your policy</h3><p>EISC records the reason, but nobody has to approve it afterwards. Decide who reviews emergency grants, and how often.</p></div>
+=== HISTORY | src/EI.Data; docs/M5_PAPONE_MANUAL_WORKFLOW.md
+<h1>A history that does not change</h1><p class="lead">EISC adds to the record and never overwrites it. A correction, a late entry and a refused decision all leave a trace that can be explained.</p>
+<table><tr><th style="width:190px">Situation</th><th>What EISC does</th></tr>
+<tr><td>A note was wrong</td><td>Only its author can correct it. The correction is a new entry that links to the original and states a reason for changed times.</td></tr>
+<tr><td>Something was learned later</td><td>Each event has two times: when it happened and when EISC learned about it.</td></tr>
+<tr><td>Someone alters an audit record</td><td>Audit records are chained by hash. A check over the chain finds the break.</td></tr>
+<tr><td>Two people act at once</td><td>A decision made on an outdated page is refused. Nothing is saved.</td></tr>
+<tr><td>The connection drops</td><td>Each save has its own key. Sending it again returns the first result instead of a duplicate.</td></tr></table>
+<figure><img src="images/refused-save.jpg" alt="A refused outdated decision"><figcaption>The biller had already moved this line. The supervisor’s outdated confirmation was refused.</figcaption></figure>
+<h2>Evidence is more than a file</h2>
+<p>A document supports a task only when it was registered for that purpose, its hash matches, and an independent supervisor verified it. If that supervisor’s review access ends, the evidence stops counting for open work until they are assigned again.</p>
+<div class="note warn"><h3>Consider in your review</h3><p>The hash chain shows that a record was changed. It cannot stop a database administrator from rewriting the whole chain. Store exports or chain values where that person cannot reach them.</p></div>
+=== BILLING CONTROLS | docs/M14_BILLING_SLICE.md; docs/M5_R3_8_REVENUE_OPERATIONS.md
+<h1>Separate hands on every claim</h1><p class="lead">The biller moves a claim. An independent supervisor confirms the facts and amounts behind it. EISC itself sends nothing and moves no money.</p>
+<table class="tight"><tr><th style="width:190px">Step</th><th style="width:130px">Who</th><th>What is needed first</th></tr>
+<tr><td>Confirm activity time</td><td>Supervisor</td><td>The source was compared, and names a document</td></tr>
+<tr><td>Calculate the day</td><td>Biller</td><td>All activity of the day is confirmed</td></tr>
+<tr><td>Validate eligibility</td><td>Biller</td><td>The supervisor’s eligibility decision</td></tr>
+<tr><td>Release and submit</td><td>Biller</td><td>Approval of the exact units and amount</td></tr>
+<tr><td>Post and reconcile</td><td>Biller</td><td>The confirmed remittance</td></tr>
+<tr><td>Close a difference</td><td>Biller</td><td>The supervisor’s decision, with a reason</td></tr></table>
+<figure class="crop"><div style="height:310px"><img src="images/billing-line.jpg" alt="A billing line"></div><figcaption>A line with its calls, counted minutes, units and amount.</figcaption></figure>
+<ul><li>[[Independence.]] A supervisor cannot confirm activity they recorded, or decide on a line they worked on. This also holds for a second account of the same person.</li><li>[[No double claims.]] While the result of a delivery is unknown, a second one cannot be recorded.</li><li>[[Paid means fixed.]] A later correction adds a linked review line. The paid record does not change.</li></ul>
+<div class="note warn"><h3>Consider in your review</h3><p>Billing evidence is a written confirmation that names a document. EISC does not store a copy, so keep the original where it can be found.</p></div>
+=== EXPORT AND RETENTION | docs/M7_FINAL_SCORECARD.md; docs/M11_DATABASE_LIFECYCLE.md
+<h1>Export, retention and recovery</h1><p class="lead">Audit exports can be repeated and checked. Backups can be restored. Deletion stays a decision for people.</p>
+<h2>Audit export</h2>
+<ul><li>The export holds audit records and hashes, not the text of case documents.</li><li>The same request gives the same bytes. A manifest lists the hashes.</li><li>If the content or the manifest was changed, the release is blocked.</li><li>Each export has a retention date of six years and a marker for a legal hold.</li><li>It is requested through the certificate-protected interface, by a technical user.</li></ul>
+<h2>Backup, restore and reset</h2>
+<table><tr><th style="width:190px">Control</th><th>How it works</th></tr>
+<tr><td>Backup</td><td>A script saves the database and the file store together with checksums.</td></tr>
+<tr><td>Restore</td><td>The checksums are verified first. The browser sign-in key is not part of a backup. Without it, everyone must set up their account again.</td></tr>
+<tr><td>Reset</td><td>For demo databases only. Any other database is refused.</td></tr>
+<tr><td>Record</td><td>The scripts write each action to a separate audit file, with the time and the Windows user.</td></tr></table>
+<h2>Retention</h2>
+<p>Nothing is deleted automatically. The six-year date is a marker in the software, not legal advice. Your counsel should set the periods, and your procedure should say who deletes what.</p>
+<div class="note warn"><h3>Consider in your review</h3><p>EISC does not encrypt backups. They hold everything in the database, so place them only on encrypted storage with limited access.</p></div>
+=== SEPARATION AND AI | docs/M15_INSTALLATION_SEPARATION.md; tests: M15_PROFILE_STARTUP_PASS
+<h1>Practice data and AI stay out</h1><p class="lead">Two mistakes would be serious: invented records in a live system, and generated text that nobody approved. EISC blocks both when it starts.</p>
+<h2>Demo, test and live</h2>
+<table><tr><th style="width:120px">Label</th><th>Opens only with</th><th>Protection</th></tr>
+<tr><td>Demo</td><td>Demo Mode, on the same computer</td><td>A yellow bar on every page. A fixed demo sign-in that works nowhere else.</td></tr>
+<tr><td>Test</td><td>A start with synthetic data, or Demo Mode for acceptance tests</td><td>Test suites refuse any other database.</td></tr>
+<tr><td>Live</td><td>Normal sign-in and an explicit live setting</td><td>Synthetic seed data is refused, and so are reset scripts.</td></tr></table>
+<ul><li>The label is stored in the database and can never be changed. It survives a rename, backup and restore.</li><li>The service stops if the label and the start setting do not match.</li><li>A database without a label cannot be opened as live.</li></ul>
+<h2>Artificial intelligence</h2>
+<figure><img src="images/ai-off.jpg" alt="Drafting is not available"></figure>
+<ul><li>AI is off, and no page contains generated text.</li><li>The service does not start if the configuration tries to enable AI.</li><li>A test confirms that no model is called (scenario T08).</li></ul>
+<div class="note warn"><h3>Known limit</h3><p>The background worker does not check the database label itself. The demo script starts it only on a demo database.</p></div>
+=== TEST EVIDENCE | docs/M16_INTERACTIVE_ACCEPTANCE.md; docs/M6D_SCENARIO_MATRIX.md
+<h1>What was tested, and where</h1><p class="lead">Each result names the version and the kind of computer. A test shows only what it covers.</p>
+<table class="tight"><tr><th style="width:215px">Check</th><th>Result</th><th style="width:205px">Version and place</th></tr>
+<tr><td>Unit tests</td><td>377 passed</td><td>e8489d0, Linux</td></tr>
+<tr><td>Integration tests</td><td>310 passed, 2 skipped</td><td>e8489d0, Linux</td></tr>
+<tr><td>Installation and route access</td><td>Passed: labels, start refusals, and every route signed out and in six roles</td><td>e8489d0, Linux</td></tr>
+<tr><td>Policy, export, demo, account and billing checks</td><td>Passed, exit code 0</td><td>e8489d0, Linux</td></tr>
+<tr><td>Complete local check</td><td>Passed, with builds, tests and code mutation</td><td>e8bb2bc, Windows</td></tr>
+<tr><td>Mutation score</td><td>82.70%, with 80% required</td><td>2aad523, Windows</td></tr>
+<tr><td>Browser walkthrough of all roles</td><td>Passed, 42 screens</td><td>d2a4563, Windows with Edge</td></tr>
+<tr><td>Accessibility rules</td><td>No WCAG 2.2 A or AA finding by axe-core, at two screen widths</td><td>Part of the walkthrough</td></tr></table>
+<p>The code merged as e8489d0 contains e8bb2bc. EISC’s changes are not checked automatically on GitHub. The owner starts the checks on their own computer.</p>
+<h2>How to repeat them</h2>
+<table class="tight"><tr><th style="width:215px">You want</th><th>Run in the repository</th></tr>
+<tr><td>All standard checks</td><td><code>tests\Invoke-LocalCi.ps1</code></td></tr>
+<tr><td>The walkthrough</td><td><code>tests\interactive\Invoke-InteractiveAcceptance.ps1</code></td></tr>
+<tr><td>Backup, reset and restore</td><td><code>Invoke-DemoLifecycleAcceptance.ps1</code></td></tr></table>
+<div class="note"><h3>Mutation score, briefly</h3><p>The tool plants small faults in the code and counts how many the tests notice. It measures the tests, not the security of the product.</p></div>
+<div class="note warn"><h3>Place matters</h3><p>EISC is meant for Windows. The complete database suite has been run only on Linux. Ask for a Windows run before you rely on it.</p></div>
+=== SCENARIOS | docs/M6D_SCENARIO_MATRIX.md; docs/spec.md
+<h1>Eleven situations that must hold</h1><p class="lead">The product design defines these scenarios. Each one is a place where a plausible shortcut would harm a family or create a wrong claim.</p>
+<table class="tight"><tr><th style="width:52px">Test</th><th style="width:205px">Situation</th><th>What must happen</th><th style="width:88px">Status</th></tr>
+<tr><td>T01</td><td>Referral clock</td><td>The deadline stays tied to the referral date.</td><td>Covered</td></tr>
+<tr><td>T02</td><td>One service started</td><td>The first-visit task of another service stays open.</td><td>Covered</td></tr>
+<tr><td>T03</td><td>Evaluation packet</td><td>Missing signed or verified evidence blocks the packet.</td><td>Covered</td></tr>
+<tr><td>T04</td><td>Service billing</td><td>Minutes and units can be calculated again with the same result.</td><td>Covered</td></tr>
+<tr><td>T05</td><td>Unverified time</td><td>The whole billing day is put on hold.</td><td>Covered</td></tr>
+<tr><td>T06</td><td>Correction after payment</td><td>The original payment stays, and the correction is linked.</td><td>Covered</td></tr>
+<tr><td>T07</td><td>School district notice</td><td>A verified written opt-out blocks the notification.</td><td>Covered</td></tr>
+<tr><td>T08</td><td>AI boundary</td><td>AI stays off, and no model is called.</td><td>Covered</td></tr>
+<tr><td>T09</td><td>Sent again</td><td>One event and one posting, however often it is sent.</td><td>Covered</td></tr>
+<tr><td>T10</td><td>Changed authorization</td><td>A parent’s signature alone does not change it.</td><td>Covered</td></tr>
+<tr><td>T11</td><td>AI drafting</td><td>Quality and safety of drafted text.</td><td>Deferred</td></tr></table>
+<div class="note"><h3>What “covered” means</h3><p>Automated tests check the scenario with synthetic data and a synthetic policy pack. That shows that the software follows the written rule. It does not show that the rule is right for your agency.</p></div>
+<h2>Try one yourself</h2>
+<ol><li>In the demo, sign in as the coordinator and open the case.</li><li>Under [[Service status]], compare special instruction with speech.</li><li>Special instruction has a confirmed first visit. Speech still has an open task with its original deadline. That is T02.</li></ol>
+=== OPEN ITEMS | README.md; docs/M16_INTERACTIVE_ACCEPTANCE.md
+<h1>What has not been shown</h1><p class="lead">These gaps are known. Decide which of them must close before a pilot, and which your own controls can cover.</p>
+<table class="tight"><tr><th style="width:215px">Gap</th><th>Why it matters</th></tr>
+<tr><td>No use with real data</td><td>Volume, unusual cases and daily habits are untested. Legal and privacy approval is missing.</td></tr>
+<tr><td>No independent security test</td><td>All tests come from the project itself.</td></tr>
+<tr><td>No screen reader test</td><td>Automated checks find only part of all accessibility problems.</td></tr>
+<tr><td>No connected systems</td><td>EI-Hub and payer data are entered by hand and can differ from the source.</td></tr>
+<tr><td>Offline review commands</td><td>Document review needs access to the server. That is harder to supervise than a browser page.</td></tr>
+<tr><td>Unsigned release package</td><td>Checksums show damage, but not who made the package.</td></tr>
+<tr><td>Unencrypted backups</td><td>Protection depends fully on the storage.</td></tr>
+<tr><td>Notes are not signed</td><td>EISC marks notes as unsigned. Signatures stay in your approved system.</td></tr>
+<tr><td>Conflicting documents</td><td>Some project records disagree on whether early milestones are finished. The README lists them.</td></tr></table>
+<h2>Suggested requests to the project</h2>
+<ol><li>An independent security test of a Windows installation</li><li>A Windows run of the complete database suite, at the version you would use</li><li>A reviewed policy pack for your agency, with sources and dates</li><li>A written procedure for backups, emergency access and account reviews</li><li>A restore exercise that your own staff perform</li></ol>
+<div class="note"><h3>A fair conclusion today</h3><p>EISC shows working controls on synthetic data. That is a good reason to continue the review. It is not a reason to enter a real child’s record.</p></div>

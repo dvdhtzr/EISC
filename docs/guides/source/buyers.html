@@ -1,0 +1,92 @@
+=== COVER
+<div class="top"><div class="kicker">EISC &nbsp; / &nbsp; Overview for agencies</div><h1><b>No family</b><br>should have to<br>wait unseen</h1><div class="sub">What EISC does for an Early Intervention agency, how it runs and what a pilot would need.</div><branch></div>
+<div class="letter"><h4>Who this overview is for</h4><p>You lead a program, a billing team or a privacy office, and you want to know whether EISC could help your agency.</p><p>Start with the problem on page 2 and the case on page 4. Pages 6 and 7 cover computers and security. Page 8 says plainly what EISC does not do yet.</p><p>Every screen shows the invented case of Maya Example, on the working product.</p></div>
+<div class="end"><b>For agency leaders</b><span>December 2026 &nbsp; / &nbsp; Version 1.0</span></div>
+=== THE PROBLEM | docs/spec.md
+<h1>A question nobody can answer quickly</h1><p class="lead">A parent calls. Nobody has contacted them about speech therapy, and the agency has an authorization on file. Who promised what, and did a therapist ever arrive?</p>
+<p>The answer is often spread over call notes, messages, a staffing agency’s update and a billing record. EISC puts it in one place. It follows one authorized service from referral to the first visit, and on to payment.</p>
+<div class="flow"><div><b>Referral</b>The clock starts</div><div><b>Evaluation</b>What is missing is listed</div><div><b>Plan</b>Services are authorized</div><div><b>Staffing</b>Accepted is not started</div><div><b>First visit</b>Confirmed by evidence</div><div><b>Payment</b>Explained and reconciled</div></div>
+<h2>Four ways that work gets lost, and what EISC does</h2>
+<table><tr><th style="width:240px">What goes wrong</th><th>What EISC does about it</th></tr>
+<tr><td>“Accepted” is taken for “started”</td><td>Every service has its own status. It counts as started only when a first visit is confirmed.</td></tr>
+<tr><td>A promise lives in someone’s memory</td><td>The next step is entered with the call, with a date. It becomes a task that stays open until there is evidence.</td></tr>
+<tr><td>A late task gets a new deadline</td><td>Covering or reassigning work never moves the original due date.</td></tr>
+<tr><td>Nobody can rebuild a claim</td><td>Each amount leads back to the calls, the minutes, the rule and the people who approved it.</td></tr></table>
+<div class="note"><h3>In one sentence</h3><p>EISC helps an agency see which families are waiting, act on it, and show later what was done.</p></div>
+=== WHAT EACH PERSON GETS | docs/M16_INTERACTIVE_ACCEPTANCE.md
+<h1>One record, five views</h1><p class="lead">Everyone works on the same facts. Each person sees the part their job needs.</p>
+<figure class="crop"><div style="height:392px"><img src="images/coordinator-queue.jpg" alt="The coordinator’s work queue"></div><figcaption>A coordinator’s morning: overdue tasks and services without a confirmed start.</figcaption></figure>
+<table><tr><th style="width:130px">Who</th><th style="width:290px">What they get</th><th>What you could measure in a pilot</th></tr>
+<tr><td>Coordinator</td><td>A queue of what is waiting. One entry for the note, the next task and the history.</td><td>Overdue callbacks, minutes for each completed note</td></tr>
+<tr><td>Evaluator</td><td>A list of what the evaluation packet still needs.</td><td>Time to a complete packet, items returned</td></tr>
+<tr><td>Supervisor</td><td>Late, blocked and unassigned work, with coverage for absent staff.</td><td>Age of open tasks, time to reassign</td></tr>
+<tr><td>Biller</td><td>Lines with reasons for each hold, and payments compared with claims.</td><td>Preventable returns, open differences</td></tr>
+<tr><td>Administrator</td><td>Accounts, and access to one case at a time.</td><td>Time to set up or remove a person</td></tr></table>
+<p>The measures are suggestions. No agency has used EISC yet, so this overview does not promise results.</p>
+=== ONE CASE FOLLOWED | docs/M12_COORDINATOR_SLICE.md; docs/M13_SUPERVISION_SLICE.md
+<h1>How a missed start becomes visible</h1><p class="lead">In the invented case of Maya Example, special instruction is going well. Speech has been accepted, but nobody has confirmed a visit.</p>
+<h2>1. The case shows it</h2>
+<figure><img src="images/service-status.jpg" alt="Service status"></figure>
+<h2>2. A call becomes a commitment</h2>
+<div class="two" style="grid-template-columns:300px 1fr"><p>The coordinator speaks with the parent, records who said what, and enters what they promised to do next. That promise appears in the queue with its deadline.</p><figure style="margin-top:0"><img src="images/contact-next.jpg" alt="Next action"></figure></div>
+<h2>3. The first visit is closed on evidence</h2>
+<div class="two" style="grid-template-columns:300px 1fr"><p>A booked appointment is not enough. The task closes only with evidence of the visit that a supervisor has verified independently.</p><figure class="crop" style="margin-top:0"><div style="height:102px"><img src="images/first-visit.jpg" alt="First-visit evidence"></div></figure></div>
+<h2>4. If the coordinator is away, the work is not</h2>
+<p>A supervisor can hand selected follow-ups to a colleague for a limited time. The colleague sees only those tasks. The deadlines stay where they were.</p>
+<div class="note"><h3>What the family gains</h3><p>Someone in the agency can see that speech has not started, who promised to act and when that was due. Closing the task takes proof, not optimism.</p></div>
+=== FROM VISIT TO PAYMENT | docs/M14_BILLING_SLICE.md
+<h1>An amount you can explain</h1><p class="lead">Months later, a payer asks about a charge. The answer should take minutes, not an afternoon.</p>
+<figure class="crop"><div style="height:352px"><img src="images/billing-difference.jpg" alt="A billing line with a payment difference"></div><figcaption>The payer paid one unit instead of two. The $19.09 difference stays in view until somebody decides on it.</figcaption></figure>
+<table><tr><th style="width:200px">Question</th><th>Where the answer comes from</th></tr>
+<tr><td>What was this for?</td><td>The calls behind the line. In the example, 9 and 7 minutes make 16 counted minutes, or 2 units under an invented sample rule: $38.18.</td></tr>
+<tr><td>Who checked it?</td><td>A supervisor who did not record the call and did not work on the line.</td></tr>
+<tr><td>Was it sent twice?</td><td>EISC refuses to record a second delivery while the result of the first is unknown.</td></tr>
+<tr><td>What if a call was wrong?</td><td>The correction is linked. The paid record stays as it was, and the difference is shown.</td></tr></table>
+<div class="note warn"><h3>EISC records claims, but does not send them</h3><p>Your biller still submits in the payer’s system, and then enters what was sent, received and paid. The rules and rates in the demo are invented. Your own would have to be reviewed first.</p></div>
+=== HOW IT RUNS | deploy/windows-native/README.md; docs/M11_DATABASE_LIFECYCLE.md; docs/M15_INSTALLATION_SEPARATION.md
+<h1>On your computers, under your control</h1><p class="lead">EISC runs on Windows inside your agency, and people use it in a browser. It is designed to work without an internet connection.</p>
+<div class="flow"><div><b>Your staff</b>Use a browser. Nothing is installed on their computers.</div><div><b>Your Windows computer</b>Runs the EISC service.</div><div><b>Your database</b>PostgreSQL holds the records on the same computer.</div><div><b>Your backups</b>Go to a folder that you choose and protect.</div></div>
+<table><tr><th style="width:200px">Topic</th><th>What to expect</th></tr>
+<tr><td>Installation</td><td>Someone comfortable with Windows administration installs EISC with scripts. There is no click-through installer yet.</td></tr>
+<tr><td>Three kinds of installation</td><td>Demo, test and live are separate databases with permanent labels. EISC refuses to open one in the wrong mode.</td></tr>
+<tr><td>Backup and restore</td><td>Scripts back up, check and restore the data. EISC does not encrypt the backups, so your storage must.</td></tr>
+<tr><td>Updates</td><td>A script applies database changes. Your team decides when.</td></tr>
+<tr><td>One agency</td><td>Each installation is planned for one agency. The data of each agency is also kept apart inside the database.</td></tr></table>
+<h2>What your team would provide</h2>
+<ul><li>A Windows computer that stays on, and a person responsible for it</li><li>Encrypted disks and a protected place for backups</li><li>A certificate, so that browsers trust the connection</li><li>An administrator for accounts, and an authenticator app for each person</li></ul>
+=== SECURITY AND PRIVACY | docs/BROWSER_AUTHENTICATION.md; docs/M10_ACCOUNT_ADMINISTRATION.md; docs/M5_CASE_ACCESS_ADMINISTRATION.md
+<h1>Each person, only their cases</h1><p class="lead">Your privacy lead will want details. The separate reviewer guide has them, together with the test evidence.</p>
+<table><tr><th style="width:200px">Protection</th><th>What it means for you</th></tr>
+<tr><td>Two-step sign-in</td><td>Everyone uses a password and a code from an authenticator app. Sessions end after 30 minutes without activity.</td></tr>
+<tr><td>Access by case</td><td>A role alone opens no case. An administrator grants access to one case, for one purpose, and can end it at any time.</td></tr>
+<tr><td>Independent checks</td><td>Supervisors cannot approve billing that they recorded or worked on. Administrators cannot give themselves access.</td></tr>
+<tr><td>Emergency access</td><td>One case, one person, one reason, at most 60 minutes. The person sees a short summary, not the full record.</td></tr>
+<tr><td>History</td><td>Corrections never erase the original. Audit records are linked, so that a changed one can be detected.</td></tr></table>
+<figure class="crop"><div style="height:215px"><img src="images/refused-access.jpg" alt="Refused access"></div><figcaption>An evaluator tries to open a page that is not theirs. The server refuses.</figcaption></figure>
+<div class="note"><h3>AI is off</h3><p>EISC works without artificial intelligence, and AI cannot be switched on in this version. The design foresees optional drafting help on your own computers later. It would need its own review and your decision.</p></div>
+=== WHERE IT STANDS | README.md; docs/M16_INTERACTIVE_ACCEPTANCE.md
+<h1>What EISC does not do yet</h1><p class="lead">You should hear this from us first. EISC is a working product that has been tested only with invented data.</p>
+<table><tr><th style="width:250px">Not available today</th><th>What that means</th></tr>
+<tr><td>Approval for real records</td><td>EISC has not been approved for real family data, claims or payments. That needs your own legal, privacy and security review.</td></tr>
+<tr><td>Connections to other systems</td><td>EISC does not exchange data with EI-Hub, ProviderSoft or Swellby. Staff would enter some facts twice in a pilot. Measure how much.</td></tr>
+<tr><td>Sending claims or signing</td><td>EISC records what was sent, paid and signed. It does neither itself.</td></tr>
+<tr><td>Document upload in the browser</td><td>An authorized reviewer registers documents with commands on the server.</td></tr>
+<tr><td>Independent security test</td><td>No outside party has tested EISC yet.</td></tr>
+<tr><td>Screen reader test</td><td>Automated accessibility checks passed on 42 screens. Nobody has tested with a screen reader.</td></tr>
+<tr><td>Phone app or family access</td><td>EISC is for staff, in a browser. Families do not sign in.</td></tr></table>
+<h2>What has been shown</h2>
+<ul><li>377 unit tests and 310 integration tests passed on the current version.</li><li>A browser walkthrough of every role passed on Windows, including lost connections and a stopped database.</li><li>Backup, reset and restore of the demo passed on Windows.</li></ul>
+<div class="note"><h3>How to read this list</h3><p>The first two points decide whether a pilot with real families is possible, and what it would cost in extra work. Settle them before anything else.</p></div>
+=== NEXT STEP
+<h1>Start with one recurring problem</h1><p class="lead">You can learn most of what you need before any real record is involved.</p>
+<table><tr><th style="width:52px">Step</th><th style="width:205px">What happens</th><th>What you decide at the end</th></tr>
+<tr><td>1</td><td><b>Demonstration</b><br>Your team tries invented cases</td><td>Does it fit how your coordinators, supervisors and billers work?</td></tr>
+<tr><td>2</td><td><b>Review</b><br>Privacy, security and legal</td><td>What has to be fixed or added before real data?</td></tr>
+<tr><td>3</td><td><b>Baseline</b><br>Two weeks without EISC</td><td>How many callbacks are late today, and how long do notes take?</td></tr>
+<tr><td>4</td><td><b>Limited pilot</b><br>Four weeks, similar caseload</td><td>Did fewer families wait, and was the extra entry worth it?</td></tr></table>
+<h2>Targets worth agreeing on beforehand</h2>
+<ul><li>No increase in missed follow-ups, and faster confirmation of first visits</li><li>20% less median documentation time, counting any double entry</li><li>A sampled claim packet put together in under 10 minutes</li><li>No unauthorized disclosure, unsupported release or duplicate submission</li></ul>
+<p>These targets come from the product design. They are proposals to test, not results.</p>
+<h2>Questions to bring to the first meeting</h2>
+<ol><li>Which problem costs your families or staff the most time every week?</li><li>Which records must stay in EI-Hub or your current system, and who enters them?</li><li>Who would be responsible for the computer, the backups and the accounts?</li><li>Who has to approve the use of real data, and what do they need to see?</li></ol>
+<div class="note"><h3>See it in three minutes</h3><p>The video “EISC for agencies” follows the same case on the working product. The staff guide shows each role step by step.</p></div>
