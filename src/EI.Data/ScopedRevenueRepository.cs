@@ -1097,7 +1097,8 @@ public sealed partial class ScopedRevenueRepository
             timing = Flag(p, "timingClear");
 
             // Do not silently choose between competing applicable
-            // policy or rate versions during release/submission.
+            // policy or rate versions during release/submission. An older
+            // version of the same rule was replaced and does not compete.
             var policy = line.Calculation.PolicySnapshot;
             var rate = line.Calculation.RateSnapshot;
             var day = line.Calculation.LocalDay;
@@ -1113,11 +1114,11 @@ public sealed partial class ScopedRevenueRepository
                     (
                         (x.Activity == policy.Activity &&
                          (x.Id != policy.Id ||
-                          x.Version != policy.Version))
+                          x.Version > policy.Version))
                         ||
                         (x.Activity == rate.Activity &&
                          (x.Id != rate.Id ||
-                          x.Version != rate.Version))
+                          x.Version > rate.Version))
                     ), s.Ct);
 
             valid = valid && !competing;

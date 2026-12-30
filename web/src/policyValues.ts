@@ -1,0 +1,192 @@
+export type Activity = 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
+  | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
+  | 'service_coordination_rate' | 'papone_external_signing';
+
+export type Basis = 'invented' | 'agency_approved';
+
+interface Terms {
+  activity: Activity;
+  jurisdiction: string;
+  source: string;
+  section: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  value: Record<string, unknown>;
+}
+
+export interface Rule extends Terms {
+  id: string;
+  version: number;
+  status: 'in_effect' | 'upcoming' | 'earlier';
+  createdBy: string;
+  createdAt: string;
+  // Values loaded outside this page have no proposal.
+  basis: Basis | null;
+  proposedBy: string | null;
+  reason: string | null;
+}
+
+export interface Proposal extends Terms {
+  id: string;
+  ruleId: string;
+  baseVersion: number;
+  basis: Basis;
+  proposedBy: string;
+  proposedAt: string;
+  canDecide: boolean;
+  canWithdraw: boolean;
+}
+
+export interface Decision extends Proposal {
+  decision: 'approved' | 'declined' | 'withdrawn';
+  reason: string;
+  version: number | null;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+export interface PolicyValues {
+  today: string;
+  rules: Rule[];
+  proposals: Proposal[];
+  decisions: Decision[];
+}
+
+export interface BirthBand {
+  birth_start: string; birth_end: string; eligibility_start: string; eligibility_end: string;
+}
+export interface UnitBand { minimumMinutes: string; maximumMinutes: string; units: string }
+
+// What the form holds. Each kind of value uses only its own fields.
+export interface Draft {
+  days: string;
+  inclusive: boolean;
+  lateReferral: string;
+  lateEligibility: string;
+  births: BirthBand[];
+  kinds: string[];
+  channels: string[];
+  midnight: boolean;
+  units: UnitBand[];
+  amount: string;
+  system: string;
+  approved: boolean;
+}
+
+export const activities: { activity: Activity; title: string }[] = [
+  { activity: 'initial_contact', title: 'Initial contact deadline' },
+  { activity: 'initial_appointment', title: 'Initial appointment deadline' },
+  { activity: 'mde_packet', title: 'Evaluation packet deadline' },
+  { activity: 'referral_day_45', title: 'Day 45 after referral' },
+  { activity: 'nyc_service_start', title: 'NYC service-start deadline' },
+  { activity: 'state_service_start', title: 'State service-start deadline' },
+  { activity: 'transition', title: 'Transition dates' },
+  { activity: 'service_coordination_billing', title: 'Service coordination billing rules' },
+  { activity: 'service_coordination_rate', title: 'Service coordination rate' },
+  { activity: 'papone_external_signing', title: 'Approved signing system' }
+];
+
+export const activityTitle = (activity: string) =>
+  activities.find(item => item.activity === activity)?.title ?? activity;
+
+export const kindLabels: Record<string, string> = {
+  service_coordination: 'Service coordination',
+  staffing_call: 'Staffing call',
+  contact_attempt: 'Contact attempt',
+  voicemail: 'Voicemail',
+  written_update: 'Written update',
+  filing: 'Filing'
+};
+
+export const channelLabels: Record<string, string> = {
+  live_phone: 'Phone call',
+  in_person: 'In person'
+};
+
+export const basisLabels: Record<Basis, string> = {
+  invented: 'Invented for testing',
+  agency_approved: 'Agency-approved'
+};
+
+const emptyBirths = { birth_start: '', birth_end: '', eligibility_start: '', eligibility_end: '' };
+export const newBirths = (): BirthBand => ({ ...emptyBirths });
+export const newUnits = (): UnitBand => ({ minimumMinutes: '', maximumMinutes: '', units: '' });
+
+export function toDraft(value: Record<string, unknown> = {}): Draft {
+  const text = (name: string) => value[name] === undefined ? '' : String(value[name]);
+  return {
+    days: text('calendar_days'),
+    inclusive: value.anchor_is_day_one === true,
+    lateReferral: text('late_referral_days_before_birthday'),
+    lateEligibility: text('late_eligibility_days_before_birthday'),
+    births: (value.cpse_eligibility_bands as BirthBand[] | undefined) ?? [newBirths()],
+    kinds: (value.eligibleKinds as string[] | undefined) ?? [],
+    channels: (value.eligibleChannels as string[] | undefined) ?? [],
+    midnight: value.splitAtLocalMidnight !== false,
+    units: (value.unitBands as Record<keyof UnitBand, number>[] | undefined)?.map(band => ({
+      minimumMinutes: String(band.minimumMinutes), maximumMinutes: String(band.maximumMinutes),
+      units: String(band.units)
+    })) ?? [newUnits()],
+    amount: value.amountPerUnit === undefined ? '' : Number(value.amountPerUnit).toFixed(2),
+    system: text('system'),
+    approved: value.approved !== false
+  };
+}
+
+export function toValue(activity: Activity, draft: Draft): Record<string, unknown> {
+  switch (activity) {
+    case 'transition':
+      return {
+        late_referral_days_before_birthday: Number(draft.lateReferral),
+        ...(draft.lateEligibility && { late_eligibility_days_before_birthday: Number(draft.lateEligibility) }),
+        cpse_eligibility_bands: draft.births
+      };
+    case 'service_coordination_billing':
+      return {
+        eligibleKinds: draft.kinds,
+        excludedKinds: Object.keys(kindLabels).filter(kind => !draft.kinds.includes(kind)),
+        eligibleChannels: draft.channels,
+        unitBands: draft.units.map(band => ({
+          minimumMinutes: Number(band.minimumMinutes), maximumMinutes: Number(band.maximumMinutes),
+          units: Number(band.units)
+        })),
+        splitAtLocalMidnight: draft.midnight
+      };
+    case 'service_coordination_rate':
+      return { currency: 'USD', amountPerUnit: Number(draft.amount) };
+    case 'papone_external_signing':
+      return { approved: draft.approved, system: draft.system.trim() };
+    case 'referral_day_45':
+      return { calendar_days: 45, anchor_is_day_one: true };
+    default:
+      return { calendar_days: Number(draft.days), anchor_is_day_one: draft.inclusive };
+  }
+}
+
+// The value in words, one line for each part.
+export function describe(activity: Activity, value: Record<string, unknown>): string[] {
+  const draft = toDraft(value);
+  switch (activity) {
+    case 'transition':
+      return [
+        `Late referral: fewer than ${draft.lateReferral} days before the third birthday.`,
+        ...(draft.lateEligibility ? [`Late eligibility: fewer than ${draft.lateEligibility} days before it.`] : []),
+        ...draft.births.map(band => `Born ${band.birth_start} to ${band.birth_end}: `
+          + `eligible ${band.eligibility_start} to ${band.eligibility_end}.`)
+      ];
+    case 'service_coordination_billing':
+      return [
+        `Counts: ${draft.kinds.map(kind => kindLabels[kind] ?? kind).join(', ')}.`,
+        `By: ${draft.channels.map(channel => channelLabels[channel] ?? channel).join(', ')}.`,
+        ...draft.units.map(band => `${band.minimumMinutes} to ${band.maximumMinutes} minutes: `
+          + `${band.units} unit${band.units === '1' ? '' : 's'}.`),
+        draft.midnight ? 'Time is split at midnight.' : 'Time is not split at midnight.'
+      ];
+    case 'service_coordination_rate':
+      return [`$${draft.amount} for each unit.`];
+    case 'papone_external_signing':
+      return [`${draft.system}: ${draft.approved ? 'approved' : 'not approved'}.`];
+    default:
+      return [`${draft.days} calendar days. The starting date ${draft.inclusive ? 'is day 1' : 'is not counted'}.`];
+  }
+}

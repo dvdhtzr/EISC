@@ -445,7 +445,7 @@ public static class BillingCalculationRules
         }
     }
 
-    private static bool ValidTerms(BillingPolicyTerms terms)
+    internal static bool ValidTerms(BillingPolicyTerms terms)
     {
         if (terms.EligibleKinds is null ||
             terms.ExcludedKinds is null ||

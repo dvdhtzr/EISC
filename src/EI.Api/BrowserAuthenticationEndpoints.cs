@@ -166,6 +166,8 @@ internal static class BrowserAuthenticationEndpoints
 
         AccountAdministrationEndpoints.Install(app,browserContexts,recovery);
 
+        PolicyValueEndpoints.Install(app,browserContexts,recovery);
+
         AccountSetupEndpoints.Install(app,authentication,admission);
 
         EmergencyAccessEndpoints.Install(

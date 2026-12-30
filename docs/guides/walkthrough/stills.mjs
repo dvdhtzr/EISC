@@ -127,6 +127,19 @@ try {
   await still(supervisor, 'confirm-time', [v.locator('table[aria-label="Billable activity"] thead'), v.locator('tr[data-event-id=E01]'), confirm]);
   await still(supervisor, 'billing-review', panel(supervisor, 'Billing lines'));
 
+  const p = admin.page;
+  await admin.go('/policy-values');
+  await p.getByRole('button', { name: 'Propose a change to Service coordination rate' }).click();
+  await p.getByLabel('Dollars for each unit').fill('21.50');
+  await p.getByLabel('Source document').fill('Synthetic rate letter');
+  await p.getByLabel('Page or section').fill('Page 1');
+  await p.getByLabel('Applies from').fill('2027-07-01');
+  await p.getByLabel('Kind of value').selectOption('invented');
+  await admin.button('Send for approval').click();
+  await admin.sees('Service coordination rate was sent for approval.');
+  await supervisor.go('/policy-values');
+  await still(supervisor, 'policy-values', panel(supervisor, 'Waiting for approval'));
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');
