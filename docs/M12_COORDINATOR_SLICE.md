@@ -23,7 +23,8 @@ follow-up exists, the assigned coordinator can choose **Assign follow-up to me**
 The deadline is the evaluation packet deadline. Without one clear packet policy
 the button is not offered.
 
-The task closes only with evidence registered through the
+The task closes only with evidence that a supervisor verified on the
+[Evidence page](M19_EVIDENCE.md) or through the
 [offline review](M5_STAGE_EVIDENCE_REVIEW_OPERATOR.md). The same applies to a
 first visit.
 

@@ -104,12 +104,14 @@ export default function Supervision() {
       </div></Panel>}
       {documentCases.length>0&&<Panel title="Document review"><div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Document review cases">
-          <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th></tr></thead>
+          <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th><th scope="col">Evidence</th></tr></thead>
           <tbody>{documentCases.map(c=><tr key={c.caseId}>
             <td data-label="Case"><Link to={`/cases/${encodeURIComponent(c.caseId)}/documents`}
               aria-label={`Documents of ${c.caseId}`}>{c.caseId}</Link></td>
             <td data-label="Waiting">{c.waiting}</td>
             <td data-label="All documents">{c.documents}</td>
+            <td data-label="Evidence">{c.status==='open'?<Link to={`/cases/${encodeURIComponent(c.caseId)}/evidence`}
+              aria-label={`Review evidence of ${c.caseId}`}>Review evidence</Link>:'Case closed'}</td>
           </tr>)}</tbody>
         </table>
       </div></Panel>}

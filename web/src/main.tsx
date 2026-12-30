@@ -8,6 +8,7 @@ import DelegatedReview from './routes/DelegatedReview';
 import Coordinator from './routes/Coordinator';
 import Accounts from './routes/Accounts';
 import Documents from './routes/Documents';
+import Evidence from './routes/Evidence';
 import PolicyValues from './routes/PolicyValues';
 import CaseAccess from './routes/CaseAccess';
 import CaseSupervision from './routes/CaseSupervision';
@@ -36,6 +37,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="admin/assignments" element={<CaseAccess />} />
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/documents" element={<Documents />} />
+          <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/supervision" element={<CaseSupervision />} />
           <Route path="cases/:caseId/closing" element={<CaseClosing />} />
           <Route path="cases/:caseId/exports" element={<CaseExports />} />

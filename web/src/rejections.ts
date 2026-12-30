@@ -63,6 +63,22 @@ const reasons: Record<string, string> = {
   document_request_completed: 'Another document already completed this request.',
   document_request_answered: 'A document was already filed for this request, so it cannot be withdrawn.',
   document_step_recorded: 'This step is already recorded. Reload the page to see it.',
+  evidence_changed: 'The case or the evidence changed since you opened this review. Open the review again, then decide.',
+  evidence_unavailable:
+    'This can no longer be reviewed. The case may be closed, the task may have changed, or a newer version of the note exists.',
+  evidence_document_unverified: 'First decide what this document is, on the Documents page. Then use it as evidence.',
+  evidence_document_kind: 'Only a document that was verified as a health form can prove this.',
+  evidence_time:
+    'The time is not possible. It cannot be in the future or before the referral, and a visit must end after it starts, on the same day.',
+  evidence_registered: 'This is already verified.',
+  evidence_original_rejected: 'This document was already rejected for this. It needs another document.',
+  evidence_health_source: 'Another signed health form is already verified for this case.',
+  evidence_correction_ineligible:
+    'The corrected note changes when the contact happened or who took part, so it cannot support the closed task.',
+  evidence_receipt_mismatch:
+    'The receipt does not match. Check the note fingerprint, the signer and the time, which must be after the note was written.',
+  evidence_receipt_used: 'This receipt already proves the signature of another note.',
+  evidence_signing_policy: 'No approved policy value covers this signing system on that date.',
   followup_already_assigned: 'The health-evidence follow-up is already assigned. Refresh to see it.'
 };
 

@@ -50,8 +50,9 @@ A request made by mistake can be withdrawn with a reason, until a document is fi
 ## What it does not do
 
 - It does not send anything. **Record as sent** records what a person did.
-- Verified documents here do not yet count as evidence for stages, intake, plans or consent.
-  The separate offline commands still do that and work as before. Part 3 of M19 connects them.
+- Verifying a document says what it is, not what it proves. A supervisor decides that on the
+  [Evidence page](M19_EVIDENCE.md), for stages, intake and signed notes. Plans, consent and the
+  documents of the evaluation packet still need the separate offline commands.
 - Files are not scanned for viruses.
 
 ## Records and security

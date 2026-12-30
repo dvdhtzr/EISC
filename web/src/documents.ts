@@ -80,7 +80,7 @@ export const requestStatus = {
 export const maximumBytes = 16 * 1024 * 1024;
 
 const extensions: Record<string, string> = { 'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg' };
-export const originalName = (item: CaseDocument) =>
+export const originalName = (item: Pick<CaseDocument, 'id' | 'mediaType'>) =>
   `EISC-document-${item.id.slice(0, 12)}${extensions[item.mediaType] ?? ''}`;
 
 export const size = (bytes: number) =>

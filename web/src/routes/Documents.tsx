@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest, downloadFile } from '../auth';
 import type { Session } from '../auth';
+import { useCaseSaves } from '../caseSaves';
 import { FilingForm, RequestForm, ReviewForm, StepForm } from '../DocumentForms';
 import type { FilingFields, RequestFields, Step } from '../DocumentForms';
 import { documentStatus, kindLabels, originalName, requestStatus, size } from '../documents';
 import type { CaseDocument, CaseDocuments, DocumentRequest, Review } from '../documents';
-import { rejectionReason } from '../rejections';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -29,11 +29,10 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const root = `/api/workspace/cases/${encodeURIComponent(caseId)}`;
   const [data, setData] = useState<CaseDocuments | null>(null);
   const [open, setOpen] = useState<Open>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  // Kept until the server answers, so that a retry repeats the same save.
-  const retained = useRef<{ content: string; id: string } | null>(null);
+  const { busy, error, notice, setError, clear, run, save } = useCaseSaves<CaseDocuments>(root, session, onSessionExpired, saved => {
+    setData(saved);
+    setOpen(null);
+  });
 
   const load = useCallback(async () => {
     try {
@@ -45,42 +44,9 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       else setError(status === 403 ? 'You do not have access to the documents of this case.'
         : 'The documents could not be loaded.');
     }
-  }, [root, onSessionExpired]);
+  }, [root, onSessionExpired, setError]);
 
   useEffect(() => { void load(); }, [load]);
-
-  async function run(work: () => Promise<void>, done: string, uncertain: string) {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await work();
-      setNotice(done);
-    } catch (failure) {
-      const status = failure instanceof ApiError ? failure.status : 0;
-      if (status === 401) { onSessionExpired(); return; }
-      if ([400, 403, 409, 413].includes(status)) retained.current = null;
-      setError(failure instanceof ApiError && rejectionReason(failure.code) || (
-        status === 403 ? 'Not allowed. Your assignment may have ended, or another person must decide.'
-          : status === 400 ? 'Some entries were not accepted. Check the dates and the text.' : uncertain));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // A repeated save sends the same ID, so it is stored once.
-  function save(path: string, content: unknown, body: (id: string) => unknown, done: string) {
-    const key = JSON.stringify([path, content]);
-    if (retained.current?.content !== key)
-      retained.current = { content: key, id: crypto.randomUUID().replaceAll('-', '') };
-    const id = retained.current.id;
-    void run(async () => {
-      setData(await browserRequest<CaseDocuments>(root + path, { method: 'POST', csrf: session.csrfToken, body: body(id) }));
-      retained.current = null;
-      setOpen(null);
-    }, done, 'The outcome is uncertain. Choose the same action again. It is saved only once.');
-  }
 
   function file(chosen: File, fields: FilingFields) {
     save('/documents', [chosen.name, chosen.size, chosen.lastModified, fields], id => {
@@ -97,8 +63,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   }, `The original was downloaded as ${originalName(item)}. Open it from your downloads.`, 'The original could not be opened. Try again.');
 
   function show(next: Open) {
-    setError('');
-    setNotice('');
+    clear();
     setOpen(next);
   }
 
@@ -113,6 +78,8 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     <PageHeading eyebrow={data.caseId} title={`Documents of ${data.childName}`}
       description="File what arrived and ask for what is missing. A supervisor decides what each document is."
       actions={data.isOpen && <div className="action-row">
+        {session.roles.includes('supervisor') &&
+          <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/evidence`}>Evidence</Link>}
         <button className="primary-button" disabled={busy} onClick={() => show({ form: 'file', request: null })}>File a document</button>
         <button className="secondary-button" disabled={busy} onClick={() => show({ form: 'request' })}>Ask for a document</button>
       </div>} />

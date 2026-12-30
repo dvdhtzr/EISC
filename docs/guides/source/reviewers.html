@@ -24,7 +24,7 @@
 <tr><td>Browser to service</td><td>HTTPS, except for Demo Mode on the same computer. Cookies are Secure, HttpOnly and SameSite=Strict. Changes need a CSRF token.</td></tr>
 <tr><td>Page content</td><td>A content security policy, and protection against display in a foreign frame. The browser walkthrough fails on any request to another address.</td></tr>
 <tr><td>Service to database</td><td>A login role without administrator rights that is subject to row-level security. It cannot write accounts, assignments or evidence directly, only through checked functions.</td></tr>
-<tr><td>Offline commands</td><td>Document reviews and a few other decisions run on the server, under separate operator logins.</td></tr>
+<tr><td>Offline commands</td><td>Reviews of plans, consent and packet documents, and a few other decisions, run on the server under separate operator logins.</td></tr>
 <tr><td>Export interface</td><td>Requires a client certificate. There is no button for it in the browser.</td></tr></table>
 <div class="note warn"><h3>Left to the agency</h3><p>Disk encryption, Windows accounts, patching, the server certificate, network rules and the protection of backups are outside EISC. Review them with the installation.</p></div>
 === SIGN-IN | docs/BROWSER_AUTHENTICATION.md; docs/M10_ACCOUNT_ADMINISTRATION.md
@@ -155,7 +155,7 @@
 <tr><td>No independent security test</td><td>All tests come from the project itself.</td></tr>
 <tr><td>No screen reader test</td><td>Automated checks find only part of all accessibility problems.</td></tr>
 <tr><td>No connected systems</td><td>EI-Hub and payer data are entered by hand and can differ from the source.</td></tr>
-<tr><td>Offline review commands</td><td>Document review needs access to the server. That is harder to supervise than a browser page.</td></tr>
+<tr><td>Offline review commands</td><td>Review of plans, consent and packet documents needs access to the server. That is harder to supervise than a browser page.</td></tr>
 <tr><td>Unsigned release package</td><td>Checksums show damage, but not who made the package.</td></tr>
 <tr><td>Unencrypted backups</td><td>Protection depends fully on the storage.</td></tr>
 <tr><td>Notes are not signed</td><td>EISC marks notes as unsigned. Signatures stay in your approved system.</td></tr>

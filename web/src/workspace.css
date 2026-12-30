@@ -939,6 +939,8 @@ input[type="checkbox"], input[type="radio"] {
   }
   .data-table td small, .data-table td p:first-child { display: inline; }
   .data-table td small { margin-left: 6px; }
+  /* Links of neighboring rows need room between them. */
+  .data-table a { display: inline-block; min-height: 24px; }
 }
 
 /* Fingers need larger targets than a mouse does. */
