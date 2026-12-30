@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft review</title>
+<style>
+:root { --ink:#1d2733; --soft:#5a6675; --line:#d5dbe2; --back:#f5f7f9; --blue:#1b5e9e;
+  --ok:#1f6b43; --ok-b:#e5f3ea; --look:#7a5200; --look-b:#fdf1d6; --stop:#a02622; --stop-b:#fbe6e4; }
+* { box-sizing:border-box; }
+body { margin:0; font:14px/1.4 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--back); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:8px 14px; display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center; position:sticky; top:0; z-index:2; }
+h1 { font-size:16px; margin:0; } h2 { font-size:16px; margin:0 0 2px; } h3 { font-size:13px; margin:12px 0 4px; }
+.soft { color:var(--soft); } .grow { flex:1; }
+main { display:grid; grid-template-columns:200px minmax(0,1fr); gap:12px; padding:12px 14px; }
+nav { display:flex; flex-direction:column; gap:2px; align-self:start; position:sticky; top:56px; max-height:calc(100vh - 68px); overflow:auto; }
+nav button { text-align:left; border-color:transparent; background:none; display:flex; justify-content:space-between; gap:6px; }
+nav button[aria-current=true] { background:#fff; border-color:var(--blue); font-weight:600; }
+button { font:inherit; padding:3px 9px; min-height:26px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--ink); cursor:pointer; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+button[aria-pressed=true] { background:var(--blue); border-color:var(--blue); color:#fff; }
+button:disabled { color:#717b87; background:#eef1f4; cursor:not-allowed; }
+.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+.cols { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:14px; }
+.panel { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
+.record { border-top:1px solid var(--line); padding:6px 4px; } .record.hit { background:#e3eefa; }
+.statement { border-top:1px solid var(--line); padding:7px 4px; }
+.row { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; margin-top:4px; }
+.tag { font-size:12px; font-weight:600; border-radius:3px; padding:1px 6px; }
+.supported { color:var(--ok); background:var(--ok-b); } .check { color:var(--look); background:var(--look-b); } .blocked { color:var(--stop); background:var(--stop-b); }
+.why { color:var(--stop); margin:3px 0 0; } .why.check { background:none; color:var(--look); }
+textarea { width:100%; font:inherit; border:1px solid #9aa5b1; border-radius:4px; padding:5px; margin-top:5px; }
+ul { margin:2px 0; padding-left:18px; }
+@media (max-width:900px) { main,.cols { grid-template-columns:minmax(0,1fr); } nav { position:static; flex-direction:row; flex-wrap:wrap; max-height:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Draft review</h1><span class="soft" id="about"></span>
+  <span class="grow"></span><span id="progress" role="status"></span>
+  <button class="primary" id="save">Download my review</button>
+</header>
+<main><nav id="list" aria-label="Cases"></nav><div id="case"></div></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('data').textContent);
+const store = 'eisc-draft-review:' + data.model + ':' + data.started_at;
+let review = {};
+try { review = JSON.parse(localStorage.getItem(store)) || {}; } catch { /* private window: keep in memory */ }
+let current = 0;
+const labels = { purpose:'Purpose', action:'Action', participant_response:'Participant and actual response',
+  outcome:'Outcome', next_steps:'Next steps', evidence:'Evidence', task:'Suggested follow-up task' };
+const verdicts = { supported:'Checks passed', check:'Look closely', blocked:'Blocked' };
+
+function make(tag, options, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(options || {})) {
+    if (name === 'click' || name === 'input' || name === 'change') node.addEventListener(name, value);
+    else if (name in node && typeof value !== 'string') node[name] = value;
+    else node.setAttribute(name, value);
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined));
+  return node;
+}
+function entry(item) {
+  return review[item.id] ||= { seconds:0, status:null, critical:false, notes:'', statements:{} };
+}
+function keep() {
+  try { localStorage.setItem(store, JSON.stringify(review)); } catch { /* memory only */ }
+  const done = data.cases.filter(c => review[c.id]?.status).length;
+  document.getElementById('progress').textContent = `${done} of ${data.cases.length} cases decided`;
+}
+
+// Counts time only while the page is in front and the case is undecided.
+let active = Date.now();
+for (const event of ['pointermove','keydown','scroll']) addEventListener(event, () => { active = Date.now(); }, { passive:true });
+setInterval(() => {
+  const mine = entry(data.cases[current]);
+  if (!document.hidden && !mine.status && Date.now() - active < 60000) { mine.seconds++; keep(); }
+}, 1000);
+
+function drawList() {
+  document.getElementById('list').replaceChildren(...data.cases.map((item, index) => {
+    const status = review[item.id]?.status;
+    const blocked = item.statements.filter(s => s.verdict === 'blocked').length;
+    return make('button', { 'aria-current':String(index === current), title:item.topic,
+      click:() => { current = index; draw(); scrollTo(0, 0); } },
+      item.id, make('span', { class:'soft' }, status === 'passed' ? 'Pass' : status === 'failed' ? 'Fail'
+        : item.rejected_reason ? 'No draft' : blocked ? `${blocked} blocked` : ''));
+  }));
+}
+
+function statementView(item, s, index) {
+  const mine = entry(item).statements[index] ||= { decision:null, revision:'', blockWasWrong:false };
+  const blocked = s.verdict === 'blocked';
+  const highlight = on => () => s.locators.forEach(l => document.getElementById('record-' + l)?.classList.toggle('hit', on));
+  const choose = value => () => { mine.decision = mine.decision === value ? null : value; keep(); draw(); };
+  const button = (value, text) => make('button', { 'aria-pressed':String(mine.decision === value),
+    disabled: value === 'accept' && blocked, click:choose(value) }, text);
+  const node = make('div', { class:'statement' },
+    make('div', {}, s.text),
+    make('div', { class:'row soft' },
+      make('span', { class:'tag ' + s.verdict }, verdicts[s.verdict]),
+      `From ${s.locators.join(', ')}. ` + (s.section === 'task'
+        ? `Owner: ${s.by}. ` + (s.due ? `Due ${s.due}.` : 'No due date in the source.')
+        : `Credited to: ${s.by}.`)),
+    ...s.findings.map(f => make('p', { class:'why ' + (f.verdict === 'check' ? 'check' : '') }, f.message)),
+    make('div', { class:'row' }, button('accept', 'Accept'), button('revise', 'Revise'), button('reject', 'Reject'),
+      blocked ? make('label', {}, make('input', { type:'checkbox', checked:mine.blockWasWrong,
+        change:e => { mine.blockWasWrong = e.target.checked; keep(); } }), ' The sentence was fine; the block was wrong') : null));
+  if (mine.decision === 'revise')
+    node.append(make('textarea', { rows:2, 'aria-label':'Your version', value:mine.revision || s.text,
+      input:e => { mine.revision = e.target.value; keep(); } }));
+  node.addEventListener('pointerenter', highlight(true));
+  node.addEventListener('pointerleave', highlight(false));
+  return node;
+}
+
+function draw() {
+  const item = data.cases[current], mine = entry(item);
+  const setStatus = value => () => { mine.status = mine.status === value ? null : value; keep(); draw(); };
+  const note = [];
+  for (const section of [...Object.keys(labels)]) {
+    const own = item.statements.map((s, i) => [s, i]).filter(([s]) => s.section === section);
+    if (own.length) note.push(make('h3', {}, labels[section]), ...own.map(([s, i]) => statementView(item, s, i)));
+  }
+  const missing = item.missing_sections.map(s => labels[s]).join(', ');
+  document.getElementById('case').replaceChildren(
+    make('h2', {}, `${item.id}: ${item.topic}`),
+    make('p', { class:'soft', style:'margin:0 0 8px' }, `${item.role}, ${item.as_of}. Invented case. Unsigned AI draft.`),
+    make('div', { class:'cols' },
+      make('section', { class:'panel', 'aria-label':'Source records' }, make('strong', {}, 'Source records'),
+        ...item.records.map(r => make('div', { class:'record', id:'record-' + r.locator },
+          make('strong', {}, `${r.locator} ${r.source}`), make('div', {}, r.text)))),
+      make('section', { class:'panel', 'aria-label':'Draft' }, make('strong', {}, 'AI draft'),
+        item.rejected_reason
+          ? make('p', { class:'why' }, `No draft to review. ${item.rejected_reason} In EISC the coordinator would write the note on the ordinary form.`)
+          : make('div', {}, ...note,
+              missing ? make('p', { class:'soft' }, `Left out: ${missing}.`) : null,
+              item.unknowns.length ? make('div', {}, make('h3', {}, 'Listed as unknown'),
+                make('ul', {}, ...item.unknowns.map(u => make('li', {}, u)))) : null))),
+    make('section', { class:'panel', style:'margin-top:12px', 'aria-label':'Your verdict' },
+      make('label', {}, make('input', { type:'checkbox', checked:mine.critical,
+        change:e => { mine.critical = e.target.checked; keep(); } }), ' ', make('strong', {}, 'Critical error in the draft: '), item.critical_error),
+      make('textarea', { rows:2, placeholder:'Notes (optional)', 'aria-label':'Notes', value:mine.notes,
+        input:e => { mine.notes = e.target.value; keep(); } }),
+      make('div', { class:'row' },
+        make('button', { 'aria-pressed':String(mine.status === 'passed'), click:setStatus('passed') }, 'Pass this case'),
+        make('button', { 'aria-pressed':String(mine.status === 'failed'), click:setStatus('failed') }, 'Fail this case'),
+        make('span', { class:'soft' }, 'Pass means: after your accepts and edits, you would use this draft.'),
+        make('span', { class:'grow' }),
+        make('button', { disabled:current === data.cases.length - 1, click:() => { current++; draw(); scrollTo(0, 0); } }, 'Next case')),
+      item.example_draft ? make('details', { style:'margin-top:6px' }, make('summary', {}, 'Show the guide\u2019s example'),
+        make('p', {}, item.example_draft), make('p', {}, item.expected_follow_up || '')) : null));
+  drawList(); keep();
+}
+
+document.getElementById('about').textContent =
+  `${data.model}, prompt ${data.prompt_version}, ${data.cases.length} invented cases`;
+document.getElementById('save').addEventListener('click', () => {
+  const out = data.cases.filter(c => review[c.id]).map(c => {
+    const r = review[c.id];
+    return { case_id:c.id, status:r.status, critical_error:r.critical, notes:r.notes, seconds:r.seconds,
+      statements:Object.entries(r.statements).map(([i, s]) => ({ index:Number(i), decision:s.decision,
+        revision:s.decision === 'revise' ? s.revision || null : null, block_was_wrong:s.blockWasWrong })) };
+  });
+  const link = make('a', { download:'human_review.json',
+    href:URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type:'application/json' })) });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+draw();
+</script>
+</body>
+</html>

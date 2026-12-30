@@ -20,7 +20,7 @@ be enabled in this version. All data in the repository is synthetic.
 | M3 | Billing and revenue cycle, T04/T06/T09 | **Accepted and closed (#8, #9)** |
 | M4 | Microsoft Agent Framework wiring (no LLM), T08 | **Accepted and closed (#10)** |
 | M5 | Complete deterministic operational workflows and browser workspace | **Complete** per the roadmap; see [open conflicts](#known-documentation-conflicts) |
-| M6 | Optional AI drafting against local Ollama, signed corpus, T11 | **Deferred; AI remains disabled** |
+| M6 | Optional AI drafting against local Ollama, signed corpus, T11 | **Deferred; AI remains disabled in EISC.** A separate [synthetic drafting trial](docs/M17_DRAFTING_TRIAL.md) covers T11 |
 | M6-D | Deterministic jurisdiction policy orchestration | **Complete** for the deterministic scope |
 | M7 | Audit export, retention and parent inspection | **Complete** for the deterministic native Windows scope |
 | WN | Native Windows deployment rewrite (supersedes W1) | **Complete** per the roadmap |
@@ -75,6 +75,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 ## Working on it
 
 - Specification: [`docs/spec.md`](docs/spec.md). Its deployment sections predate the native Windows rewrite.
+- AI drafting trial on invented cases: [`docs/M17_DRAFTING_TRIAL.md`](docs/M17_DRAFTING_TRIAL.md).
 - Milestone history and acceptance criteria: [`docs/roadmap.md`](docs/roadmap.md).
 - Current plan, M9-M16: [`docs/POST_M8_PRODUCT_ROADMAP.md`](docs/POST_M8_PRODUCT_ROADMAP.md).
 - Handoff prompt and working constraints: [`docs/POST_M8_HANDOFF_PROMPT.md`](docs/POST_M8_HANDOFF_PROMPT.md).

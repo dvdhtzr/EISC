@@ -1,0 +1,269 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace EI.Agents.Validation;
+
+/// <summary>Finds dates, times, numbers, services and stated events in plain text.</summary>
+internal static partial class SourceText
+{
+    internal enum Status { Happened, Planned, NotHappened }
+
+    internal sealed record Claim(string Event, Status Status, IReadOnlySet<string> Services);
+
+    private static readonly string[] Months =
+    [
+        "january|jan|enero", "february|feb|febrero", "march|mar|marzo", "april|apr|abril",
+        "may|mayo", "june|jun|junio", "july|jul|julio", "august|aug|agosto",
+        "september|sept|sep|septiembre", "october|oct|octubre", "november|nov|noviembre",
+        "december|dec|diciembre"
+    ];
+
+    private static readonly string MonthPattern = string.Join('|', Months);
+
+    private static readonly Regex Iso = new(@"\b(\d{4})-(\d{2})-(\d{2})\b");
+
+    private static readonly Regex MonthDay = new(
+        $@"\b({MonthPattern})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}})\b)?",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex DayMonth = new(
+        $@"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+|de\s+)?({MonthPattern})\b(?:,?\s+(?:de\s+)?(\d{{4}})\b)?",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex Slash = new(@"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b");
+
+    private static readonly Regex Time = new(
+        @"\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s?m\b\.?)?|\b(\d{1,2})\s*([ap])\.?\s?m\b\.?",
+        RegexOptions.IgnoreCase);
+
+    private static readonly string[] Weekdays =
+        ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+    private static readonly Dictionary<string, int> NumberWords = new()
+    {
+        ["zero"] = 0, ["two"] = 2, ["twice"] = 2, ["three"] = 3, ["four"] = 4,
+        ["five"] = 5, ["six"] = 6, ["seven"] = 7, ["eight"] = 8, ["nine"] = 9, ["ten"] = 10,
+        ["eleven"] = 11, ["twelve"] = 12, ["fifteen"] = 15, ["twenty"] = 20, ["thirty"] = 30,
+        ["forty"] = 40, ["sixty"] = 60
+    };
+
+    private static readonly (string Name, Regex Pattern)[] ServicePatterns =
+    [
+        ("speech", Word("speech|slp")),
+        ("special instruction", Word("special instruction|si|home instruction|teacher")),
+        ("occupational therapy", Word("occupational|ot")),
+        ("physical therapy", Word("physical therap(?:y|ist)|pt")),
+        ("psychology", Word("psycholog(?:y|ical|ist)"))
+    ];
+
+    // For each kind of event: words that say it happened, and words that only
+    // name it. "Starting July 20" names a start; "started" reports one.
+    private static readonly (string Name, bool Strong, Regex Done, Regex Named)[] Events =
+    [
+        ("started", true, Word("started|began|begun|commenced|resumed|under way|underway|is back|coming again"),
+            Word("starts?|starting|begins?|beginning|commence|resume")),
+        ("completed", true, Word("completed|finished|occurred|attended|took place|was held|were held|is done|are done"),
+            Word("completes?|completing|attend|attends|take place")),
+        ("signed", true, Word("signed"), Word("sign|signs|signature|signatures|signing")),
+        ("consented", true, Word("consented|gave (?:\\w+ )?(?:consent|permission)|consent (?:is|was) (?:on file|given|documented)|authorized sharing|(?:parents?|mother|father|mom|dad|family|guardian)(?: \\w+)? agreed"),
+            Word("consents?|permission")),
+        ("approved", true, Word("approved|authorized|authorizes?"),
+            Word("approvals?|authorizations?|approve|mandate")),
+        ("received", true, Word("received|returned|arrived|reached|receipt (?:is|was) on file|receipt confirms|is on file|are on file"),
+            Word("receipts?|receive|return|arrive")),
+        ("sent", true, Word("sent|submitted|filed|uploaded|transmitted|forwarded|mailed|successful upload"),
+            Word("send|submit|file it|upload|transmit|forward|submission")),
+        ("canceled", true, Word("canceled|cancelled|withdrew|withdrawn|refused|declined"),
+            Word("cancel|cancels|cancellations?|withdraw|withdrawal|refuse|refusal|decline")),
+        ("eligible", true, Word("eligible(?! (?:\\w+ )?(?:minutes?|coordination|time))|qualif(?:y|ies|ied)|meets?(?: \\w+){0,4} criteria"),
+            Word("eligibility|criteria")),
+        ("scheduled", false, Word("scheduled|booked|rescheduled|rebooked"),
+            Word("schedule|book|reschedule|rebook")),
+        ("confirmed", false, Word("confirmed|verified|confirms?"),
+            Word("confirm|confirmation|verify|verification")),
+        ("assigned", false, Word("assigned|staffed|accepted (?:\\w+ ){0,3}assignment"), Word("assign|assignment"))
+    ];
+
+    private static readonly Regex Negation = new(
+        @"\b(?:not|no|never|without|neither|nor|none|nothing|nobody|cannot|yet to|unsigned|unconfirmed|unverified)\b|n't\b",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex TrailingNegation = new(
+        @"\b(?:pending|outstanding|blank|empty|missing|unverified|unconfirmed|unresolved|unknown|needed|overdue|not|never)\b|n't\b",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex Planning = new(
+        @"\b(?:will|would|might|may|could|should|can|if|when|once|until|before|whether|unless|plans? to|planned|proposed|requested|asked|asks|needs?|wants?|expects?|expected|hopes?|to|pending|awaiting|scheduled|booked|offered|about|which)\b|'ll\b",
+        RegexOptions.IgnoreCase);
+
+    private static Regex Word(string words) =>
+        new($@"\b(?:{words})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static string Normalize(string text) => text
+        .Replace('\u2019', '\'').Replace('\u2018', '\'')
+        .Replace('\u201c', '"').Replace('\u201d', '"')
+        .Replace('\u2013', '-').Replace('\u2014', ' ')
+        .Replace('\u00a0', ' ').Replace('\u202f', ' ');
+
+    /// <summary>Explicit calendar dates. A date without a year takes the year of the entry.</summary>
+    internal static HashSet<DateOnly> Dates(string text, int year)
+    {
+        var found = new HashSet<DateOnly>();
+
+        void Add(string y, int month, string d)
+        {
+            var actual = y.Length == 0 ? year
+                : int.Parse(y, CultureInfo.InvariantCulture) + (y.Length == 2 ? 2000 : 0);
+            var day = int.Parse(d, CultureInfo.InvariantCulture);
+            if (month is >= 1 and <= 12 && actual is > 0 and < 9999 &&
+                day >= 1 && day <= DateTime.DaysInMonth(actual, month))
+                found.Add(new DateOnly(actual, month, day));
+        }
+
+        foreach (Match m in Iso.Matches(text))
+            Add(m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), m.Groups[3].Value);
+        foreach (Match m in MonthDay.Matches(text))
+            Add(m.Groups[3].Value, MonthNumber(m.Groups[1].Value), m.Groups[2].Value);
+        foreach (Match m in DayMonth.Matches(text))
+            Add(m.Groups[3].Value, MonthNumber(m.Groups[2].Value), m.Groups[1].Value);
+        foreach (Match m in Slash.Matches(text))
+            Add(m.Groups[3].Value, int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m.Groups[2].Value);
+
+        return found;
+    }
+
+    /// <summary>Days a source names in words: today, tomorrow, yesterday or the next such weekday.</summary>
+    internal static HashSet<DateOnly> RelativeDates(string text, DateOnly asOf)
+    {
+        var found = new HashSet<DateOnly>();
+        if (Regex.IsMatch(text, @"\b(?:today|this (?:morning|afternoon|evening)|hoy)\b", RegexOptions.IgnoreCase))
+            found.Add(asOf);
+        if (Regex.IsMatch(text, @"\btomorrow\b", RegexOptions.IgnoreCase))
+            found.Add(asOf.AddDays(1));
+        if (Regex.IsMatch(text, @"\byesterday\b", RegexOptions.IgnoreCase))
+            found.Add(asOf.AddDays(-1));
+        foreach (var day in WeekdaysIn(text))
+        {
+            var ahead = ((int)day - (int)asOf.DayOfWeek + 7) % 7;
+            found.Add(asOf.AddDays(ahead == 0 ? 7 : ahead));
+        }
+        return found;
+    }
+
+    internal static HashSet<DayOfWeek> WeekdaysIn(string text) => Weekdays
+        .Select((name, index) => (name, index))
+        .Where(d => Regex.IsMatch(text, $@"\b{d.name}s?\b", RegexOptions.IgnoreCase))
+        .Select(d => (DayOfWeek)d.index).ToHashSet();
+
+    private static int MonthNumber(string name) =>
+        Array.FindIndex(Months, m => m.Split('|').Contains(name.ToLowerInvariant())) + 1;
+
+    internal static string WithoutDates(string text)
+    {
+        foreach (var pattern in new[] { Iso, MonthDay, DayMonth, Slash })
+            text = pattern.Replace(text, " ");
+        return text;
+    }
+
+    /// <summary>Clock times as h:mm, with a or p when the text says so.</summary>
+    internal static HashSet<(string Clock, string Half)> Times(string text)
+    {
+        var found = new HashSet<(string, string)>();
+        foreach (Match m in Time.Matches(WithoutDates(text)))
+        {
+            var hour = int.Parse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[4].Value, CultureInfo.InvariantCulture);
+            var minute = m.Groups[2].Success ? m.Groups[2].Value : "00";
+            var half = (m.Groups[3].Value + m.Groups[5].Value).ToLowerInvariant();
+            if (hour > 12) (hour, half) = (hour - 12, "p");
+            found.Add(($"{hour}:{minute}", half));
+        }
+        return found;
+    }
+
+    /// <summary>Quantities. "One" is ignored because it is usually not a count.</summary>
+    internal static HashSet<string> Numbers(string text)
+    {
+        var rest = Time.Replace(WithoutDates(text), " ");
+        var found = Regex.Matches(rest, @"(?<![\w.-])\d+(?:\.\d+)?(?![\w]*\d)")
+            .Select(m => m.Value).ToHashSet();
+        foreach (Match m in Regex.Matches(rest.ToLowerInvariant(), "[a-z]+"))
+            if (NumberWords.TryGetValue(m.Value, out var value))
+                found.Add(value.ToString(CultureInfo.InvariantCulture));
+        return found;
+    }
+
+    internal static string WithoutTimes(string text) => Time.Replace(text, " ");
+
+    internal static HashSet<string> Services(string text) => ServicePatterns
+        .Where(s => s.Pattern.IsMatch(text)).Select(s => s.Name).ToHashSet();
+
+    internal static IEnumerable<string> Sentences(string text) =>
+        Regex.Split(text, @"(?<!\b[ap]\.m|\b[ap])(?<=[.;!?])[""']?\s+")
+            .Where(s => !string.IsNullOrWhiteSpace(s));
+
+    /// <summary>
+    /// Splits a sentence where a new statement starts. "Speech and OT started"
+    /// stays whole because only one side names an event.
+    /// </summary>
+    internal static IEnumerable<string> Clauses(string sentence)
+    {
+        foreach (var part in Regex.Split(sentence,
+            @",?\s+\b(?:but|while|although|though|however|whereas)\b\s+|;\s+", RegexOptions.IgnoreCase))
+        {
+            var pieces = Regex.Split(part, @",?\s+and\s+|,\s+", RegexOptions.IgnoreCase);
+            var current = pieces[0];
+            foreach (var next in pieces.Skip(1))
+            {
+                if (NamesEvent(current) && NamesEvent(next) && HasOwnSubject(next))
+                {
+                    yield return current;
+                    current = next;
+                }
+                else current += " and " + next;
+            }
+            yield return current;
+        }
+    }
+
+    // "the visit was canceled" starts a statement; "signed" continues one.
+    private static bool HasOwnSubject(string text)
+    {
+        var first = Events.SelectMany(e => new[] { e.Done.Match(text), e.Named.Match(text) })
+            .Where(m => m.Success).Min(m => (int?)m.Index) ?? 0;
+        return Regex.IsMatch(text[..first], @"\w+");
+    }
+
+    private static bool NamesEvent(string text) =>
+        Events.Any(e => e.Done.IsMatch(text) || e.Named.IsMatch(text));
+
+    internal static bool IsStrong(string eventName) =>
+        Events.First(e => e.Name == eventName).Strong;
+
+    /// <summary>What a clause says happened, is planned, or has not happened.</summary>
+    internal static IEnumerable<Claim> Claims(string clause)
+    {
+        // Removes "May 14" first, so that the month is not read as the verb.
+        var text = WithoutDates(clause);
+        var services = Services(text);
+
+        foreach (var kind in Events)
+        {
+            var done = kind.Done.Match(text);
+            var match = done.Success ? done : kind.Named.Match(text);
+            if (!match.Success) continue;
+
+            var before = text[..match.Index];
+            var after = text[(match.Index + match.Length)..];
+            var planned = Planning.IsMatch(kind.Name == "scheduled"
+                ? Regex.Replace(before, @"\b(?:scheduled|booked)\b", " ", RegexOptions.IgnoreCase)
+                : before);
+
+            var status = Negation.IsMatch(before) || TrailingNegation.IsMatch(after) ||
+                         Regex.IsMatch(match.Value, @"^un", RegexOptions.IgnoreCase)
+                ? Status.NotHappened
+                : planned || !done.Success ? Status.Planned : Status.Happened;
+
+            yield return new Claim(kind.Name, status, services);
+        }
+    }
+}
