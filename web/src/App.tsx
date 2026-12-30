@@ -154,6 +154,8 @@ function Workspace() {
           <p className="eyebrow">WORKSPACE</p>
           <nav aria-label="Workspace">
             <NavLink to="/queue">Work queue</NavLink>
+            {session.roles.some(role => role === 'coordinator' || role === 'supervisor') &&
+              <NavLink to="/referrals">Referrals</NavLink>}
             {session.roles.includes('admin') &&
               <NavLink to="/admin/accounts">Accounts</NavLink>}
             {session.roles.includes('admin') &&

@@ -42,7 +42,7 @@ public sealed partial class ScopedEventRepository
 
         if (applicable.Length != 1)
             throw new InvalidOperationException(
-                "Exactly one applicable policy identity required.");
+                ApplicablePolicyRequired);
 
         var p = applicable[0];
 

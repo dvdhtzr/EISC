@@ -34,7 +34,9 @@ public sealed partial class ScopedEventRepository
         "evidence_changed", "evidence_unavailable", "evidence_document_unverified", "evidence_document_kind",
         "evidence_time", "evidence_registered", "evidence_original_rejected", "evidence_health_source",
         "evidence_correction_ineligible", "evidence_receipt_mismatch", "evidence_receipt_used", "evidence_signing_policy",
-        "evidence_consent_scope", "person_not_found", "person_ambiguous", "authority_document_person"
+        "evidence_consent_scope", "person_not_found", "person_ambiguous", "authority_document_person",
+        "referral_save_reused", "referral_changed", "referral_not_opened", "referral_admitted", "referral_already_verified",
+        "referral_undecided_match", "referral_match_undecided", "referral_identity_conflict"
     ];
 
     public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
@@ -60,13 +62,17 @@ public sealed partial class ScopedEventRepository
     }
 
     /// <summary>Records the opening only when the fetch action returned the stored file.</summary>
-    public async Task<(DocumentFile File, byte[] Bytes)> OpenDocumentAsync(RepositoryIdentity identity, string caseId,
-        string documentId, Func<DocumentFile, CancellationToken, Task<byte[]>> fetch, CancellationToken ct = default)
+    public Task<(DocumentFile File, byte[] Bytes)> OpenDocumentAsync(RepositoryIdentity identity, string caseId,
+        string documentId, Func<DocumentFile, CancellationToken, Task<byte[]>> fetch, CancellationToken ct = default) =>
+        OpenOriginalAsync(identity,
+            $"SELECT eisc_document_open({identity.ActorId},{caseId},{documentId})::text AS \"Value\"", fetch, ct);
+
+    private async Task<(DocumentFile File, byte[] Bytes)> OpenOriginalAsync(RepositoryIdentity identity, FormattableString query,
+        Func<DocumentFile, CancellationToken, Task<byte[]>> fetch, CancellationToken ct)
     {
         DocumentFile? file = null;
         byte[] bytes = [];
-        await DocumentAsync(identity,
-            $"SELECT eisc_document_open({identity.ActorId},{caseId},{documentId})::text AS \"Value\"", ct,
+        await DocumentAsync(identity, query, ct,
             async (json, token) =>
             {
                 file = JsonSerializer.Deserialize<DocumentFile>(json, JsonSerializerOptions.Web)!;

@@ -7,6 +7,8 @@ namespace EI.Data;
 
 public sealed partial class ScopedEventRepository
 {
+    private const string ReferralPolicyMismatch = "Referral deadline policy mismatch.";
+
     private static async Task<DeadlineResult[]> BuildReferralClockAsync(
         EiscDbContext db, CaseRecord record, DateTimeOffset policyKnownAt,
         CancellationToken ct)
@@ -24,7 +26,7 @@ public sealed partial class ScopedEventRepository
             await LoadStagePolicyAsync(db, "referral_day_45",
                 record.ReferralDate, policyKnownAt, ct));
         if (day45.Due != ReferralDeadlines.Day45(snapshot))
-            throw new InvalidOperationException("Referral deadline policy mismatch.");
+            throw new InvalidOperationException(ReferralPolicyMismatch);
         return [.. deadlines, day45];
     }
 

@@ -1,5 +1,7 @@
 # R3.4B3B2 — Pre-admission identity operator
 
+Since M20, supervisors can also verify an identity [in the browser](M20_REFERRALS.md).
+
 An administrator registers a time-limited `referral_identity_scope` for a specific
 agency, referral evidence and enrolled supervisor. No runtime or packet operator
 can grant scope. Revocation closes access; overlapping live grants fail closed.

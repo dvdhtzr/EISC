@@ -71,7 +71,7 @@ public sealed partial class ScopedEventRepository
             policy = await LoadStagePolicyAsync(db,"transition",row.ReferralDate,row.CreatedAt,ct);
         }
         catch (InvalidOperationException ex) when (
-            ex.Message == "Exactly one applicable policy identity required.")
+            ex.Message == ApplicablePolicyRequired)
         {
             return Hold("policy_review_required");
         }

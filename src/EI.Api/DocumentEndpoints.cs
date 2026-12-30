@@ -9,15 +9,17 @@ namespace EI.Api;
 internal static class DocumentEndpoints
 {
     private const string Case = "/api/workspace/cases/{caseId}";
+    private const string Referrals = "/api/workspace/referrals";
 
     // The largest document, and room for the few fields that are sent with it.
     private const long MaximumUpload = LocalBlobStore.MaximumBytes + 64 * 1024;
 
     private static readonly JsonSerializerOptions FilingJson = new(JsonSerializerDefaults.Web);
 
-    /// The only address that accepts a form with a file. All others accept only JSON.
+    /// The only addresses that accept a form with a file. All others accept only JSON.
     internal static bool AcceptsForm(HttpRequest request) =>
-        request.Path.Value?.Split('/') is ["", "api", "workspace", "cases", { Length: > 0 }, "documents"] &&
+        request.Path.Value?.Split('/') is ["", "api", "workspace", "cases", { Length: > 0 }, "documents"]
+            or ["", "api", "workspace", "referrals"] &&
         request.HasFormContentType;
 
     internal static void Install(WebApplication app, BrowserCallContextAuthenticator authenticator,
@@ -62,15 +64,16 @@ internal static class DocumentEndpoints
 
         static async Task<IResult> Json(Task<string> json) => Results.Content(await json, "application/json");
 
-        async Task<IResult> File(HttpContext http, string caseId, RepositoryIdentity identity, CancellationToken ct)
+        async Task<IResult> File<T>(HttpContext http, Func<Task> authorize,
+            Func<T, DocumentFile, Func<CancellationToken, Task>, Task<string>> save, CancellationToken ct) where T : class
         {
             if (blobs is null) return Results.Conflict(new { code = "document_storage_unavailable" });
             // Checked before the file is read, so nobody else can make EISC hold one.
-            _ = await repository.ReadDocumentsAsync(identity, caseId, ct);
+            await authorize();
 
             var limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = MaximumUpload;
-            DocumentFiling? filing;
+            T? filing;
             byte[] bytes;
             string media;
             try
@@ -83,7 +86,7 @@ internal static class DocumentEndpoints
                 if (form.Files is not [{ Name: "file" } file] || form["details"] is not [{ } details])
                     return Results.BadRequest(new { code = "invalid_document_request" });
                 if (file.Length > LocalBlobStore.MaximumBytes) return TooLarge();
-                try { filing = JsonSerializer.Deserialize<DocumentFiling>(details, FilingJson); }
+                try { filing = JsonSerializer.Deserialize<T>(details, FilingJson); }
                 catch (JsonException) { return Results.BadRequest(new { code = "invalid_document_request" }); }
                 await using var source = file.OpenReadStream();
                 bytes = new byte[file.Length];
@@ -94,8 +97,17 @@ internal static class DocumentEndpoints
             catch (InvalidDataException) { return Results.BadRequest(new { code = "document_type_unsupported" }); }
 
             var address = LocalBlobStore.Describe("originals", bytes);
-            return await Json(repository.FileDocumentAsync(identity, caseId, filing ?? throw new ArgumentException("Details required."),
-                new(address.Sha256, address.LengthBytes, media), token => blobs.PutAsync("originals", bytes, media, token), ct));
+            return await Json(save(filing ?? throw new ArgumentException("Details required."),
+                new(address.Sha256, address.LengthBytes, media), token => blobs.PutAsync("originals", bytes, media, token)));
+        }
+
+        async Task<IResult> Original(string name, string id,
+            Func<Func<DocumentFile, CancellationToken, Task<byte[]>>, Task<(DocumentFile File, byte[] Bytes)>> open)
+        {
+            if (blobs is null) return Results.Conflict(new { code = "document_storage_unavailable" });
+            var (file, bytes) = await open((address, token) =>
+                blobs.FetchVerifiedAsync(new("originals", address.Sha256, address.LengthBytes), token));
+            return Results.File(bytes, file.MediaType, $"EISC-{name}-{id[..12]}{DocumentMedia.Extension(file.MediaType)}");
         }
 
         static IResult TooLarge() => Results.Json(new { code = "document_too_large" }, statusCode: 413);
@@ -107,16 +119,12 @@ internal static class DocumentEndpoints
             Run(http, false, (identity, ct) => Json(repository.ReadDocumentsAsync(identity, caseId, ct))));
 
         app.MapPost(Case + "/documents", (HttpContext http, string caseId) =>
-            Run(http, true, (identity, ct) => File(http, caseId, identity, ct)));
+            Run(http, true, (identity, ct) => File<DocumentFiling>(http, () => repository.ReadDocumentsAsync(identity, caseId, ct),
+                (filing, file, store) => repository.FileDocumentAsync(identity, caseId, filing, file, store, ct), ct)));
 
         app.MapGet(Case + "/documents/{documentId}/original", (HttpContext http, string caseId, string documentId) =>
-            Run(http, false, async (identity, ct) =>
-            {
-                if (blobs is null) return Results.Conflict(new { code = "document_storage_unavailable" });
-                var (file, bytes) = await repository.OpenDocumentAsync(identity, caseId, documentId,
-                    (address, token) => blobs.FetchVerifiedAsync(new("originals", address.Sha256, address.LengthBytes), token), ct);
-                return Results.File(bytes, file.MediaType, $"EISC-document-{documentId[..12]}{DocumentMedia.Extension(file.MediaType)}");
-            }));
+            Run(http, false, (identity, ct) => Original("document", documentId,
+                fetch => repository.OpenDocumentAsync(identity, caseId, documentId, fetch, ct))));
 
         app.MapPost(Case + "/documents/{documentId}/reviews",
             (HttpContext http, string caseId, string documentId, DocumentDecision body) =>
@@ -142,6 +150,23 @@ internal static class DocumentEndpoints
         app.MapPost(Case + "/evidence/{area}/{subject}/reviews",
             (HttpContext http, string caseId, string area, string subject, EvidenceDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecideEvidenceAsync(identity, caseId, area, subject, body, ct))));
+
+        app.MapGet(Referrals, (Delegate)((HttpContext http) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadReferralsAsync(identity, ct)))));
+
+        app.MapPost(Referrals, (Delegate)((HttpContext http) =>
+            Run(http, true, (identity, ct) => File<ReferralEntry>(http, () => repository.ReadReferralsAsync(identity, ct),
+                (entry, file, store) => repository.EnterReferralAsync(identity, entry, file, store, ct), ct))));
+
+        app.MapGet(Referrals + "/{referralId}/original", (HttpContext http, string referralId) =>
+            Run(http, false, (identity, ct) => Original("referral", referralId,
+                fetch => repository.OpenReferralAsync(identity, referralId, fetch, ct))));
+
+        app.MapPost(Referrals + "/{referralId}/reviews", (HttpContext http, string referralId, ReferralDecision body) =>
+            Run(http, true, (identity, ct) => Json(repository.DecideReferralAsync(identity, referralId, body, ct))));
+
+        app.MapPost(Referrals + "/{referralId}/admission", (HttpContext http, string referralId) =>
+            Run(http, true, (identity, ct) => Json(repository.AdmitEnteredReferralAsync(identity, referralId, ct))));
 
         app.MapPost(Case + "/document-requests", (HttpContext http, string caseId, DocumentRequestBody body) =>
             Run(http, true, (identity, ct) => Json(repository.RequestDocumentAsync(identity, caseId, body, ct))));

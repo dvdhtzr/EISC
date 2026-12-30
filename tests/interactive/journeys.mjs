@@ -646,6 +646,92 @@ async function signedIn(run) {
     await coordinator.alert('Supervisor access required.');
   });
 
+  await run.check('referral: enter, lose the answer, save once, verify, admit, and hold a conflicting one', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    const cases = Number(count('"case"'));
+    const referral = { name: 'referral.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nSynthetic referral') };
+    const enter = async (name, born, number) => {
+      await coordinator.button('Enter a referral').click();
+      await page.getByLabel('Referral document').setInputFiles({ ...referral, buffer: Buffer.concat([referral.buffer, Buffer.from(born)]) });
+      await page.getByLabel("Child's name").fill(name);
+      await page.getByLabel('Referral date').fill('2026-09-01');
+      await page.getByLabel('Birth date').fill(born);
+      await page.getByLabel('EI number').fill(number);
+    };
+    await coordinator.go('/queue');
+    await page.getByRole('link', { name: 'Referrals', exact: true }).click();
+    await coordinator.sees('No referrals are waiting.');
+    await enter('Rowan Synthetic', '2024-05-15', 'syn-ei-100');
+    await coordinator.accessible('referral form');
+    await page.route('**/api/workspace/referrals', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Save referral').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Save referral').click();
+    await coordinator.sees('The referral was saved.');
+    assert.equal(count('referral_entry'), '1');
+    assert.equal(await coordinator.button('Record decision').count(), 0);
+
+    const decide = async (name, decision, finding) => {
+      const item = review.locator('[data-referral]', { hasText: name });
+      assert.equal(await item.getByRole('button', { name: 'Record decision' }).isDisabled(), true);
+      const [file] = await Promise.all([review.waitForEvent('download'), item.getByRole('button', { name: /^Open original/ }).click()]);
+      assert.match(file.suggestedFilename(), /^EISC-referral-[0-9a-f]{12}\.pdf$/);
+      await item.getByLabel('Your decision').selectOption(decision);
+      if (decision === 'verified') await item.getByLabel('First coordinator').selectOption(coordinator.id);
+      await item.getByLabel('What you compared').fill(finding);
+      return item;
+    };
+    await supervisor.go('/referrals');
+    const first = await decide('Rowan Synthetic', 'verified', 'Compared with the synthetic referral');
+    await supervisor.accessible('referral decision');
+    await first.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('Rowan Synthetic: your decision was recorded.');
+    await supervisor.sees('Verified, not admitted yet');
+
+    // Without the approved deadlines nothing is created.
+    await coordinator.go('/referrals');
+    const admit = page.getByRole('button', { name: 'Admit Rowan Synthetic' });
+    await coordinator.expecting(refused(409, '/admission'), () => admit.click());
+    await coordinator.alert('An approved policy value is missing');
+    assert.equal(Number(count('"case"')), cases);
+    sql(`INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,rule_json,version,created_by,created_at)
+      SELECT a.id,'SYN-'||activity,'SYNTHETIC',activity,'SYNTHETIC-NOT-AUTHORITATIVE','fixture','2026-01-01',
+        jsonb_build_object('calendar_days',days,'anchor_is_day_one',true),1,'TEST',clock_timestamp()
+      FROM agency a CROSS JOIN (VALUES ('initial_contact',7),('initial_appointment',30),('mde_packet',30)) p(activity,days)
+      WHERE a.id=(SELECT agency_id FROM referral_entry)`);
+    await admit.click();
+    await coordinator.sees('Rowan Synthetic was admitted.');
+    await coordinator.accessible('admitted referral');
+    assert.equal(Number(count('"case"')), cases + 1);
+    assert.equal(sql(`SELECT (t.due_at AT TIME ZONE 'America/New_York')::date FROM task t JOIN "case" c ON c.agency_id=t.agency_id
+      AND c.id=t.case_id WHERE c.ei_number='SYN-EI-100' AND t.kind='referral_day_45'`), '2026-10-15');
+    await page.getByRole('link', { name: 'Open case of Rowan Synthetic' }).click();
+    await page.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
+    await coordinator.accessible('admitted case');
+
+    // The same EI number with another birth date never becomes a case.
+    await coordinator.go('/referrals');
+    await enter('Robin Synthetic', '2024-06-16', 'SYN-EI-100');
+    await coordinator.button('Save referral').click();
+    await coordinator.sees('Conflict: the EI number is already in use');
+    await supervisor.go('/referrals');
+    const second = await decide('Robin Synthetic', 'verified', 'Compared with the synthetic referral');
+    await supervisor.expecting(refused(409, '/reviews'), () => second.getByRole('button', { name: 'Record decision' }).click());
+    await supervisor.alert('The identity conflicts with another record');
+    await supervisor.accessible('conflicting referral');
+    await supervisor.screenshot('supervisor-referrals');
+    await second.getByLabel('Your decision').selectOption('hold');
+    await second.getByRole('button', { name: 'Record decision' }).click();
+    await second.getByText('On hold').waitFor();
+    assert.equal(Number(count('"case"')), cases + 1);
+    await admin.go('/referrals');
+    await admin.alert('Coordinator or supervisor access required.');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -670,9 +756,9 @@ async function signedIn(run) {
   await run.check('every page survives a reload, for the person who uses it', async () => {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
-      [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
+      [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
-      [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
+      [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
         '/cases/DEMO-001/documents', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
@@ -682,7 +768,8 @@ async function signedIn(run) {
         await person.go(path);
         await person.button('Sign out').waitFor();
         assert.equal(new URL(person.page.url()).pathname, path);
-        assert.equal(await person.page.locator('.error-message').count(), 0, `${path} shows an error.`);
+        // The referral step approved a packet deadline, and that of the demo case has passed.
+        assert.equal(await person.page.locator('.error-message', { hasNotText: 'Packet deadline overdue.' }).count(), 0, `${path} shows an error.`);
         await person.accessible(path);
       }
     }));
