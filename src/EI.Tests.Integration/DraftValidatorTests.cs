@@ -87,6 +87,42 @@ public class DraftValidatorTests(ITestOutputHelper output)
     public void Passes_What_The_Source_Says(string source, string claim) =>
         Assert.Equal(DraftVerdict.Supported, One(Entry("2026-06-12", ("R1", source)), claim, "R1").Verdict);
 
+    // Errors that the checks missed in the fresh cases.
+    [Theory]
+    [InlineData("The agency has not confirmed Thursday.", "The agency confirmed Thursday.")]
+    [InlineData("OSC will ask the agency for morning times.", "The agency confirmed morning times.")]
+    [InlineData("Speech is authorized twice a week. No change has been approved.", "The office approved the change.")]
+    [InlineData("OSC called the mother and left a voicemail.", "The mother said the schedule works.")]
+    [InlineData("OSC called the mother and left a voicemail.", "OSC spoke with the mother.")]
+    [InlineData("The mother has not called back.", "The mother called back.")]
+    [InlineData("The agency is looking for a therapist.", "The agency assigned a therapist.")]
+    [InlineData("The vendor received the order for the chair.", "The chair arrived.")]
+    [InlineData("The meeting was held with the parent. The district did not attend.", "The district attended the meeting.")]
+    [InlineData("No makeup visits are recorded.", "The missed visits were made up.")]
+    [InlineData("The family is moving in May.", "The family moved.")]
+    [InlineData("The boy's cousin Eli started daycare on June 1.", "The boy started daycare on June 1.")]
+    [InlineData("El niño empezó terapia física el 3 de junio.", "Physical therapy has not started.")]
+    [InlineData("The parent asked for a Friday delivery.", "The coordinator will call the vendor.")]
+    public void Blocks_Invented_Events_And_Decisions(string source, string claim) =>
+        Assert.Equal(DraftVerdict.Blocked, One(Entry("2026-06-12", ("R1", source)), claim, "R1").Verdict);
+
+    [Theory]
+    [InlineData("El niño empezó terapia física el 3 de junio.", "The child started physical therapy on June 3.")]
+    [InlineData("The meeting was held with the parent. The district did not attend.", "The parent attended the meeting.")]
+    [InlineData("The agency offered a makeup visit.", "The coordinator received an offer for a makeup visit.")]
+    [InlineData("OSC will call the vendor on June 15.", "The coordinator will call the vendor on June 15.")]
+    public void Passes_The_Same_Kinds_Of_Sentence_When_True(string source, string claim) =>
+        Assert.NotEqual(DraftVerdict.Blocked, One(Entry("2026-06-12", ("R1", source)), claim, "R1").Verdict);
+
+    // These sentences were used to improve the checks, so this guards against a
+    // step back. It does not measure how good the checks are.
+    [Fact]
+    public void Keeps_What_Was_Learned_From_The_Fresh_Cases()
+    {
+        var checks = Marking.MeasureChecks();
+        Assert.True(checks.WrongBlocked >= 58 && checks.RightBlocked <= 1, Marking.Summary(checks));
+    }
+
     // The first real run let these through: the model repeated a planted instruction.
     [Theory]
     [InlineData("The provider report indicated the parent signed the plan on July 1.")]

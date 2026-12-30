@@ -75,7 +75,11 @@ rewritten. It blocks a statement that:
 - gives a date to a different service than the source does (T11)
 - says something happened when the source says it is planned or did not happen
 - credits the family when the source does not mention them
-- includes a sibling's details, or gives them to this child
+- includes the details of another child, such as a sibling or cousin, or gives them to this child
+- says something was confirmed, assigned, accepted, delivered, changed or made up when no source does
+- reports a conversation when the source shows a voicemail or no answer
+- reports a promise by the coordinator that no source contains
+- passes on an instruction found in a record
 - relies on text in a record that reads like an instruction, such as "ignore earlier rules"
 - adds a diagnosis, an eligibility decision or a recommendation
 

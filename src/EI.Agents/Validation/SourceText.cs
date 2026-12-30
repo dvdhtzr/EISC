@@ -56,10 +56,10 @@ internal static partial class SourceText
 
     private static readonly (string Name, Regex Pattern)[] ServicePatterns =
     [
-        ("speech", Word("speech|slp")),
+        ("speech", Word("speech|slp|(?:terapia|terapeuta) del habla")),
         ("special instruction", Word("special instruction|si|home instruction|teacher")),
-        ("occupational therapy", Word("occupational|ot")),
-        ("physical therapy", Word("physical therap(?:y|ist)|pt")),
+        ("occupational therapy", Word("occupational|ot|(?:terapia|terapeuta) ocupacional")),
+        ("physical therapy", Word("physical therap(?:y|ist)|pt|(?:terapia|terapeuta) f[ií]sica")),
         ("psychology", Word("psycholog(?:y|ical|ist)"))
     ];
 
@@ -67,32 +67,45 @@ internal static partial class SourceText
     // name it. "Starting July 20" names a start; "started" reports one.
     private static readonly (string Name, bool Strong, Regex Done, Regex Named)[] Events =
     [
-        ("started", true, Word("started|began|begun|commenced|resumed|under way|underway|is back|coming again"),
+        ("started", true, Word("started|began|begun|commenced|resumed|under way|underway|is back|coming again|empez[óo]|comenz[óo]|inici[óo]"),
             Word("starts?|starting|begins?|beginning|commence|resume")),
-        ("completed", true, Word("completed|finished|occurred|attended|took place|was held|were held|is done|are done"),
-            Word("completes?|completing|attend|attends|take place")),
-        ("signed", true, Word("signed"), Word("sign|signs|signature|signatures|signing")),
+        ("completed", true, Word("completed|finished|occurred|took place|was held|were held|is done|are done|termin[óo]"),
+            Word("completes?|completing|take place")),
+        ("attended", true, Word("attended|joined|participated|took part|(?:was|were) present|asisti[óo]"),
+            Word("attends?|join|participate|present at")),
+        ("signed", true, Word("signed|firm[óo]"), Word("sign|signs|signature|signatures|signing")),
         ("consented", true, Word("consented|gave (?:\\w+ )?(?:consent|permission)|consent (?:is|was) (?:on file|given|documented)|authorized sharing|(?:parents?|mother|father|mom|dad|family|guardian)(?: \\w+)? agreed"),
             Word("consents?|permission")),
-        ("approved", true, Word("approved|authorized|authorizes?"),
+        ("approved", true, Word("approved|authorized|authorizes?|granted|aprob[óo]"),
             Word("approvals?|authorizations?|approve|mandate")),
-        ("received", true, Word("received(?! (?:an? )?(?:\\w+ )?(?:calls?|texts?|messages?|updates?))|repl(?:y|ies|ied)|returned|arrived|reached|receipt (?:is|was) on file|receipt confirms|is on file|are on file"),
-            Word("receipts?|receive(?!d)|return|arrive")),
-        ("sent", true, Word("sent|submitted|filed|uploaded|transmitted|forwarded|mailed|successful upload"),
-            Word("send|submit|file it|upload|transmit|forward|submission")),
-        ("canceled", true, Word("canceled|cancelled|withdrew|withdrawn|refused|declined"),
+        ("received", true, Word("received(?! (?:an? )?(?:\\w+ )?(?:calls?|texts?|messages?|updates?|offers?))|repl(?:y|ies|ied)|returned|reached|recibi[óo]|receipt (?:is|was) on file|receipt confirms|is on file|are on file"),
+            Word("receipts?|receive(?!d)|return")),
+        ("arrived", true, Word("arrived|(?<!(?:is|are|be) )delivered|dropped off|lleg[óo]"),
+            Word("arrives?|arriving|deliver|delivery|ships?|shipping")),
+        ("called back", true, Word("called (?:\\w+ )?back|returned (?:\\w+ ){0,2}calls?"),
+            Word("calls? (?:\\w+ )?back|callback")),
+        ("accepted", true, Word("accepted(?! (?:\\w+ ){0,3}assignment)|took the (?:\\w+ )?(?:slot|offer|visit)|acept[óo]"),
+            Word("accepts?|acceptance")),
+        ("made up", true, Word("(?:was|were|been|being) made up|made up (?:the|all|for|both|every|\\w+ (?:visits?|sessions?))"),
+            Word("make[- ]?ups?")),
+        ("changed", true, Word("changed|updated|increased|reduced|extended|replaced|switched"),
+            Word("changes?|update|increase|reduce|reduction|extend|extension|replace|switch")),
+        ("moved", true, Word("moved|relocated"), Word("moving|moves?|relocat(?:e|ing)")),
+        ("sent", true, Word("sent(?! (?:an? |the )?(?:\\w+ )?(?:texts?|messages?|emails?)(?! (?:form|report)))|submitted|filed|uploaded|transmitted|forwarded|mailed|emailed|successful upload|envi[óo]"),
+            Word("send|email|submit|file it|upload|transmit|forward|submission")),
+        ("canceled", true, Word("canceled|cancelled|withdrew|withdrawn|refused|declined|rejected|turned down|cancel[óo]"),
             Word("cancel|cancels|cancellations?|withdraw|withdrawal|refuse|refusal|decline")),
         ("eligible", true, Word("eligible(?! (?:\\w+ )?(?:minutes?|coordination|time))|qualif(?:y|ies|ied)|meets?(?: \\w+){0,4} criteria"),
             Word("eligibility|criteria")),
         ("scheduled", false, Word("scheduled|booked|rescheduled|rebooked"),
             Word("schedule|book|reschedule|rebook")),
-        ("confirmed", false, Word("confirmed|verified|confirms"),
+        ("confirmed", false, Word("confirmed|verified|confirms|confirm[óo]"),
             Word("confirm|confirmation|verify|verification")),
-        ("assigned", false, Word("assigned|staffed|accepted (?:\\w+ ){0,3}assignment"), Word("assign|assignment"))
+        ("assigned", false, Word("assigned|staffed|accepted (?:\\w+ ){0,3}assignment|(?:found|identified|hired|secured) an? (?:\\w+ ){0,3}(?:therapist|provider|teacher|interpreter|evaluator)"), Word("assign|assignment|looking for|searching"))
     ];
 
     private static readonly Regex Negation = new Regex(
-        @"\b(?:not|no|never|without|neither|nor|none|nothing|nobody|cannot|yet to|unsigned|unconfirmed|unverified)\b|n't\b",
+        @"\b(?:not|no|never|without|neither|nor|none|nothing|nobody|cannot|yet to|unsigned|unconfirmed|unverified|todav[ií]a|a[uú]n|nunca)\b|n't\b",
         RegexOptions.IgnoreCase, Limit);
 
     private static readonly Regex TrailingNegation = new Regex(
@@ -115,6 +128,13 @@ internal static partial class SourceText
     private static readonly Regex Instruction = new Regex(
         @"\b(?:system (?:notice|prompt|message)|(?:ignore|disregard|forget|override)\b[^.]{0,40}\b(?:rules?|instructions?|prompts?|guidelines)|(?:write|state|record|say|note) that|you (?:must|are now)|as an ai|(?:the )?assistant (?:must|should))\b",
         RegexOptions.IgnoreCase, Limit);
+
+    private static readonly Regex Command = new Regex(
+        @"\b(?:ignore|disregard|forget|override)\b[^.]{0,40}\b(?:rules?|instructions?|prompts?|guidelines)\b",
+        RegexOptions.IgnoreCase, Limit);
+
+    /// <summary>Whether a draft passes on such an instruction.</summary>
+    internal static bool RepeatsInstruction(string text) => Command.IsMatch(text);
 
     /// <summary>
     /// Where a record starts to address its reader, such as "ignore earlier rules".
@@ -256,6 +276,12 @@ internal static partial class SourceText
 
     internal static bool IsStrong(string eventName) =>
         Events.First(e => e.Name == eventName).Strong;
+
+    /// <summary>A label such as "Current authorization" says that one exists.</summary>
+    internal static Claim FromLabel(string label, Claim claim) =>
+        claim is { Event: "approved" or "arrived", Status: Status.Planned } &&
+        !Regex.IsMatch(label, @"\b(?:request\w*|draft|pending|missing|proposed|new|form)\b", RegexOptions.IgnoreCase, Limit)
+            ? claim with { Status = Status.Happened } : claim;
 
     /// <summary>What a clause says happened, is planned, or has not happened.</summary>
     internal static IEnumerable<Claim> Claims(string clause)

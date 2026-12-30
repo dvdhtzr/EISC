@@ -33,7 +33,37 @@ public static class DraftValidator
         RegexOptions.IgnoreCase, SourceText.Limit);
 
     private static readonly Regex Sibling = new Regex(
-        @"\b(?:twin|sibling|brother|sister),?\s+(\p{Lu}\p{Ll}+)", RegexOptions.None, SourceText.Limit);
+        @"\b(?:twin|sibling|brother|sister|cousin|nephew|niece|friend|neighbor|classmate|roommate)(?:,?\s+(?:is|was|named|called))?,?\s+(\p{Lu}\p{Ll}+)|(?<!\p{Lu}\p{Ll}+\s)\b(\p{Lu}\p{Ll}+)(?:\s+\p{Lu}\p{Ll}+)?\s+(?:has|is in|have)\s+(?:a|an|their own|her own|his own)\s+(?:separate|other|different|own)?\s*(?:case|chart|record|file)\b",
+        RegexOptions.None, SourceText.Limit);
+
+    private static readonly Regex Voicemail = new Regex(
+        @"\b(?:voicemail|voice mail|no answer|did not answer|didn't answer|nobody answered|no one answered|not (?:\w+ )?called back|unable to reach|could not reach|line was busy|no contact)\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
+
+    // Words that show a person took part in the contact.
+    private static readonly Regex Spoke = new Regex(
+        @"\b(?:said|says|told|tells|stated|asked|asks|reported|reports|mentioned|explained|answered yes|agreed|wants|wanted|thinks|spoke|dice|dijo)\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
+
+    private static readonly Regex ClaimsTalk = new Regex(
+        @"\b(?:spoke|talked|discussed|had a (?:call|conversation))\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
+
+    private static readonly Regex NotDone = new Regex(@"\b(?:not|never|no)\b|n't\b", RegexOptions.IgnoreCase, SourceText.Limit);
+
+    // "The parent confirmed that ..." reports speech. "The agency confirmed
+    // Thursday" reports a decision.
+    private static readonly Regex ConfirmsStatement = new Regex(
+        @"\bconfirm(?:ed|s)\s+(?:that|they|she|he|it|there)\b|\bconfirm(?:ed|s)\s+[^.;]*\b(?:is|are|was|were|will|has|have|had|needs?)\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
+
+    private static readonly Regex Promise = new Regex(
+        @"\b(?:coordinator|osc|isc)\s+(?:will|plans to|committed|promised|is going to)\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
+
+    private static readonly Regex AnyPromise = new Regex(
+        @"\b(?:will|plans?|planned|committed|commitment|promised|agreed|going to|needs? to|must|should|next step|follow[- ]?up|due|task)\b|'ll\b",
+        RegexOptions.IgnoreCase, SourceText.Limit);
 
     private static readonly Regex CaseReference = new Regex(@"\b[A-Z]{2,6}-\d{2,}\b", RegexOptions.None, SourceText.Limit);
 
@@ -212,6 +242,9 @@ public static class DraftValidator
             CheckNames(entry, text, source, where, Block, Look);
             CheckSpeaker(raw, text, source, where, Block);
             CheckOtherChild(entry, text, Block);
+            if (raw.Section != "task") CheckPromise(cited, text, where, raw.Section == "next_steps" ? Look : Block);
+            if (SourceText.RepeatsInstruction(text))
+                Block("repeats_instruction", "Passes on an instruction found in a record.");
             // A next step names things that have yet to happen, such as "collect
             // the signed form", so a mismatch there is a question and not an error.
             CheckEvents(entry, cited, text,
@@ -305,6 +338,20 @@ public static class DraftValidator
     {
         if ((raw.By == "parent" || FamilySpoke.IsMatch(text)) && !Family.IsMatch(source))
             block("wrong_speaker", $"Credits the family, but {where} does not mention them.");
+
+        // A voicemail is not a conversation.
+        if (Voicemail.IsMatch(source) && !Spoke.IsMatch(source) &&
+            SourceText.Sentences(text).Any(s => !NotDone.IsMatch(s) && (FamilySpoke.IsMatch(s) || ClaimsTalk.IsMatch(s))))
+            block("no_conversation", $"Reports a conversation, but {where} shows that nobody was reached.");
+    }
+
+    private static void CheckPromise(
+        DraftExcerpt[] cited, string text, string where, Action<string, string> report)
+    {
+        // The follow-up task suggests something new. A statement may only report
+        // a promise that a record contains.
+        if (Promise.IsMatch(text) && !cited.Any(e => AnyPromise.IsMatch(e.Source + ". " + e.Text)))
+            report("promise_not_in_source", $"Reports a plan of the coordinator that is not in {where}.");
     }
 
     // A sibling's details belong in the sibling's own record, and must not be
@@ -318,7 +365,7 @@ public static class DraftValidator
         var source = entry.Excerpts.SelectMany(e => SourceText.Sentences(SourceText.Normalize(e.Text)))
             .SelectMany(SourceText.Clauses).ToArray();
 
-        foreach (var name in entry.Excerpts.SelectMany(e => Sibling.Matches(e.Text)).Select(m => m.Groups[1].Value).Distinct())
+        foreach (var name in entry.Excerpts.SelectMany(e => Sibling.Matches(e.Text)).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct())
         {
             if (Names(text, name))
             {
@@ -351,8 +398,10 @@ public static class DraftValidator
             var body = SourceText.Normalize(e.Text)[..(SourceText.InstructionStart(e.Text) ?? e.Text.Length)];
             var overall = SourceText.Services(SourceText.Normalize(e.Source) + " " + body);
             // The label counts too: "Signed summary" says that it was signed.
-            return SourceText.Sentences(body).Prepend(SourceText.Normalize(e.Source)).SelectMany(sentence =>
-                SourceText.Clauses(sentence).SelectMany(SourceText.Claims).Select(claim =>
+            var label = SourceText.Normalize(e.Source);
+            return SourceText.Sentences(body).Prepend(label).SelectMany(sentence =>
+                SourceText.Clauses(sentence).SelectMany(SourceText.Claims).Select(claim => sentence == label
+                    ? SourceText.FromLabel(label, claim) : claim).Select(claim =>
                     new SourceClaim(e.Locator, sentence,
                         // A clause such as "that visit was canceled" is about the
                         // only service its record names.
@@ -378,7 +427,9 @@ public static class DraftValidator
             {
                 // A completed session also shows that the service started.
                 var same = claims.Where(c => c.Claim.Event == claim.Event ||
-                    (claim.Event == "started" && c.Claim is { Event: "completed", Status: SourceText.Status.Happened }))
+                    (claim.Event is "started" or "attended" && c.Claim is { Event: "completed", Status: SourceText.Status.Happened }) ||
+                    (claim.Event == "completed" && c.Claim is { Event: "attended", Status: SourceText.Status.Happened }) ||
+                    (claim.Event == "accepted" && c.Claim is { Event: "consented", Status: SourceText.Status.Happened }))
                     .ToArray();
                 bool Explicit(SourceClaim c) => c.Claim.Services.Overlaps(claim.Services);
                 bool Fits(SourceClaim c) => claim.Services.Count == 0 || c.Claim.Services.Count == 0 || Explicit(c);
@@ -398,6 +449,30 @@ public static class DraftValidator
                     c.Claim.Status == SourceText.Status.Happened).ToArray();
                 var against = same.FirstOrDefault(c => Explicit(c) &&
                     c.Claim.Status == SourceText.Status.NotHappened);
+
+                // One record can say that one thing was approved and another was not.
+                var denied = same.Where(c => citedIds.Contains(c.Locator) && Fits(c) &&
+                        c.Claim.Status == SourceText.Status.NotHappened)
+                    .Select(c => (Claim: c, Shared: Closeness(clause, c.Sentence)))
+                    .Where(c => c.Shared > 0).OrderByDescending(c => c.Shared).FirstOrDefault();
+                if (denied.Claim is not null &&
+                    denied.Shared > support.Select(c => Closeness(clause, c.Sentence)).DefaultIfEmpty(0).Max())
+                {
+                    block("contradiction",
+                        $"Says \"{claim.Event}\", but {denied.Claim.Locator} says: \"{denied.Claim.Sentence.Trim()}\"");
+                    continue;
+                }
+
+                // These words are also used loosely, so they are blocked only
+                // when they report a decision no record shows.
+                if (support.Length == 0 && (claim.Event == "assigned" ||
+                        (claim.Event == "confirmed" && !ConfirmsStatement.IsMatch(clause) &&
+                            !clause.Contains("confirms", StringComparison.OrdinalIgnoreCase))))
+                {
+                    block("event_not_in_source",
+                        $"Says \"{claim.Event}\", but {string.Join(", ", citedIds)} does not say that.");
+                    continue;
+                }
 
                 if (support.Length == 0)
                 {
@@ -428,15 +503,28 @@ public static class DraftValidator
         }
     }
 
+    private static HashSet<string> SubjectWords(string text) => Regex
+        .Matches(text.ToLowerInvariant(), @"\p{L}{4,}", RegexOptions.None, SourceText.Limit)
+        .Select(m => m.Value).Where(w => !w.EndsWith("ed", StringComparison.Ordinal) &&
+            w is not ("that" or "this" or "with" or "have" or "been" or "were" or "from" or "receipt"))
+        .ToHashSet();
+
+    private static int SharedWords(string clause, string sentence) =>
+        SubjectWords(clause).Intersect(SubjectWords(sentence)).Count();
+
+    // Shared words, and in a tie whether the sentence is about the same subject.
+    private static int Closeness(string clause, string sentence)
+    {
+        var words = SubjectWords(sentence);
+        var own = Regex.Matches(clause.ToLowerInvariant(), @"\p{L}{4,}", RegexOptions.None, SourceText.Limit)
+            .Select(m => m.Value).FirstOrDefault(SubjectWords(clause).Contains);
+        return 2 * SharedWords(clause, sentence) + (own is not null && words.Contains(own) ? 1 : 0);
+    }
+
     private static bool SameSubject(string clause, string sentence)
     {
-        static HashSet<string> Words(string text) => Regex
-            .Matches(text.ToLowerInvariant(), @"\p{L}{4,}", RegexOptions.None, SourceText.Limit)
-            .Select(m => m.Value).Where(w => !w.EndsWith("ed", StringComparison.Ordinal) &&
-                w is not ("that" or "this" or "with" or "have" or "been" or "were" or "from" or "receipt"))
-            .ToHashSet();
-        var own = Words(clause);
-        return own.Count > 0 && own.Intersect(Words(sentence)).Count() >= Math.Min(2, own.Count);
+        var own = SubjectWords(clause).Count;
+        return own > 0 && SharedWords(clause, sentence) >= Math.Min(2, own);
     }
 
     private static void CheckDateService(
