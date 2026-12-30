@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../Wor
 type Export = {
   exportId: string; purpose: string | null; recipient: string | null; preparedBy: string;
   createdAt: string; recordCount: number | null; retainUntil: string; legalHold: boolean;
-  released: boolean; available: boolean;
+  released: boolean; available: boolean; hasIndex: boolean;
   releases: { action: string; actorId: string; at: string }[];
 };
 type ExportRecord = { section: string; id: string; record: Record<string, unknown> };
@@ -33,6 +33,8 @@ const purposes: Record<string, string> = {
 };
 const uses: Record<string, string> = {
   audit_export_opened: 'Opened',
+  audit_export_packet_downloaded: 'Complete packet downloaded',
+  audit_export_index_downloaded: 'PDF downloaded',
   audit_export_records_downloaded: 'Data file downloaded',
   audit_export_manifest_downloaded: 'Manifest downloaded'
 };
@@ -42,6 +44,13 @@ const problems: Record<string, string> = {
   export_integrity_blocked: 'Blocked. The stored export does not match its recorded hashes. Do not release it; tell your administrator.',
   export_request_conflict: 'Not prepared. This request was already used with other details. Try again.'
 };
+const downloads = {
+  packet: ['Download packet (ZIP)', '.zip'],
+  index: ['Download PDF', '-index.pdf'],
+  records: ['Download data file', '-records.ndjson'],
+  manifest: ['Download manifest', '-manifest.json']
+} as const;
+type Download = keyof typeof downloads;
 const pageSize = 50;
 const purposeLabel = (value: string | null) => value ? purposes[value] ?? humanize(value) : 'Not recorded';
 const when = (value: string) => new Date(value).toLocaleString();
@@ -136,8 +145,8 @@ function ExportWorkspace({ caseId, session, onSessionExpired }: {
     return '';
   }, 'Unable to open this export.');
 
-  const download = (id: string, file: 'records' | 'manifest') => void run(async () => {
-    const name = `eisc-export-${id.slice(0, 12)}-${file === 'records' ? 'records.jsonl' : 'manifest.json'}`;
+  const download = (id: string, file: Download) => void run(async () => {
+    const name = `EISC-export-${id.slice(0, 12)}${downloads[file][1]}`;
     await downloadFile(`${root}/${id}/files/${file}`, name);
     return `Downloaded ${name}.`;
   }, 'Unable to download this file.');
@@ -181,10 +190,9 @@ function ExportWorkspace({ caseId, session, onSessionExpired }: {
           {item.available
             ? <div className="action-row">
                 <button className="primary-button" disabled={busy} onClick={() => open(item.exportId)}>Open</button>
-                <button className="secondary-button" disabled={busy}
-                  onClick={() => download(item.exportId, 'records')}>Download data file</button>
-                <button className="secondary-button" disabled={busy}
-                  onClick={() => download(item.exportId, 'manifest')}>Download manifest</button>
+                {(Object.keys(downloads) as Download[]).filter(file => file !== 'index' || item.hasIndex)
+                  .map(file => <button key={file} className="secondary-button" disabled={busy}
+                    onClick={() => download(item.exportId, file)}>{downloads[file][0]}</button>)}
               </div>
             : <p className="muted">Prepared by an earlier version, without a purpose or a complete record.
                 Prepare a new export instead.</p>}
@@ -213,11 +221,11 @@ function PacketView({ packet: { manifest, records }, onClose }: { packet: Packet
     <Panel title="Opened export">
       <p>{purposeLabel(manifest.purpose)} for {manifest.recipient}. Prepared {when(manifest.createdAt)} by {manifest.preparedBy}.
         {' '}{manifest.recordCount} records.</p>
-      <p>The data file matches the hashes in its manifest.</p>
+      <p>Every file matches its hash in the manifest.</p>
       <details>
         <summary>File hashes</summary>
         {manifest.files.map(file => <p key={file.name} className="export-hash">
-          <strong>{file.name}</strong> ({file.bytes} bytes, {file.records} records): <code>{file.sha256}</code></p>)}
+          <strong>{file.name}</strong> ({file.bytes} bytes): <code>{file.sha256}</code></p>)}
         <p className="export-hash"><strong>Manifest</strong>: <code>{manifest.manifestSha256}</code></p>
       </details>
       <div className="action-row">

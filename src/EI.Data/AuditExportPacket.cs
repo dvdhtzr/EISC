@@ -37,8 +37,22 @@ public sealed record AuditExportManifest(
     IReadOnlyList<AuditExportGap> Gaps,
     string ManifestSha256);
 
+/// A stored document of the case. Bucket is where the document store keeps it.
+public sealed record AuditExportOriginal(
+    string DocumentId, string Bucket, string ContentType, byte[] Content);
+
+/// The PDF, and the records with letters that the PDF cannot show.
+public sealed record AuditExportIndex(byte[] Pdf, IReadOnlyList<string> UnshownText);
+
+/// Draws the PDF. The manifest it gets does not list the PDF itself yet.
+public delegate AuditExportIndex AuditExportIndexRenderer(
+    AuditExportManifest manifest, IReadOnlyList<CaseExportRecord> records);
+
+/// One file of the packet. Bucket is empty until the file is stored.
+public sealed record AuditExportContent(string Name, string ContentType, string? Bucket, byte[] Bytes);
+
 public sealed record AuditExportPacket(
-    AuditExportManifest Manifest, byte[] Data, byte[] ManifestBytes);
+    AuditExportManifest Manifest, IReadOnlyList<AuditExportContent> Files, byte[] ManifestBytes);
 
 public sealed record RetentionDisposition(
     string CaseId,
@@ -92,10 +106,11 @@ public static class AuditExportPurposes
 
 public static class AuditExportVerifier
 {
-    /// Returns the manifest only if it is unchanged and describes exactly this data.
-    public static AuditExportManifest Verify(byte[] data, byte[] manifestBytes)
+    /// Returns the manifest only if it is unchanged and describes exactly these files.
+    public static AuditExportManifest Verify(
+        IReadOnlyDictionary<string, byte[]> files, byte[] manifestBytes)
     {
-        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(manifestBytes);
 
         AuditExportManifest? manifest;
@@ -113,21 +128,24 @@ public static class AuditExportVerifier
             !AuditExportPacketBuilder.Seal(manifest).Bytes.AsSpan().SequenceEqual(manifestBytes))
             throw new InvalidDataException("Audit export manifest mismatch.");
 
-        if (manifest.Files is not [var file] ||
-            file.Bytes != data.LongLength ||
-            file.Sha256 != ContentHash.Sha256(data))
-            throw new InvalidDataException("Audit export data hash mismatch.");
+        if (manifest.Files.Count != files.Count ||
+            manifest.Files.DistinctBy(x => x.Name).Count() != files.Count ||
+            manifest.Files.Any(file => !files.TryGetValue(file.Name, out var bytes) ||
+                file.Bytes != bytes.LongLength || file.Sha256 != ContentHash.Sha256(bytes)))
+            throw new InvalidDataException("Audit export file hash mismatch.");
 
         return manifest;
     }
 }
 
 /// Builds the packet from records that were already authorized and read. The
-/// same records and release always give the same bytes.
+/// same records and release always give the same data file.
 public static class AuditExportPacketBuilder
 {
-    public const string Contract = "eisc.audit-export.v2";
+    public const string Contract = "eisc.audit-export.v3";
     public const string DataFile = "records.ndjson";
+    public const string IndexFile = "index.pdf";
+    public const string OriginalsFolder = "originals/";
 
     private static readonly string[] SettledBilling = ["Reconciled", "Closed"];
 
@@ -145,6 +163,8 @@ public static class AuditExportPacketBuilder
         string caseId,
         AuditExportRelease release,
         IReadOnlyCollection<CaseExportRecord> records,
+        IReadOnlyCollection<AuditExportOriginal> originals,
+        AuditExportIndexRenderer renderIndex,
         DateTimeOffset createdAt,
         bool legalHold = false,
         int retentionYears = 6)
@@ -153,6 +173,8 @@ public static class AuditExportPacketBuilder
         ArgumentException.ThrowIfNullOrWhiteSpace(agencyId);
         ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
         ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(originals);
+        ArgumentNullException.ThrowIfNull(renderIndex);
         ArgumentOutOfRangeException.ThrowIfLessThan(retentionYears, 1);
         release = AuditExportPurposes.Require(release);
 
@@ -175,19 +197,61 @@ public static class AuditExportPacketBuilder
             .Select(name => new AuditExportSection(
                 name, records.Count(x => x.Section == name))).ToArray();
 
-        var (manifest, bytes) = Seal(new AuditExportManifest(
+        var sorted = ordered.Select(x => x.Record).ToArray();
+        AuditExportContent[] files =
+        [
+            new(DataFile, "application/x-ndjson", null, data),
+            .. originals.OrderBy(x => x.DocumentId, StringComparer.Ordinal).Select((x, index) =>
+                new AuditExportContent(OriginalName(index + 1, x), x.ContentType, x.Bucket, x.Content))
+        ];
+
+        var draft = new AuditExportManifest(
             Contract, exportId, agencyId, caseId,
             release.Purpose, release.Recipient, release.PreparedBy,
             createdAt.ToUniversalTime(), createdAt.ToUniversalTime().AddYears(retentionYears),
             legalHold, ordered.Length,
-            [new(DataFile, "application/x-ndjson", data.LongLength,
-                ordered.Length, ContentHash.Sha256(data))],
-            sections, Gaps(ordered.Select(x => x.Record).ToArray(), sections), ""));
+            [.. files.Select(x => Describe(x, x.Name == DataFile ? ordered.Length : 0))],
+            sections, Gaps(sorted, sections, originals), "");
 
-        return new AuditExportPacket(manifest, data, bytes);
+        var index = renderIndex(draft, sorted);
+        var pdf = new AuditExportContent(IndexFile, "application/pdf", null, index.Pdf);
+        var (manifest, bytes) = Seal(draft with
+        {
+            Files = [Describe(pdf, ordered.Length), .. draft.Files],
+            Gaps = index.UnshownText.Count == 0 ? draft.Gaps :
+            [
+                .. draft.Gaps, new("letters_not_shown_in_pdf",
+                    "The PDF cannot show some letters of these records. The data file has them.",
+                    index.UnshownText)
+            ]
+        });
+
+        return new AuditExportPacket(manifest, [pdf, .. files], bytes);
     }
 
-    internal static (AuditExportManifest Manifest, byte[] Bytes) Seal(AuditExportManifest manifest)
+    private static AuditExportFile Describe(AuditExportContent file, int records) =>
+        new(file.Name, file.ContentType, file.Bytes.LongLength, records, ContentHash.Sha256(file.Bytes));
+
+    // The number keeps names different after unsafe characters are replaced.
+    private static string OriginalName(int number, AuditExportOriginal original)
+    {
+        var id = new string([.. original.DocumentId.Take(80).Select(c =>
+            char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_')]);
+        var extension = original.ContentType.Split(';')[0].Trim().ToLowerInvariant() switch
+        {
+            "application/pdf" => ".pdf",
+            "text/plain" => ".txt",
+            "image/png" => ".png",
+            "image/jpeg" => ".jpg",
+            "image/tiff" => ".tif",
+            "application/json" => ".json",
+            _ => ".bin"
+        };
+        return $"{OriginalsFolder}{number:000}-{id}{extension}";
+    }
+
+    /// Adds the hash of the manifest itself.
+    public static (AuditExportManifest Manifest, byte[] Bytes) Seal(AuditExportManifest manifest)
     {
         var hash = ContentHash.Sha256(JsonSerializer.SerializeToUtf8Bytes(
             manifest with { ManifestSha256 = "" }, Json));
@@ -196,8 +260,11 @@ public static class AuditExportPacketBuilder
     }
 
     private static AuditExportGap[] Gaps(
-        CaseExportRecord[] records, AuditExportSection[] sections)
+        CaseExportRecord[] records, AuditExportSection[] sections,
+        IReadOnlyCollection<AuditExportOriginal> originals)
     {
+        var enclosed = originals.Select(x => x.DocumentId).ToHashSet(StringComparer.Ordinal);
+
         string[] Ids(string section, Func<CaseExportRecord, bool>? where = null) =>
             [.. records.Where(x => x.Section == section && (where is null || where(x)))
                 .Select(x => x.Id).Distinct(StringComparer.Ordinal)];
@@ -211,11 +278,10 @@ public static class AuditExportPacketBuilder
 
         AuditExportGap[] gaps =
         [
-            new("indexed_pdf_not_enclosed",
-                "This packet has no indexed PDF.", []),
             new("original_documents_not_enclosed",
-                "The files themselves are not enclosed. Each is listed with its SHA-256.",
-                Ids("document")),
+                "These files are missing, damaged, or too large for the packet. " +
+                "Each is listed with its SHA-256.",
+                Ids("document", x => !enclosed.Contains(x.Id))),
             new("open_tasks", "These tasks were still open.",
                 Ids("task", x => Text(x, "status") == "open")),
             new("unsettled_billing_lines",
@@ -227,7 +293,7 @@ public static class AuditExportPacketBuilder
                 [.. CaseExportSections.Excluded.Keys])
         ];
 
-        return [.. gaps.Where(x => x.Items.Count > 0 || x.Code == "indexed_pdf_not_enclosed")];
+        return [.. gaps.Where(x => x.Items.Count > 0)];
     }
 
     private static string? Text(CaseExportRecord record, string name) =>

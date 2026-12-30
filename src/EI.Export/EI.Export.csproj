@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\EI.Data\EI.Data.csproj" />
-    <ProjectReference Include="..\EI.Blobs\EI.Blobs.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EI.Tests.Unit" />
   </ItemGroup>
 </Project>

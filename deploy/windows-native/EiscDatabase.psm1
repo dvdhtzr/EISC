@@ -132,7 +132,10 @@ SELECT DISTINCT bucket||'/'||hash||'/'||length_bytes FROM blob
 UNION SELECT 'exports/'||f.hash||'/'||coalesce(f.bytes,'')
 FROM (SELECT to_jsonb(x) r FROM audit_export_receipt x) e
 CROSS JOIN LATERAL (VALUES (r->>'jsonl_blob_sha256',r->>'records_bytes'),
-    (r->>'manifest_blob_sha256',r->>'manifest_bytes')) f(hash,bytes);
+    (r->>'manifest_blob_sha256',r->>'manifest_bytes')) f(hash,bytes)
+UNION SELECT concat_ws('/',f->>'bucket',f->>'sha256',f->>'bytes')
+FROM (SELECT to_jsonb(x)->'packet_files' files FROM audit_export_receipt x) e
+CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(files) WHEN 'array' THEN files ELSE '[]' END) f;
 '@)) {
         if (-not $row) { continue }
         $bucket, $hash, $length = $row -split '/'
