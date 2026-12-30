@@ -1,13 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
-using EI.Agents;
 using EI.Api;
 using EI.Blobs;
 using EI.Data;
-using EI.Data.Authentication;
 using Npgsql;
 
 namespace EI.Tests.Persistence;
@@ -22,214 +17,132 @@ internal static partial class Program
     {
         const string manager = "M19-ADMIN", proposer = "M19-SUPERVISOR-A", twin = "M19-SUPERVISOR-A2",
             approver = "M19-SUPERVISOR-B", coordinator = "M19-COORDINATOR";
-        var key = RandomNumberGenerator.GetBytes(32);
-        var directory = Path.Combine(Path.GetTempPath(), "eisc-m19-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-
-        try
-        {
-            var people = new Dictionary<string, (string Password, byte[] Secret)>();
-            foreach (var (id, role) in new[] { (manager, "admin"), (proposer, "supervisor"), (twin, "supervisor"),
-                (approver, "supervisor"), (coordinator, "coordinator") })
-            {
-                people[id] = (LocalCredentialCrypto.NewToken(), LocalCredentialCrypto.NewTotpSecret());
-                await LocalAccountProvisioner.ProvisionAsync(Connection("postgres", password), Agency, id,
-                    id.ToLowerInvariant(), role, people[id].Password, people[id].Secret, key);
-            }
-            // The same person holds two accounts.
-            await Execute(admin, $"""
+        // The same person holds two accounts.
+        await using var host = await BrowserHost.StartAsync(password,
+            [(manager, "admin"), (proposer, "supervisor"), (twin, "supervisor"), (approver, "supervisor"), (coordinator, "coordinator")],
+            () => Execute(admin, $"""
                 UPDATE user_account SET person_id=(SELECT person_id FROM user_account WHERE id='{proposer}') WHERE id='{twin}'
-                """);
+                """));
+        Task<JsonElement> Expect(HttpStatusCode expected, string actor, string path, object? body, string message) =>
+            host.ExpectAsync(expected, actor, path, body, message);
+        Task Conflict(string code, string actor, string path, object body) => host.ConflictAsync(code, actor, path, body);
 
-            using var server = CreateApiCertificate("CN=127.0.0.1", true);
-            using var certificate = CreateApiCertificate("CN=EISC M19 test", false);
-            var pfxPassword = LocalCredentialCrypto.NewToken();
-            string At(string name) => Path.Combine(directory, name);
-            await File.WriteAllBytesAsync(At("server.pfx"), server.Export(X509ContentType.Pfx, pfxPassword));
-            await File.WriteAllTextAsync(At("bindings.json"), JsonSerializer.Serialize(
-                new[] { new ClientCertificateBinding(Pin(certificate), manager) }, ApiJson));
-            await File.WriteAllBytesAsync(At("totp.key"), key);
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(At("totp.key"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            var port = FreeLoopbackPort();
-            var origin = $"https://127.0.0.1:{port}";
-            await using var app = ApiHost.Build(
-            [
-                "--environment=Production", "--Features:AiEnabled=false", "--Agency:Id=" + Agency,
-                "--ConnectionStrings:RuntimeDb=" + Connection("eisc_m2_probe", password),
-                "--Api:ServerCertificatePath=" + At("server.pfx"), "--Api:ServerCertificatePassword=" + pfxPassword,
-                "--Api:ClientBindingsPath=" + At("bindings.json"), "--Api:BindAddress=127.0.0.1", "--Api:Port=" + port,
-                "--BrowserAuth:Enabled=true", "--BrowserAuth:Origin=" + origin,
-                "--BrowserAuth:KeyPath=" + At("totp.key"), "--BrowserAuth:DataMode=synthetic"
-            ]);
-            await app.StartAsync();
-
-            var clients = new Dictionary<string, (HttpClient Client, string? Csrf)>
-                { [""] = (CreateApiClient(new Uri(origin), server, null), null) };
-
-            async Task<(HttpStatusCode Status, JsonElement Body)> Send(string actor, string path, object? body = null,
-                bool protect = true)
-            {
-                using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, path);
-                request.Headers.Add("X-EISC-Request", "browser");
-                if (body is not null)
-                {
-                    request.Headers.Add("Origin", origin);
-                    request.Content = JsonContent.Create(body, options: ApiJson);
-                }
-                if (body is not null && protect && clients[actor].Csrf is { } csrf) request.Headers.Add("X-EISC-CSRF", csrf);
-                using var response = await clients[actor].Client.SendAsync(request);
-                var text = await response.Content.ReadAsStringAsync();
-                return (response.StatusCode, text.Length == 0 ? default : JsonSerializer.Deserialize<JsonElement>(text));
-            }
-
-            foreach (var (id, (secretPassword, secret)) in people)
-            {
-                clients[id] = (CreateApiClient(new Uri(origin), server, null), null);
-                var challenge = await Send(id, "/api/auth/password",
-                    new { username = id.ToLowerInvariant(), password = secretPassword });
-                var session = await Send(id, "/api/auth/mfa", new
-                {
-                    challengeToken = challenge.Body.GetProperty("challengeToken").GetString(),
-                    code = M5Otp(secret, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30)
-                });
-                clients[id] = (clients[id].Client, session.Body.GetProperty("csrfToken").GetString());
-            }
-
-            async Task<JsonElement> Expect(HttpStatusCode expected, string actor, string path, object? body, string message)
-            {
-                var result = await Send(actor, path, body);
-                Check(result.Status == expected, $"{message}: {result.Status} {result.Body}");
-                return result.Body;
-            }
-            async Task Conflict(string code, string actor, string path, object body)
-            {
-                var result = await Expect(HttpStatusCode.Conflict, actor, path, body, "Expected " + code);
-                Check(result.GetProperty("code").GetString() == code, $"Expected {code}: {result}");
-            }
-            static string NewId() => Guid.NewGuid().ToString("N");
-            const string proposals = PolicyPath + "/proposals";
-            static string Decision(string id) => $"{proposals}/{id}/decision";
-            object Deadline(string id, string rule, int days, string from = "2027-01-01", string? to = null,
-                string activity = "initial_contact", string basis = "invented") => new
-            {
-                id, ruleId = rule, activity, source = "Synthetic procedure", section = "Section 1",
-                effectiveFrom = from, effectiveTo = to, basis,
-                value = new { calendar_days = days, anchor_is_day_one = true }
-            };
-            object Approve(string reason = "Checked against the synthetic source") => new { decision = "approved", reason };
-            Task<long> Rules() => Count(admin, "SELECT count(*) FROM policy_rule");
-            var rules = await Rules();
-
-            // Only administrators and supervisors, with a protected request.
-            Check((await Send("", PolicyPath)).Status == HttpStatusCode.Unauthorized, "Policy values are public.");
-            await Expect(HttpStatusCode.Forbidden, coordinator, PolicyPath, null, "A coordinator read policy values");
-            await Expect(HttpStatusCode.Forbidden, coordinator, proposals, Deadline(NewId(), "M19-CONTACT", 2), "A coordinator proposed");
-            Check((await Send(proposer, proposals, Deadline(NewId(), "M19-CONTACT", 2), protect: false)).Status
-                == HttpStatusCode.Forbidden, "An unprotected proposal was accepted.");
-            foreach (var invalid in new[]
-            {
-                Deadline(NewId(), "M19-CONTACT", 0), Deadline("not-an-id", "M19-CONTACT", 2),
-                Deadline(NewId(), "bad id", 2), Deadline(NewId(), "M19-CONTACT", 2, activity: "unknown"),
-                Deadline(NewId(), "M19-CONTACT", 2, "2027-02-01", "2027-01-01"),
-                Deadline(NewId(), "M19-CONTACT", 2, basis: "guessed")
-            })
-                await Expect(HttpStatusCode.BadRequest, proposer, proposals, invalid, "An invalid proposal was accepted");
-
-            // A repeated save is stored once and a changed one is refused.
-            var first = NewId();
-            var view = await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(first, "M19-CONTACT", 2), "Not proposed");
-            Check(view.GetProperty("proposals").GetArrayLength() == 1 &&
-                !view.GetProperty("proposals")[0].GetProperty("canDecide").GetBoolean(), $"Unexpected proposal: {view}");
-            await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(first, "M19-CONTACT", 2), "A repeated save failed");
-            await Conflict("policy_request_reused", proposer, proposals, Deadline(first, "M19-CONTACT", 3));
-            Check(await Count(admin, "SELECT count(*) FROM policy_proposal WHERE id='" + first + "'") == 1 && await Rules() == rules,
-                "A proposal took effect or was stored twice.");
-
-            // The proposer, their second account and an administrator cannot approve.
-            foreach (var actor in new[] { proposer, twin, manager, coordinator })
-                await Expect(HttpStatusCode.Forbidden, actor, Decision(first), Approve(), actor + " approved");
-            await Expect(HttpStatusCode.BadRequest, approver, Decision(first), Approve("short"), "No reason was needed");
-            await Expect(HttpStatusCode.BadRequest, approver, Decision(first), new { decision = "maybe", reason = "Synthetic reason" }, "An unknown decision");
-            Check(await Rules() == rules, "A refused approval took effect.");
-
-            view = await Expect(HttpStatusCode.OK, approver, Decision(first), Approve(), "Not approved");
-            var rule = view.GetProperty("rules").EnumerateArray().Single(r => r.GetProperty("id").GetString() == "M19-CONTACT");
-            Check(rule.GetProperty("version").GetInt32() == 1 && rule.GetProperty("status").GetString() == "upcoming" &&
-                rule.GetProperty("jurisdiction").GetString() == "NYC" && rule.GetProperty("basis").GetString() == "invented" &&
-                rule.GetProperty("proposedBy").GetString() == proposer && rule.GetProperty("createdBy").GetString() == approver,
-                $"Unexpected approved value: {rule}");
-            await Expect(HttpStatusCode.OK, approver, Decision(first), Approve(), "A repeated approval failed");
-            await Conflict("policy_proposal_decided", approver, Decision(first), new { decision = "declined", reason = "Changed my mind" });
-            Check(await Rules() == rules + 1, "An approval was stored twice.");
-
-            // Two rules may not cover the same activity and date.
-            await Conflict("policy_period_overlaps", proposer, proposals, Deadline(NewId(), "M19-OTHER", 3));
-            await Expect(HttpStatusCode.OK, proposer, proposals,
-                Deadline(NewId(), "M19-EARLIER", 3, "2026-01-01", "2026-12-31"), "A separate period was refused");
-            await Conflict("policy_rule_id_used", proposer, proposals,
-                Deadline(NewId(), "M19-CONTACT", 3, activity: "initial_appointment"));
-            string left = NewId(), right = NewId();
-            await Expect(HttpStatusCode.OK, proposer, proposals,
-                Deadline(left, "M19-LEFT", 3, activity: "initial_appointment"), "Not proposed");
-            await Expect(HttpStatusCode.OK, manager, proposals,
-                Deadline(right, "M19-RIGHT", 4, activity: "initial_appointment"), "An administrator could not propose");
-            await Expect(HttpStatusCode.OK, approver, Decision(left), Approve(), "Not approved");
-            await Conflict("policy_period_overlaps", approver, Decision(right), Approve());
-
-            // Two signing systems are separate values. The same system twice is not.
-            object Signing(string id, string ruleId, string system) => new
-            {
-                id, ruleId, activity = "papone_external_signing", source = "Synthetic procedure", section = "Signing",
-                effectiveFrom = "2027-01-01", basis = "agency_approved", value = new { approved = true, system }
-            };
-            string one = NewId(), two = NewId();
-            await Expect(HttpStatusCode.OK, proposer, proposals, Signing(one, "M19-SIGN-A", "Synthetic A"), "Not proposed");
-            await Expect(HttpStatusCode.OK, approver, Decision(one), Approve(), "Not approved");
-            await Expect(HttpStatusCode.OK, proposer, proposals, Signing(two, "M19-SIGN-B", "Synthetic B"), "A second system was refused");
-            await Conflict("policy_period_overlaps", proposer, proposals, Signing(NewId(), "M19-SIGN-C", "Synthetic A"));
-
-            // A version based on a value that changed meanwhile must be proposed again.
-            string v2 = NewId(), stale = NewId();
-            await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(v2, "M19-CONTACT", 3, "2027-03-01"), "Not proposed");
-            await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(stale, "M19-CONTACT", 4, "2027-03-01"), "Not proposed");
-            await Expect(HttpStatusCode.OK, approver, Decision(v2), Approve(), "Not approved");
-            await Conflict("policy_value_changed", approver, Decision(stale), Approve());
-            // Only the proposer withdraws, and only another supervisor declines.
-            object withdrawn = new { decision = "withdrawn", reason = "Proposed by mistake" };
-            await Expect(HttpStatusCode.Forbidden, approver, Decision(stale), withdrawn, "Someone else withdrew");
-            await Expect(HttpStatusCode.Forbidden, proposer, Decision(stale), new { decision = "declined", reason = "Not my decision" }, "The proposer declined");
-            await Expect(HttpStatusCode.OK, proposer, Decision(stale), withdrawn, "Not withdrawn");
-            view = await Expect(HttpStatusCode.OK, approver, Decision(two), new { decision = "declined", reason = "Not used here" }, "Not declined");
-            Check(view.GetProperty("decisions").EnumerateArray().Count(d =>
-                d.GetProperty("decision").GetString() is "withdrawn" or "declined") == 2, $"Decisions are missing: {view}");
-            await Expect(HttpStatusCode.Forbidden, approver, Decision(NewId()), Approve(), "An unknown proposal");
-
-            // The browser's database login has the checked functions and nothing else.
-            Check(await True(admin, """
-                SELECT eisc_verify_audit_chain()
-                    AND NOT has_table_privilege('eisc_runtime','policy_proposal','SELECT,INSERT,UPDATE,DELETE')
-                    AND NOT has_table_privilege('eisc_runtime','policy_proposal_decision','SELECT,INSERT,UPDATE,DELETE')
-                    AND NOT has_table_privilege('eisc_runtime','policy_rule','INSERT,UPDATE,DELETE')
-                    AND NOT has_function_privilege('eisc_packet_operator','eisc_policy_decide(text,text,text,text)','EXECUTE')
-                    AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname LIKE 'eisc\_policy\_%'
-                        AND (has_function_privilege('public',p.oid,'EXECUTE')
-                          OR has_function_privilege('eisc_runtime',p.oid,'EXECUTE')<>p.prosecdef))
-                    AND (SELECT count(*) FROM audit_event WHERE target_kind='policy_proposal')
-                        = (SELECT count(*) FROM policy_proposal)+(SELECT count(*) FROM policy_proposal_decision)
-                """), "Unexpected policy privileges or audit history.");
-            await Reject<PostgresException>(() => Execute(admin, "UPDATE policy_proposal SET section='x'"));
-            await Reject<PostgresException>(() => Execute(admin, "DELETE FROM policy_proposal_decision"));
-            await Reject<PostgresException>(() => Execute(admin, "TRUNCATE policy_proposal CASCADE"));
-
-            foreach (var (client, _) in clients.Values) client.Dispose();
-            Console.WriteLine("M19_POLICY_VALUES_PASS");
-        }
-        finally
+        static string NewId() => Guid.NewGuid().ToString("N");
+        const string proposals = PolicyPath + "/proposals";
+        static string Decision(string id) => $"{proposals}/{id}/decision";
+        object Deadline(string id, string rule, int days, string from = "2027-01-01", string? to = null,
+            string activity = "initial_contact", string basis = "invented") => new
         {
-            CryptographicOperations.ZeroMemory(key);
-            Directory.Delete(directory, true);
-        }
+            id, ruleId = rule, activity, source = "Synthetic procedure", section = "Section 1",
+            effectiveFrom = from, effectiveTo = to, basis,
+            value = new { calendar_days = days, anchor_is_day_one = true }
+        };
+        object Approve(string reason = "Checked against the synthetic source") => new { decision = "approved", reason };
+        Task<long> Rules() => Count(admin, "SELECT count(*) FROM policy_rule");
+        var rules = await Rules();
+
+        // Only administrators and supervisors, with a protected request.
+        Check((await host.SendAsync("", PolicyPath)).Status == HttpStatusCode.Unauthorized, "Policy values are public.");
+        await Expect(HttpStatusCode.Forbidden, coordinator, PolicyPath, null, "A coordinator read policy values");
+        await Expect(HttpStatusCode.Forbidden, coordinator, proposals, Deadline(NewId(), "M19-CONTACT", 2), "A coordinator proposed");
+        Check((await host.SendAsync(proposer, proposals, Deadline(NewId(), "M19-CONTACT", 2), protect: false)).Status
+            == HttpStatusCode.Forbidden, "An unprotected proposal was accepted.");
+        foreach (var invalid in new[]
+        {
+            Deadline(NewId(), "M19-CONTACT", 0), Deadline("not-an-id", "M19-CONTACT", 2),
+            Deadline(NewId(), "bad id", 2), Deadline(NewId(), "M19-CONTACT", 2, activity: "unknown"),
+            Deadline(NewId(), "M19-CONTACT", 2, "2027-02-01", "2027-01-01"),
+            Deadline(NewId(), "M19-CONTACT", 2, basis: "guessed")
+        })
+            await Expect(HttpStatusCode.BadRequest, proposer, proposals, invalid, "An invalid proposal was accepted");
+
+        // A repeated save is stored once and a changed one is refused.
+        var first = NewId();
+        var view = await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(first, "M19-CONTACT", 2), "Not proposed");
+        Check(view.GetProperty("proposals").GetArrayLength() == 1 &&
+            !view.GetProperty("proposals")[0].GetProperty("canDecide").GetBoolean(), $"Unexpected proposal: {view}");
+        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(first, "M19-CONTACT", 2), "A repeated save failed");
+        await Conflict("policy_request_reused", proposer, proposals, Deadline(first, "M19-CONTACT", 3));
+        Check(await Count(admin, "SELECT count(*) FROM policy_proposal WHERE id='" + first + "'") == 1 && await Rules() == rules,
+            "A proposal took effect or was stored twice.");
+
+        // The proposer, their second account and an administrator cannot approve.
+        foreach (var actor in new[] { proposer, twin, manager, coordinator })
+            await Expect(HttpStatusCode.Forbidden, actor, Decision(first), Approve(), actor + " approved");
+        await Expect(HttpStatusCode.BadRequest, approver, Decision(first), Approve("short"), "No reason was needed");
+        await Expect(HttpStatusCode.BadRequest, approver, Decision(first), new { decision = "maybe", reason = "Synthetic reason" }, "An unknown decision");
+        Check(await Rules() == rules, "A refused approval took effect.");
+
+        view = await Expect(HttpStatusCode.OK, approver, Decision(first), Approve(), "Not approved");
+        var rule = view.GetProperty("rules").EnumerateArray().Single(r => r.GetProperty("id").GetString() == "M19-CONTACT");
+        Check(rule.GetProperty("version").GetInt32() == 1 && rule.GetProperty("status").GetString() == "upcoming" &&
+            rule.GetProperty("jurisdiction").GetString() == "NYC" && rule.GetProperty("basis").GetString() == "invented" &&
+            rule.GetProperty("proposedBy").GetString() == proposer && rule.GetProperty("createdBy").GetString() == approver,
+            $"Unexpected approved value: {rule}");
+        await Expect(HttpStatusCode.OK, approver, Decision(first), Approve(), "A repeated approval failed");
+        await Conflict("policy_proposal_decided", approver, Decision(first), new { decision = "declined", reason = "Changed my mind" });
+        Check(await Rules() == rules + 1, "An approval was stored twice.");
+
+        // Two rules may not cover the same activity and date.
+        await Conflict("policy_period_overlaps", proposer, proposals, Deadline(NewId(), "M19-OTHER", 3));
+        await Expect(HttpStatusCode.OK, proposer, proposals,
+            Deadline(NewId(), "M19-EARLIER", 3, "2026-01-01", "2026-12-31"), "A separate period was refused");
+        await Conflict("policy_rule_id_used", proposer, proposals,
+            Deadline(NewId(), "M19-CONTACT", 3, activity: "initial_appointment"));
+        string left = NewId(), right = NewId();
+        await Expect(HttpStatusCode.OK, proposer, proposals,
+            Deadline(left, "M19-LEFT", 3, activity: "initial_appointment"), "Not proposed");
+        await Expect(HttpStatusCode.OK, manager, proposals,
+            Deadline(right, "M19-RIGHT", 4, activity: "initial_appointment"), "An administrator could not propose");
+        await Expect(HttpStatusCode.OK, approver, Decision(left), Approve(), "Not approved");
+        await Conflict("policy_period_overlaps", approver, Decision(right), Approve());
+
+        // Two signing systems are separate values. The same system twice is not.
+        object Signing(string id, string ruleId, string system) => new
+        {
+            id, ruleId, activity = "papone_external_signing", source = "Synthetic procedure", section = "Signing",
+            effectiveFrom = "2027-01-01", basis = "agency_approved", value = new { approved = true, system }
+        };
+        string one = NewId(), two = NewId();
+        await Expect(HttpStatusCode.OK, proposer, proposals, Signing(one, "M19-SIGN-A", "Synthetic A"), "Not proposed");
+        await Expect(HttpStatusCode.OK, approver, Decision(one), Approve(), "Not approved");
+        await Expect(HttpStatusCode.OK, proposer, proposals, Signing(two, "M19-SIGN-B", "Synthetic B"), "A second system was refused");
+        await Conflict("policy_period_overlaps", proposer, proposals, Signing(NewId(), "M19-SIGN-C", "Synthetic A"));
+
+        // A version based on a value that changed meanwhile must be proposed again.
+        string v2 = NewId(), stale = NewId();
+        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(v2, "M19-CONTACT", 3, "2027-03-01"), "Not proposed");
+        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(stale, "M19-CONTACT", 4, "2027-03-01"), "Not proposed");
+        await Expect(HttpStatusCode.OK, approver, Decision(v2), Approve(), "Not approved");
+        await Conflict("policy_value_changed", approver, Decision(stale), Approve());
+        // Only the proposer withdraws, and only another supervisor declines.
+        object withdrawn = new { decision = "withdrawn", reason = "Proposed by mistake" };
+        await Expect(HttpStatusCode.Forbidden, approver, Decision(stale), withdrawn, "Someone else withdrew");
+        await Expect(HttpStatusCode.Forbidden, proposer, Decision(stale), new { decision = "declined", reason = "Not my decision" }, "The proposer declined");
+        await Expect(HttpStatusCode.OK, proposer, Decision(stale), withdrawn, "Not withdrawn");
+        view = await Expect(HttpStatusCode.OK, approver, Decision(two), new { decision = "declined", reason = "Not used here" }, "Not declined");
+        Check(view.GetProperty("decisions").EnumerateArray().Count(d =>
+            d.GetProperty("decision").GetString() is "withdrawn" or "declined") == 2, $"Decisions are missing: {view}");
+        await Expect(HttpStatusCode.Forbidden, approver, Decision(NewId()), Approve(), "An unknown proposal");
+
+        // The browser's database login has the checked functions and nothing else.
+        Check(await True(admin, """
+            SELECT eisc_verify_audit_chain()
+                AND NOT has_table_privilege('eisc_runtime','policy_proposal','SELECT,INSERT,UPDATE,DELETE')
+                AND NOT has_table_privilege('eisc_runtime','policy_proposal_decision','SELECT,INSERT,UPDATE,DELETE')
+                AND NOT has_table_privilege('eisc_runtime','policy_rule','INSERT,UPDATE,DELETE')
+                AND NOT has_function_privilege('eisc_packet_operator','eisc_policy_decide(text,text,text,text)','EXECUTE')
+                AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname LIKE 'eisc\_policy\_%'
+                    AND (has_function_privilege('public',p.oid,'EXECUTE')
+                      OR has_function_privilege('eisc_runtime',p.oid,'EXECUTE')<>p.prosecdef))
+                AND (SELECT count(*) FROM audit_event WHERE target_kind='policy_proposal')
+                    = (SELECT count(*) FROM policy_proposal)+(SELECT count(*) FROM policy_proposal_decision)
+            """), "Unexpected policy privileges or audit history.");
+        await Reject<PostgresException>(() => Execute(admin, "UPDATE policy_proposal SET section='x'"));
+        await Reject<PostgresException>(() => Execute(admin, "DELETE FROM policy_proposal_decision"));
+        await Reject<PostgresException>(() => Execute(admin, "TRUNCATE policy_proposal CASCADE"));
+
+        Console.WriteLine("M19_POLICY_VALUES_PASS");
     }
 
     // Runs in the prepared demo workspace after the M14 billing journey. A new

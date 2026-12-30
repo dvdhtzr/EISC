@@ -11,6 +11,7 @@ type Case = {caseId:string;referralDate:string;primaryId:string|null;
   assignmentStatus:'assigned'|'unassigned'|'blocked';tasks:Task[]};
 type Snapshot = {knownAt:string;timeZone:string;cases:Case[]};
 type ExportCase = {caseId:string;status:string;exports:number;lastExportAt:string|null};
+type DocumentCase = {caseId:string;status:string;waiting:number;documents:number};
 type BillingReviewCase = {caseId:string;lines:number;openLines:number};
 const labels:Record<string,string> = {
   initial_contact:'Initial family contact',initial_appointment:'Initial appointment',
@@ -25,6 +26,7 @@ export default function Supervision() {
   const [revision,setRevision]=useState(0);
   const [attentionOnly,setAttentionOnly]=useState(true);
   const [billing,setBilling]=useState<BillingReviewCase[]>([]);
+  const [documentCases,setDocumentCases]=useState<DocumentCase[]>([]);
   const [exportCases,setExportCases]=useState<ExportCase[]>([]);
   useEffect(()=>{
     const controller=new AbortController();
@@ -40,6 +42,9 @@ export default function Supervision() {
     browserRequest<{cases:BillingReviewCase[]}>('/api/workspace/billing/reviews',{signal:controller.signal})
       .then(value=>{if (!controller.signal.aborted) setBilling(value.cases);})
       .catch(()=>{if (!controller.signal.aborted) setBilling([]);});
+    browserRequest<{cases:DocumentCase[]}>('/api/workspace/documents/cases',{signal:controller.signal})
+      .then(value=>{if (!controller.signal.aborted) setDocumentCases(value.cases);})
+      .catch(()=>{if (!controller.signal.aborted) setDocumentCases([]);});
     browserRequest<{cases:ExportCase[]}>('/api/workspace/exports/cases',{signal:controller.signal})
       .then(value=>{if (!controller.signal.aborted) setExportCases(value.cases);})
       .catch(()=>{if (!controller.signal.aborted) setExportCases([]);});
@@ -95,6 +100,17 @@ export default function Supervision() {
               </>:<td colSpan={4} className="muted">No open coordination tasks in this view.</td>}
             </tr>)}
           </tbody>)}
+        </table>
+      </div></Panel>}
+      {documentCases.length>0&&<Panel title="Document review"><div className="queue-table-wrap">
+        <table className="queue-table data-table" aria-label="Document review cases">
+          <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th></tr></thead>
+          <tbody>{documentCases.map(c=><tr key={c.caseId}>
+            <td data-label="Case"><Link to={`/cases/${encodeURIComponent(c.caseId)}/documents`}
+              aria-label={`Documents of ${c.caseId}`}>{c.caseId}</Link></td>
+            <td data-label="Waiting">{c.waiting}</td>
+            <td data-label="All documents">{c.documents}</td>
+          </tr>)}</tbody>
         </table>
       </div></Panel>}
       {billing.length>0&&<Panel title="Billing review"><div className="queue-table-wrap">

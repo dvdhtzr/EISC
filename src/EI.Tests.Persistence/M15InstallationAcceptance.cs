@@ -229,6 +229,7 @@ internal static partial class Program
                 ["GET /api/workspace/supervision/queue"] = "supervisor",
                 ["GET /api/workspace/billing/reviews"] = "supervisor",
                 ["GET /api/workspace/exports/cases"] = "supervisor",
+                ["GET /api/workspace/documents/cases"] = "supervisor",
                 ["GET /api/workspace/policy-values"] = "supervisor admin",
                 ["GET /api/workspace/billing/lines"] = "biller",
                 ["GET /api/admin/accounts"] = "admin",

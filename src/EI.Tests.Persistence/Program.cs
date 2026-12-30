@@ -166,6 +166,7 @@ internal static partial class Program
             await VerifyM9DemoModeAsync(admin, password);
             await VerifyM10AccountAdministrationAsync(admin, password);
             await VerifyM19PolicyValuesAsync(admin, password);
+            await VerifyM19DocumentsAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -192,6 +193,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--policy-values-only" }))
         {
             await VerifyM19PolicyValuesAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--documents-only" }))
+        {
+            await VerifyM19DocumentsAsync(admin, password);
             return;
         }
 
@@ -372,6 +379,7 @@ internal static partial class Program
 
         await VerifyM10AccountAdministrationAsync(admin, password);
         await VerifyM19PolicyValuesAsync(admin, password);
+        await VerifyM19DocumentsAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,

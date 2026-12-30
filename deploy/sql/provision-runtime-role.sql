@@ -480,6 +480,19 @@ GRANT EXECUTE ON FUNCTION eisc_policy_list(text),
     eisc_policy_decide(text,text,text,text)
 TO eisc_runtime;
 
+-- M19: the coordinator files and requests documents of a case, and a supervisor
+-- who is another person decides on them. The functions check that; the tables stay closed.
+REVOKE ALL ON case_document_upload,document_opening,document_review,document_request,document_request_step
+    FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_document_list(text,text),
+    eisc_document_cases(text),
+    eisc_document_file(text,text,text,text,text,date,text,text,bigint,text),
+    eisc_document_open(text,text,text),
+    eisc_document_decide(text,text,text,text,text,text,text,text,text),
+    eisc_document_request_add(text,text,text,text,text,text,date),
+    eisc_document_request_record(text,text,text,text,date,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

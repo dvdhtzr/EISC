@@ -131,7 +131,8 @@ internal static class BrowserRequestBoundary
             }
 
             if (HttpMethods.IsPost(http.Request.Method) &&
-                !http.Request.HasJsonContentType())
+                !http.Request.HasJsonContentType() &&
+                !DocumentEndpoints.AcceptsForm(http.Request))
             {
                 http.Response.StatusCode = 415;
                 return;

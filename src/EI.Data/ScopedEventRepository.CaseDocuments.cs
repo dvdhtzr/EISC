@@ -1,0 +1,140 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace EI.Data;
+
+/// <summary>Kind is what the person who files it thinks it is. The review decides.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DocumentFiling(string? Id, string? Kind, string? Label, DateOnly? ReceivedOn, string? RequestId);
+
+/// <summary>State is the version of the document that the reviewer saw.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DocumentDecision(string? Id, string? State, string? Decision, string? Kind, string? RequestId, string? Finding);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DocumentRequestBody(string? Id, string? Kind, string? Label, string? Recipient, DateOnly? RequestedOn);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DocumentRequestStep(string? Step, DateOnly? OccurredOn, string? Reason);
+
+/// <summary>The address of a stored original.</summary>
+public sealed record DocumentFile(string Sha256, long LengthBytes, string MediaType);
+
+public sealed partial class ScopedEventRepository
+{
+    private static readonly string[] DocumentConflicts =
+    [
+        "document_save_reused", "document_case_closed", "document_already_filed", "document_integrity_blocked",
+        "document_received_too_early", "document_changed", "document_not_opened", "document_kind_mismatch",
+        "document_request_not_sent", "document_request_withdrawn", "document_request_completed",
+        "document_request_answered", "document_step_recorded"
+    ];
+
+    public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_document_list({identity.ActorId},{caseId})::text AS \"Value\"", ct);
+
+    public Task<string> ReadDocumentCasesAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_document_cases({identity.ActorId})::text AS \"Value\"", ct);
+
+    /// <summary>
+    /// The store action runs after the database accepted the document and
+    /// before that is final, so a refused document is never stored.
+    /// </summary>
+    public Task<string> FileDocumentAsync(RepositoryIdentity identity, string caseId, DocumentFiling filing,
+        DocumentFile file, Func<CancellationToken, Task> store, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(filing);
+        NpgsqlParameter kind = OptionalText("kind", filing.Kind), received = OptionalDay("received", filing.ReceivedOn),
+            request = OptionalText("request", filing.RequestId);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_document_file({identity.ActorId},{caseId},{filing.Id ?? ""},{kind},{filing.Label ?? ""},{received},
+                {request},{file.Sha256},{file.LengthBytes},{file.MediaType})::text AS "Value"
+            """, ct, (_, token) => store(token));
+    }
+
+    /// <summary>Records the opening only when the fetch action returned the stored file.</summary>
+    public async Task<(DocumentFile File, byte[] Bytes)> OpenDocumentAsync(RepositoryIdentity identity, string caseId,
+        string documentId, Func<DocumentFile, CancellationToken, Task<byte[]>> fetch, CancellationToken ct = default)
+    {
+        DocumentFile? file = null;
+        byte[] bytes = [];
+        await DocumentAsync(identity,
+            $"SELECT eisc_document_open({identity.ActorId},{caseId},{documentId})::text AS \"Value\"", ct,
+            async (json, token) =>
+            {
+                file = JsonSerializer.Deserialize<DocumentFile>(json, JsonSerializerOptions.Web)!;
+                bytes = await fetch(file, token);
+            });
+        return (file!, bytes);
+    }
+
+    public Task<string> DecideDocumentAsync(RepositoryIdentity identity, string caseId, string documentId,
+        DocumentDecision decision, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        NpgsqlParameter kind = OptionalText("kind", decision.Kind), request = OptionalText("request", decision.RequestId);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_document_decide({identity.ActorId},{caseId},{documentId},{decision.Id ?? ""},{decision.State ?? ""},
+                {decision.Decision ?? ""},{kind},{request},{decision.Finding ?? ""})::text AS "Value"
+            """, ct);
+    }
+
+    public Task<string> RequestDocumentAsync(RepositoryIdentity identity, string caseId, DocumentRequestBody body,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var requested = OptionalDay("requested", body.RequestedOn);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_document_request_add({identity.ActorId},{caseId},{body.Id ?? ""},{body.Kind ?? ""},{body.Label ?? ""},
+                {body.Recipient ?? ""},{requested})::text AS "Value"
+            """, ct);
+    }
+
+    public Task<string> RecordDocumentStepAsync(RepositoryIdentity identity, string caseId, string requestId,
+        DocumentRequestStep step, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        NpgsqlParameter occurred = OptionalDay("occurred", step.OccurredOn), reason = OptionalText("reason", step.Reason);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_document_request_record({identity.ActorId},{caseId},{requestId},{step.Step ?? ""},
+                {occurred},{reason})::text AS "Value"
+            """, ct);
+    }
+
+    private static NpgsqlParameter OptionalText(string name, string? value) =>
+        new(name, NpgsqlDbType.Text) { Value = (object?)value ?? DBNull.Value };
+
+    private static NpgsqlParameter OptionalDay(string name, DateOnly? value) =>
+        new(name, NpgsqlDbType.Date) { Value = (object?)value ?? DBNull.Value };
+
+    // The database functions check the actor, compare people and audit each change.
+    private async Task<string> DocumentAsync(RepositoryIdentity identity, FormattableString query, CancellationToken ct,
+        Func<string, CancellationToken, Task>? beforeCommit = null)
+    {
+        await using var db = Open(identity, identity.Purpose);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await InitializeAsync(db, ct);
+        try
+        {
+            var json = await db.Database.SqlQuery<string>(query).SingleAsync(ct);
+            if (beforeCommit is not null) await beforeCommit(json, ct);
+            await tx.CommitAsync(ct);
+            return json;
+        }
+        catch (PostgresException e) when (e.SqlState == "42501")
+        {
+            throw new UnauthorizedAccessException("Case document access denied.");
+        }
+        catch (PostgresException e) when (e.SqlState == "22023")
+        {
+            throw new ArgumentException("Invalid document request.");
+        }
+        catch (PostgresException e) when (e.SqlState == "23514" && DocumentConflicts.Contains(e.MessageText))
+        {
+            throw new OperationConflictException(e.MessageText, "Document refused.");
+        }
+    }
+}

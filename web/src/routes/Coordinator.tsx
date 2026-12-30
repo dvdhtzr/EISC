@@ -199,8 +199,11 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
         description={snapshot
           ? `Referral: ${snapshot.referralDate} | ${humanize(snapshot.status)}`
           : undefined}
-        actions={<button className="secondary-button"
-          disabled={loading || writePending} onClick={refresh}>Refresh</button>}
+        actions={<div className="action-row">
+          <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/documents`}>Documents</Link>
+          <button className="secondary-button"
+            disabled={loading || writePending} onClick={refresh}>Refresh</button>
+        </div>}
       />
 
       {loading ? <Panel><LoadingState /></Panel>

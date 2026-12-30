@@ -81,28 +81,7 @@ public sealed partial class PacketDocumentClient
         return await command.ExecuteScalarAsync(ct);
     }
 
-    public static string DetectMedia(byte[] bytes)
-    {
-        if (bytes.Length is < 1 or > LocalBlobStore.MaximumBytes)
-            throw new InvalidDataException(
-                "Document exceeds the allowed size.");
-
-        var span=bytes.AsSpan();
-
-        if (span.StartsWith("%PDF-"u8))
-            return "application/pdf";
-
-        if (span.StartsWith(new byte[]
-            {137,80,78,71,13,10,26,10}))
-            return "image/png";
-
-        if (span.StartsWith(new byte[]
-            {255,216,255}))
-            return "image/jpeg";
-
-        throw new InvalidDataException(
-            "Unsupported document format.");
-    }
+    public static string DetectMedia(byte[] bytes) => DocumentMedia.Detect(bytes);
 
     public static async Task<byte[]> ReadLocalFileAsync(
         string path,CancellationToken ct=default)

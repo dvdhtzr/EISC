@@ -66,7 +66,10 @@ async function sendBrowserRequest<T>(
     Accept: 'application/json'
   };
 
-  if (options.method === 'POST') {
+  // The browser itself writes the content type of a form with a file.
+  const form = options.body instanceof FormData ? options.body : null;
+
+  if (options.method === 'POST' && !form) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -88,7 +91,7 @@ async function sendBrowserRequest<T>(
     mode: 'same-origin',
     signal: options.signal,
     body: options.method === 'POST'
-      ? JSON.stringify(options.body ?? {})
+      ? form ?? JSON.stringify(options.body ?? {})
       : undefined
   });
 

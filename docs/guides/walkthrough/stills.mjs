@@ -140,6 +140,30 @@ try {
   await supervisor.go('/policy-values');
   await still(supervisor, 'policy-values', panel(supervisor, 'Waiting for approval'));
 
+  await coordinator.go('/cases/DEMO-001/documents');
+  await coordinator.button('Ask for a document').click();
+  await c.getByLabel('Kind of document').selectOption('progress_report');
+  await c.getByLabel('What you need').fill('Occupational therapy progress report');
+  await c.getByLabel('Who must provide it').fill('Synthetic therapist');
+  await coordinator.button('Save request').click();
+  const request = c.locator('[data-request]');
+  await request.getByRole('button', { name: /^Record as sent/ }).click();
+  const today = await request.getByLabel('Sent on').getAttribute('max');
+  await request.getByLabel('Sent on').fill(today);
+  await request.getByRole('button', { name: 'Record as sent' }).click();
+  await request.getByRole('button', { name: /^File the answer/ }).click();
+  await c.getByLabel('File', { exact: true }).setInputFiles({ name: 'letter.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7\nSynthetic letter') });
+  await c.getByLabel('Short description').fill('Letter from the therapist');
+  await c.getByLabel('Received on').fill(today);
+  await coordinator.button('File document').click();
+  await coordinator.sees('The document was filed.');
+  await supervisor.go('/cases/DEMO-001/documents');
+  await Promise.all([v.waitForEvent('download'), v.getByRole('button', { name: /^Open original of/ }).click()]);
+  await v.getByLabel('What this document really is').selectOption('other');
+  await v.getByLabel('What you checked').fill('This is a letter without progress data');
+  await still(supervisor, 'documents', [panel(supervisor, 'Requests'), panel(supervisor, 'Documents')]);
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');

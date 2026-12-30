@@ -428,6 +428,74 @@ async function signedIn(run) {
     await coordinator.alert('Administrator or supervisor access required.');
   });
 
+  await run.check('documents: ask, file, lose the answer, save once, and verify as someone else', async () => {
+    const { page } = coordinator;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    const letter = { name: 'letter.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nSynthetic letter') };
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    await page.getByRole('link', { name: 'Documents', exact: true }).click();
+    await coordinator.sees('No documents were asked for.');
+    await coordinator.accessible('empty documents');
+
+    await coordinator.button('Ask for a document').click();
+    await page.getByLabel('Kind of document').selectOption('progress_report');
+    await page.getByLabel('What you need').fill('Synthetic progress report');
+    await page.getByLabel('Who must provide it').fill('Synthetic therapist');
+    await coordinator.accessible('document request form');
+    await coordinator.button('Save request').click();
+    const request = page.locator('[data-request]');
+    await request.getByText('Not sent yet').waitFor();
+    await request.getByRole('button', { name: /^Record as sent/ }).click();
+    await request.getByLabel('Sent on').fill(await page.evaluate(() => document.querySelector('[data-request] input[type=date]').max));
+    await coordinator.accessible('request step form');
+    await request.getByRole('button', { name: 'Record as sent' }).click();
+    await request.getByText('Sent, not returned').waitFor();
+
+    // EI-15: a letter is filed as the report. The answer to the save is lost.
+    await request.getByRole('button', { name: /^File the answer/ }).click();
+    await page.getByLabel('File', { exact: true }).setInputFiles({ ...letter, buffer: Buffer.alloc(16 * 1024 * 1024 + 1) });
+    await coordinator.alert('This file is larger than 16 MB.');
+    await page.getByLabel('File', { exact: true }).setInputFiles(letter);
+    await page.getByLabel('Short description').fill('Synthetic letter');
+    await page.getByLabel('Received on').fill(await page.getByLabel('Received on').getAttribute('max'));
+    await coordinator.accessible('document form');
+    await page.route('**/api/workspace/cases/DEMO-001/documents', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('File document').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('File document').click();
+    await coordinator.sees('The document was filed.');
+    assert.equal(count('case_document_upload'), '1');
+    await request.getByText('Returned, not verified').waitFor();
+    assert.equal(await coordinator.button('Record decision').count(), 0);
+    await coordinator.accessible('filed document');
+
+    // The supervisor must open the original before the decision is possible.
+    const review = supervisor.page;
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: 'Documents of DEMO-001' }).click();
+    await supervisor.sees('Waiting for a supervisor');
+    assert.equal(await supervisor.button('Record decision').isDisabled(), true);
+    await supervisor.accessible('document to open');
+    const [file] = await Promise.all([review.waitForEvent('download'),
+      review.getByRole('button', { name: 'Open original of Synthetic letter' }).click()]);
+    assert.deepEqual(readFileSync(await file.path()), letter.buffer);
+    await review.getByLabel('What this document really is').selectOption('progress_report');
+    assert.equal(await review.getByLabel('Request that it completes').inputValue(), sql('SELECT id FROM document_request'));
+    await review.getByLabel('What this document really is').selectOption('other');
+    await review.getByLabel('What you checked').fill('This is a letter without progress data');
+    await supervisor.accessible('document decision');
+    await supervisor.screenshot('supervisor-documents');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('Synthetic letter: your decision was recorded.');
+    await supervisor.sees('Returned, not verified');
+    assert.equal(count('document_review'), '1');
+    await admin.go('/cases/DEMO-001/documents');
+    await admin.alert('Coordinator or supervisor access required.');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -453,9 +521,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/policy-values']],
+        '/cases/DEMO-001/documents', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
