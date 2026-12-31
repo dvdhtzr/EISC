@@ -341,6 +341,19 @@ try {
   await coordinator.go('/cases/DEMO-001/submission');
   await still(coordinator, 'submission', c.locator('section.panel').first());
 
+  const changeStep = (step, occurredOn, reference) => ({ step, occurredOn, reference, note: null, rightsFollowUp: null, by: 'OSC-001', at: `${occurredOn}T15:00:00Z` });
+  await c.route('**/api/workspace/cases/DEMO-001/changes', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', hasAccess: true, childName: 'Maya Example', isOpen: true, today: '2026-12-01', records: true,
+    plan: { id: 'IFSP-001', version: 1, effectiveFrom: '2026-10-12', effectiveTo: '2027-04-11' }, services: [],
+    requests: [{ id: '3'.repeat(32), kind: 'frequency', serviceId: 'SVC-001', discipline: 'speech', planVersion: 1, askedBy: 'Parent, Avery Example',
+      askedOn: '2026-11-18', reason: 'Two visits a week are too tiring', currentDelivery: 'Two speech visits a week at home',
+      requested: 'One speech visit a week', weeklyVisits: 1, familyPriority: 'Fewer visits during the winter', wantedFrom: '2027-01-04',
+      enteredBy: 'OSC-001', enteredAt: '2026-11-18T15:00:00Z', status: 'approved', waitingFor: 'plan_change_official', open: false, next: [],
+      steps: [changeStep('submitted', '2026-11-19', 'EIOD-2026-0981'), changeStep('approved', '2026-11-26', 'EIOD-2026-0981-D')] }]
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/changes');
+  await still(coordinator, 'plan-changes', c.locator('[data-change-request]').first());
+
   await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
     services: [], documents: [], entries: [], consents: [{

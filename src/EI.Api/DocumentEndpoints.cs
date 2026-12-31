@@ -245,6 +245,14 @@ internal static class DocumentEndpoints
             (HttpContext http, string caseId, string entryId, PlanDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecideAuthorizationAsync(identity, caseId, entryId, body, ct))));
 
+        // Changes to the plan. The coordinator of the case records them, and a supervisor reads them.
+        app.MapGet(Case + "/changes", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadPlanChangesAsync(identity, caseId, ct))));
+        app.MapPost(Case + "/changes/requests", (HttpContext http, string caseId, PlanChangeRequest body) =>
+            Run(http, true, (identity, ct) => Json(repository.RequestPlanChangeAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/changes/requests/{requestId}/steps", (HttpContext http, string caseId, string requestId, PlanChangeStep body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordPlanChangeStepAsync(identity, caseId, requestId, body, ct))));
+
         app.MapGet(Case + "/consents", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadConsentEntriesAsync(identity, caseId, ct))));
 

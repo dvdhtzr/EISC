@@ -75,6 +75,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
           <button className="secondary-button" disabled={busy} onClick={() => { clear(); setOffering(true); }}>Record an offer</button>}
         {canAuthorize && !authorizing &&
           <button className="primary-button" disabled={busy} onClick={() => { clear(); setAuthorizing(true); }}>Add an authorization</button>}
+        <Link className="secondary-button" to={`${pages}/changes`}>Plan changes</Link>
         <Link className="secondary-button" to={`${pages}/documents`}>Documents</Link>
       </div>} />
 
