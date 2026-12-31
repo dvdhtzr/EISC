@@ -45,8 +45,8 @@ approve it, whichever account they use. The person who signed cannot enter or ap
 - Transferring a packet to the preschool committee still needs a consent for that purpose, in writing,
   for the committee, that covers the transition summary.
 
-EISC does not yet stop staff from planning video visits after a refusal. The refusal is shown, and part
-4 of M21 puts it in front of the coordinator before a call.
+EISC does not yet stop staff from planning video visits after a refusal. The refusal is shown, also
+among the [facts before a call](M21_CALL_FACTS.md).
 
 ## A first authorization that arrives after the plan
 

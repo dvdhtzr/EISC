@@ -1,4 +1,5 @@
 import { browserRequest } from './auth';
+import type { CallFacts } from './callFacts';
 
 export interface Fact {
   id: string;
@@ -100,6 +101,8 @@ export interface CaseSnapshot {
   planAddress?: 'same' | 'different' | 'unknown' | null;
   // Set while the check of this assignment is still to do.
   assignmentCheck?: 'waiting' | 'late' | 'problem' | null;
+  // What to check before a call. Only the coordinator of the case gets it.
+  facts?: CallFacts | null;
   referralRouting?: {
     status: 'ordinary_referral' | 'late_referral_review_required'
       | 'late_eligibility_review_required' | 'age_boundary_review_required'

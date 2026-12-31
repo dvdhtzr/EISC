@@ -548,6 +548,9 @@ GRANT EXECUTE ON FUNCTION eisc_early_offer_add(text,text,text,text,text,integer,
     eisc_early_offer_finish(text,text,text,text,text,text)
 TO eisc_runtime;
 
+-- M21: the facts that a coordinator checks before a call. It only reads.
+GRANT EXECUTE ON FUNCTION eisc_call_facts(text,text) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
