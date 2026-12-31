@@ -25,6 +25,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const pages = `/cases/${encodeURIComponent(caseId)}`;
   const [data, setData] = useState<PlanFollowUp | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const { busy, error, notice, setError, save } = useCaseSaves<PlanFollowUp>(root, session, onSessionExpired, saved => {
     setData(saved);
     setOpen(null);
@@ -35,14 +36,16 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       setData(await browserRequest<PlanFollowUp>(root));
       setError('');
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 401) onSessionExpired();
+      const status = failure instanceof ApiError ? failure.status : 0;
+      if (status === 401) onSessionExpired();
+      else if (status === 403) setDenied(true);
       else setError('The reviews and follow-up could not be loaded.');
     }
   }, [root, onSessionExpired, setError]);
 
   useEffect(() => { void load(); }, [load]);
 
-  if (data?.hasAccess === false) return <PageHeading eyebrow={caseId} title="Reviews and follow-up" description="You need access to this case." />;
+  if (denied || data?.hasAccess === false) return <PageHeading eyebrow={caseId} title="Reviews and follow-up" description="You need access to this case." />;
   if (!data) return error ? <ErrorState message={error} retry={() => void load()} /> : <LoadingState />;
 
   const toggle = (key: string) => setOpen(open === key ? null : key);

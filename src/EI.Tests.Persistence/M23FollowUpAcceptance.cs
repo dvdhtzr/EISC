@@ -75,7 +75,7 @@ internal static partial class Program
             Check(supervised.GetProperty("reviews").GetInt32() == 2 && supervised.GetProperty("reviewsLate").GetInt32() == 1, $"The supervisor's queue is wrong: {supervised}");
             var read = await Ok(reviewer, page);
             Check(!read.GetProperty("records").GetBoolean() && read.GetProperty("reviews").GetArrayLength() == 2, "The supervisor cannot read the reviews.");
-            Check(!(await Ok(outsider, page)).GetProperty("hasAccess").GetBoolean(), "Another coordinator reads the reviews.");
+            await Forbidden(outsider, page);
 
             // Booking takes a review out of the queue. Once the date has passed, the queue asks for the outcome.
             var annual = NewId();

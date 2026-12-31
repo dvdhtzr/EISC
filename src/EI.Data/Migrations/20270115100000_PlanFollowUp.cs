@@ -165,15 +165,11 @@ public sealed class PlanFollowUp : Migration
                 WHERE c.agency_id=p_agency AND c.id=p_case;
             $$;
 
-            -- Without access to the case, the page says so instead of failing.
             CREATE FUNCTION eisc_follow_up_read(p_actor text,p_case text)
             RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
             DECLARE a text:=public.eisc_delegated_work_runtime_agency();
             BEGIN
-                BEGIN
-                    PERFORM public.eisc_document_access(a,p_actor,p_case);
-                EXCEPTION WHEN insufficient_privilege THEN RETURN jsonb_build_object('caseId',p_case,'hasAccess',false);
-                END;
+                PERFORM public.eisc_document_access(a,p_actor,p_case);
                 RETURN public.eisc_follow_up_view(a,p_actor,p_case);
             END $$;
 
