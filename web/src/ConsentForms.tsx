@@ -88,7 +88,7 @@ export function ConsentForm({ data, busy, onSubmit, onCancel }: {
         {Object.entries(channels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Send for approval</button>
+        <button type="submit" className="primary-button" disabled={busy}>Send for approval</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -135,7 +135,7 @@ export function RefusalForm({ data, busy, onSubmit, onCancel }: {
       </>}
       <ToldFields fields={told} min={data.referralDate} max={data.today} busy={busy} onChange={setTold} />
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Record refusal</button>
+        <button type="submit" className="primary-button" disabled={busy}>Record refusal</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -153,7 +153,7 @@ export function WithdrawalForm({ item, today, busy, onSubmit, onCancel }: {
     <p>The consent stops counting at once. To use it again, the family has to sign a new one.</p>
     <ToldFields fields={told} min={item.signedOn} max={today} busy={busy} onChange={setTold} />
     <div className="action-row">
-      <button className="primary-button" disabled={busy}>Record withdrawal</button>
+      <button type="submit" className="primary-button" disabled={busy}>Record withdrawal</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
     </div>
   </form>;

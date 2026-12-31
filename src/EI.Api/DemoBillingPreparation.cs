@@ -28,7 +28,7 @@ public static class DemoBillingPreparation
             connectionString).Database ?? "";
 
         if (!Regex.IsMatch(database,
-                @"\A(eisc_demo(_[a-z0-9_]+)?|eisc_accept_[0-9a-f]+)\z"))
+                @"\A(eisc_demo(_[a-z0-9_]+)?|eisc_accept_[0-9a-f]+)\z", RegexOptions.None, TimeSpan.FromSeconds(1)))
             throw new InvalidOperationException(
                 "Demo billing requires a disposable demo database.");
 

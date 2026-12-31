@@ -117,9 +117,9 @@ def parse_response(raw: Any) -> tuple[dict[str, Any] | None, str | None]:
     if not isinstance(raw, str):
         return None, "response is neither JSON object nor JSON text"
     text = raw.strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL)
+    fenced = re.fullmatch(r"```(?:json)?(.*)```", text, flags=re.DOTALL)
     if fenced:
-        text = fenced.group(1)
+        text = fenced.group(1).strip()
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError as error:

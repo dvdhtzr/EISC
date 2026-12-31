@@ -108,7 +108,7 @@ function ScopeForm({ data, busy, onReview }: Pick<Props, 'data' | 'busy' | 'onRe
         <input id="authority-other" required maxLength={200} autoComplete="off" value={other} disabled={busy}
           onChange={event => setOther(event.target.value)} />
       </>}
-      <div className="action-row"><button className="secondary-button" disabled={busy}>Start review</button></div>
+      <div className="action-row"><button type="submit" className="secondary-button" disabled={busy}>Start review</button></div>
     </form>
   </Section>;
 }
@@ -143,7 +143,7 @@ function NameForm({ documents, documentsPath, busy, onOpen, onName }: {
         <label htmlFor="named-id">Person ID, only if several people have this name</label>
         <input id="named-id" maxLength={64} autoComplete="off" value={personId} disabled={busy || !chosen?.openedByMe}
           onChange={event => setPersonId(event.target.value)} />
-        <div className="action-row"><button className="secondary-button" disabled={busy || !chosen?.openedByMe}>Name this person</button></div>
+        <div className="action-row"><button type="submit" className="secondary-button" disabled={busy || !chosen?.openedByMe}>Name this person</button></div>
       </form>}
   </Section>;
 }
@@ -214,7 +214,7 @@ function AuthorityForm({ target, documents, named, busy, onOpen, onSubmit, onCan
     <input id="authority-finding" required minLength={12} maxLength={500} autoComplete="off" value={finding}
       disabled={busy || !chosen?.openedByMe} onChange={event => setFinding(event.target.value)} />
     <div className="action-row">
-      <button className="primary-button" disabled={busy || !ready}>Record decision</button>
+      <button type="submit" className="primary-button" disabled={busy || !ready}>Record decision</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
     </div>
   </form>;

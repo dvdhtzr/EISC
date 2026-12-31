@@ -24,6 +24,6 @@ export function OriginalDecisionForm({ id, opened, approve, reject, busy, onSubm
     <label htmlFor={`finding-${id}`}>What you checked</label>
     <input id={`finding-${id}`} required minLength={10} maxLength={500} autoComplete="off" value={finding} disabled={disabled}
       onChange={event => setFinding(event.target.value)} />
-    <div className="action-row"><button className="primary-button" disabled={disabled}>Record decision</button></div>
+    <div className="action-row"><button type="submit" className="primary-button" disabled={disabled}>Record decision</button></div>
   </form>;
 }

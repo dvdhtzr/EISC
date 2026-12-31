@@ -38,7 +38,7 @@ export function EntryForm({ today, busy, onSubmit, onCancel }: {
         aria-describedby="referral-date-help" onChange={set('referralDate')} />
       <p className="muted" id="referral-date-help">Day one of the 45 days.</p>
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Save referral</button>
+        <button type="submit" className="primary-button" disabled={busy}>Save referral</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -105,6 +105,6 @@ export function ReferralDecisionForm({ item, coordinators, busy, onSubmit }: {
     <label htmlFor={`${field}-finding`}>What you compared, or why it is on hold</label>
     <input id={`${field}-finding`} required minLength={10} maxLength={500} autoComplete="off" value={finding}
       disabled={busy} onChange={event => setFinding(event.target.value)} />
-    <div className="action-row"><button className="primary-button" disabled={busy || !item.openedByMe}>Record decision</button></div>
+    <div className="action-row"><button type="submit" className="primary-button" disabled={busy || !item.openedByMe}>Record decision</button></div>
   </form>;
 }

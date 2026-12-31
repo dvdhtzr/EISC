@@ -58,10 +58,10 @@ internal static partial class Program
             await app.StartAsync();
 
             var host = new BrowserHost(app, directory, origin);
-            host._clients[""] = (CreateApiClient(new Uri(origin), server, null), null);
+            foreach (var id in secrets.Keys.Prepend(""))
+                host._clients[id] = (CreateApiClient(new Uri(origin), server, null), null);
             foreach (var (id, (secretPassword, secret)) in secrets)
             {
-                host._clients[id] = (CreateApiClient(new Uri(origin), server, null), null);
                 var challenge = await host.SendAsync(id, "/api/auth/password",
                     new { username = id.ToLowerInvariant(), password = secretPassword });
                 var session = await host.SendAsync(id, "/api/auth/mfa", new

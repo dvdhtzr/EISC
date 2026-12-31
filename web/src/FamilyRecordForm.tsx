@@ -97,7 +97,7 @@ export function FamilyRecordForm({ edit, today, busy, onSubmit, onCancel }: {
       {kind === 'insurance' && <p className="muted">
         This is for information. It changes nothing in billing.</p>}
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Save</button>
+        <button type="submit" className="primary-button" disabled={busy}>Save</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>

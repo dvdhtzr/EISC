@@ -57,7 +57,7 @@ public sealed partial class ScopedEventRepository
     private static void RequireEmergencyReference(string value)
     {
         if (!Regex.IsMatch(
-            value,@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z"))
+            value,@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z", RegexOptions.None, TimeSpan.FromSeconds(1)))
             throw new ArgumentException("Invalid emergency reference.");
     }
 

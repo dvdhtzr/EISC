@@ -219,9 +219,9 @@ function ProposalDecision({ proposal, current, busy, onDecide }: {
         onChange={event => setReason(event.target.value)} />
       <div className="action-row">
         {proposal.canDecide ? <>
-          <button className="primary-button" value="approved" disabled={busy}>Approve value</button>
-          <button className="secondary-button" value="declined" disabled={busy}>Decline</button>
-        </> : <button className="secondary-button" value="withdrawn" disabled={busy}>Withdraw proposal</button>}
+          <button type="submit" className="primary-button" value="approved" disabled={busy}>Approve value</button>
+          <button type="submit" className="secondary-button" value="declined" disabled={busy}>Decline</button>
+        </> : <button type="submit" className="secondary-button" value="withdrawn" disabled={busy}>Withdraw proposal</button>}
       </div>
     </form> : null}
     {!proposal.canDecide && <p className="muted">A supervisor who is another person must approve this.</p>}

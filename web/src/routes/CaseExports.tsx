@@ -175,7 +175,7 @@ function ExportWorkspace({ caseId, session, onSessionExpired }: {
           <p className="muted" id="export-recipient-help">
             The person or organization that will receive it. Do not enter the child&apos;s name.</p>
           <div className="action-row">
-            <button className="primary-button" disabled={busy || !purpose || !recipient.trim()}>Prepare export</button>
+            <button type="submit" className="primary-button" disabled={busy || !purpose || !recipient.trim()}>Prepare export</button>
           </div>
         </form>
       </Panel>

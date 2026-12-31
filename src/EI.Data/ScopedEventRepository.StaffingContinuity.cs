@@ -151,7 +151,7 @@ public sealed partial class ScopedEventRepository
                 requiresReview ? "delivery_source_review_required" : null,
                 null,null,dispositions);
 
-        var opened=!requiresReview &&
+        var opened = !requiresReview &&
             await db.Database.SqlQuery<bool>($"""
                 SELECT EXISTS (
                     SELECT 1 FROM staffing_action

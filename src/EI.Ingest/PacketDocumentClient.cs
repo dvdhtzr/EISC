@@ -51,7 +51,7 @@ public sealed partial class PacketDocumentClient
     private static void RequireId(string id)
     {
         if (!Regex.IsMatch(
-            id,@"\A[0-9a-f]{32}\z"))
+            id,@"\A[0-9a-f]{32}\z", RegexOptions.None, TimeSpan.FromSeconds(1)))
             throw new ArgumentException(
                 "A stable document identifier is required.");
     }
@@ -659,7 +659,7 @@ public sealed partial class PacketDocumentClient
         RequireId(reportDocumentId);
         RequireId(teamDocumentId);
         if (receiptKind is not ("transfer" or "return") ||
-            !Regex.IsMatch(externalReceiptHash, @"\A[0-9a-f]{64}\z"))
+            !Regex.IsMatch(externalReceiptHash, @"\A[0-9a-f]{64}\z", RegexOptions.None, TimeSpan.FromSeconds(1)))
             throw new ArgumentException("Invalid packet receipt.");
 
         var source=await SourceAsync(caseId,"mde_report",reportDocumentId,ct);

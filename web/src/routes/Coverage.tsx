@@ -163,7 +163,7 @@ export default function Coverage() {
             setLoading(false);
             setError('');
           }} />
-        <button className="primary-button" disabled={loading || reportPending || !input.trim()}>
+        <button type="submit" className="primary-button" disabled={loading || reportPending || !input.trim()}>
           Check coverage
         </button>
       </form>

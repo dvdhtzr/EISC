@@ -393,7 +393,7 @@ public sealed partial class ScopedEventRepository
                 ?? throw new InvalidOperationException("Offer detail missing.");
             var sourceCurrent=await StaffingSourceCurrentAsync(db,service.CaseId,offer.SourceEventId,now,ct);
             var response=active.GetValueOrDefault(revision,"historical");
-            var current=!history.RequiresReview && sourceCurrent &&
+            var current = !history.RequiresReview && sourceCurrent &&
                 response is "pending" or "selected";
             var match=sourceCurrent && !history.RequiresReview
                 ? StaffingOfferRules.Evaluate(need,review ? null : preference?.Preferences,

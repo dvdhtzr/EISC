@@ -11,7 +11,7 @@ if (args.Length == 1 &&
     {
         // Never print connection strings, credential values,
         // provider details or an operator terminal stack trace.
-        Console.Error.WriteLine(
+        await Console.Error.WriteLineAsync(
             "Local provisioning failed: "+
             exception.GetType().Name);
 

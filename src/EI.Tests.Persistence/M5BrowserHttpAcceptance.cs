@@ -367,7 +367,8 @@ internal static partial class Program
                     var assets =
                         System.Text.RegularExpressions.Regex.Matches(
                             index!,
-                            "(?:src|href)=\"(/assets/[^\"]+)\"");
+                            "(?:src|href)=\"(/assets/[^\"]+)\"",
+                            System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
 
                     Check(assets.Count>=2,
                         "Compiled JavaScript and CSS assets missing.");

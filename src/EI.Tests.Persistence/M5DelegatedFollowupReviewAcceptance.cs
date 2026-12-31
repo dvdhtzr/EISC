@@ -82,8 +82,9 @@ internal static partial class Program
             await Reject<InvalidOperationException>(()=>Close(current,Id()));
             await Denied("23514",()=>Review(current,Id(),1,rejected,Approve));
             var reviewId=Id();
-            Check(await Review(current,reviewId,1,verified,Approve)==reviewId &&
-                await Review(current,reviewId,1,verified,Approve)==reviewId,"Exact independent review replay failed.");
+            var reviewed=await Review(current,reviewId,1,verified,Approve);
+            var reviewReplay=await Review(current,reviewId,1,verified,Approve);
+            Check(reviewed==reviewId && reviewReplay==reviewId,"Exact independent review replay failed.");
             Check(Equals(taskBefore,await Scalar(admin,taskSql)) && Equals(linkBefore,await Scalar(admin,linkSql)),
                 "Independent review implicitly changed the task or original link.");
             Console.WriteLine("M5_R34D2C4A_REJECTED_HOLD_AND_REVIEW_REPLAY_PASS");
@@ -112,8 +113,9 @@ internal static partial class Program
             await Reject<InvalidOperationException>(()=>repo.ReconcileDelegatedPrimaryFollowupAsync(
                 primary,caseId,reportId,later.Event.Id,Id()));
             var reconciliationId=Id();
-            Check(await Review(later.Event.Id,reconciliationId,0,reconciled,Approve,true)==reconciliationId &&
-                await Review(later.Event.Id,reconciliationId,0,reconciled,Approve,true)==reconciliationId,
+            var reconciledId=await Review(later.Event.Id,reconciliationId,0,reconciled,Approve,true);
+            var reconciledReplay=await Review(later.Event.Id,reconciliationId,0,reconciled,Approve,true);
+            Check(reconciledId==reconciliationId && reconciledReplay==reconciliationId,
                 "Explicit historical reconciliation or replay failed.");
             var projection=(await repo.ReadCoordinatorCaseAsync(primary,caseId)).IntakeCompletion!.Single(x=>x.TaskId==task);
             using var delegated=JsonDocument.Parse(await repo.ReadDelegatedPrimaryFollowupAsync(primary,caseId,reportId));
