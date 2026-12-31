@@ -1,9 +1,36 @@
 # Family record
 
-`/cases/<case>/family` holds what EISC knows about the child and the family. It is the second of
-four parts of M20 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md), after
-[referrals](M20_REFERRALS.md). For now it covers the child's name. Address, caregivers and language
-follow in the third part.
+`/cases/<case>/family` holds what EISC knows about the child and the family: the name, the address,
+the caregivers and the language. It covers the second and third of four parts of M20 in the
+[design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md), after [referrals](M20_REFERRALS.md).
+
+## Address, caregivers and language
+
+The coordinator of the case records these alone. No document or approval is needed. Each entry says
+since when it is true and who told you. A supervisor of the case can read them.
+
+| Choice | Use it when | What happens |
+| --- | --- | --- |
+| **Record a change** | The family moved, or a phone number changed | A new entry. The earlier one stays in the history |
+| **Correct a mistake** | The entry was wrong from the start | The corrected entry counts instead. The wrong one stays in the history, marked as replaced |
+| **End the role** | Somebody is no longer a caregiver | The person leaves the list and stays in the history |
+
+An entry cannot start in the future, or before an earlier entry about the same subject. When
+somebody else changed the entry in the meantime, the save is refused, so nothing is overwritten.
+
+### A new address and the signed plan
+
+EISC compares the address on the day the latest plan was signed with the current one. If they
+differ, this page and the case page say so. The signed plan, its services and authorizations stay as
+they are. The notice ends when a plan is signed after the move, or when the family moves back.
+
+The notice asks for a decision by people: do the services still take place where the plan says?
+
+### Caregivers have no authority to sign
+
+A caregiver is somebody to call. Who may sign for the child is a separate record that a supervisor
+[records from a verified document](M19_DECISION_MAKERS.md). Adding, changing or ending a caregiver changes nothing
+there, and does not create a person who can sign.
 
 ## Correct a name
 
@@ -46,20 +73,26 @@ A referral that arrives under the old name still finds the child, so it does not
 - `child_name_correction` holds each proposal and `child_name_correction_review` each decision. They
   cannot be changed or emptied, and the web service cannot read or write them directly.
 - The web service still cannot change a person record. Only the approval function does.
+- `family_record` holds the entries about the address, caregivers and language. It cannot be changed
+  or emptied either.
 - Access is the same as for the documents of the case.
-- The reviewer export holds both tables as `name_correction` and `name_correction_review`.
+- The reviewer export holds the tables as `name_correction`, `name_correction_review` and
+  `family_record`.
 
 ## Limits
 
 - Only the name of the child can be corrected, not the birth date or the EI number.
+- Addresses are compared as text, without regard to capital letters. "Street" and "St" count as
+  different. Correct the entry if the notice is wrong.
+- The language and interpreter here do not fill in the evaluation plan, which records its own.
 - A case must be open. For a child who returns under a new name after the case was closed, the
   referral stays on hold.
 
 ## Upgrade
 
-Apply migrations up to `20270102100000_NameCorrections`, then rerun
+Apply migrations up to `20270103100000_FamilyRecord`, then rerun
 `deploy/sql/provision-runtime-role.sql`. `Update-EiscDatabase.ps1` does both. Rebuild the web app
 too.
 
-Acceptance: `M20_NAMES_PASS` (`--names-only`, also part of the native matrix) and one step of the
-[browser walkthrough](M16_INTERACTIVE_ACCEPTANCE.md).
+Acceptance: `M20_NAMES_PASS` (`--names-only`) and `M20_FAMILY_PASS` (`--family-only`), both also part
+of the native matrix, and two steps of the [browser walkthrough](M16_INTERACTIVE_ACCEPTANCE.md).

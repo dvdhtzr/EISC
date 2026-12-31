@@ -793,6 +793,79 @@ async function signedIn(run) {
     await admin.alert('Coordinator or supervisor access required.');
   });
 
+  await run.check('family: an address saved once, a move that flags the signed plan, and a caregiver', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const panel = title => page.locator('section.panel', { has: page.getByRole('heading', { level: 2, name: title, exact: true }) });
+    const plan = () => sql(`SELECT md5((SELECT jsonb_agg(to_jsonb(p) ORDER BY id,version) FROM plan p)::text
+      ||(SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM service s)::text)`);
+    const signed = plan(), authority = sql('SELECT count(*) FROM decision_authority_review');
+    const address = async (street, from) => {
+      await page.getByLabel('Street and number').fill(street);
+      await page.getByLabel('City', { exact: true }).fill('Brooklyn');
+      await page.getByLabel('ZIP code').fill('11201');
+      await page.getByLabel('True since').fill(from);
+      await page.getByLabel('Who told you, and how').fill('Parent, by phone');
+    };
+    await coordinator.go('/cases/DEMO-001/family');
+    await coordinator.button('Add address').click();
+    await address('1 Synthetic Street', '2026-01-01');
+    await coordinator.accessible('address form');
+    await page.route('**/api/workspace/cases/DEMO-001/family/records', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Save').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Save').click();
+    await coordinator.sees('Saved. Earlier entries stay in the history.');
+    assert.equal(sql('SELECT count(*) FROM family_record'), '1');
+    assert.equal(await page.locator('[data-plan-address]').count(), 0);
+
+    await page.getByRole('button', { name: 'Record a change of the address' }).click();
+    assert.equal(await page.getByLabel('Street and number').inputValue(), '');
+    await address('2 Synthetic Street', '2026-12-01');
+    await coordinator.button('Save').click();
+    await page.locator('[data-plan-address=different]').waitFor();
+    await panel('Address').getByText('2 Synthetic Street, Brooklyn, NY 11201').first().waitFor();
+
+    await coordinator.button('Add caregiver').click();
+    await page.getByLabel('Full name').fill('Blake Synthetic');
+    await page.getByLabel('Phone (optional)').fill('212-555-0100');
+    await page.getByLabel('Relationship to the child').selectOption('relative');
+    await page.getByLabel('Interpreter', { exact: true }).selectOption('needed');
+    await page.getByLabel('True since').fill('2026-12-01');
+    await page.getByLabel('Who told you, and how').fill('Parent, by phone');
+    await coordinator.accessible('caregiver form');
+    await coordinator.button('Save').click();
+    await panel('Caregivers').getByText('Blake Synthetic, Relative, 212-555-0100').first().waitFor();
+    await page.getByRole('button', { name: 'End the role of Blake Synthetic' }).click();
+    await page.getByLabel('Ended on').fill('2026-12-02');
+    await page.getByLabel('Who told you, and how').fill('Parent, by phone');
+    await coordinator.button('Save').click();
+    await coordinator.sees('No caregiver recorded.');
+    await panel('Caregivers').locator('summary').click();
+    await panel('Caregivers').getByText('Blake Synthetic is no longer a caregiver').waitFor();
+
+    await coordinator.button('Add language').click();
+    await page.getByLabel('Language spoken at home').fill('Spanish');
+    await page.getByLabel('True since').fill('2026-01-01');
+    await page.getByLabel('Who told you, and how').fill('Parent, by phone');
+    await coordinator.button('Save').click();
+    await panel('Language').getByText('Spanish').first().waitFor();
+    await coordinator.accessible('family record');
+    await coordinator.screenshot('coordinator-family');
+
+    // The case page says it too. The signed plan and the authority to sign are as before.
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    await page.getByText('The family moved after the plan was signed.').waitFor();
+    await coordinator.accessible('case with a new address');
+    assert.equal(plan(), signed);
+    assert.equal(sql('SELECT count(*) FROM decision_authority_review'), authority);
+    await supervisor.go('/cases/DEMO-001/family');
+    await review.getByText('2 Synthetic Street, Brooklyn, NY 11201').first().waitFor();
+    assert.equal(await review.getByRole('button', { name: /^(Record a change|Add )/ }).count(), 0);
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

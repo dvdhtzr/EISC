@@ -154,6 +154,9 @@ internal static class DocumentEndpoints
         app.MapGet(Case + "/family", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadFamilyAsync(identity, caseId, ct))));
 
+        app.MapPost(Case + "/family/records", (HttpContext http, string caseId, FamilyEntry body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordFamilyAsync(identity, caseId, body, ct))));
+
         app.MapPost(Case + "/family/names", (HttpContext http, string caseId, NameCorrection body) =>
             Run(http, true, (identity, ct) => Json(repository.ProposeNameAsync(identity, caseId, body, ct))));
 

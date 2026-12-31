@@ -15,6 +15,7 @@ import type { Session } from '../auth';
 import HealthFollowup from '../HealthFollowup';
 import FirstVisitTask from '../FirstVisitTask';
 import { readCase, readStaffing } from '../coordinator';
+import { planAddressText } from '../family';
 import type { CaseEvent, CaseSnapshot, CaseTask, StaffingService, MonthlyMonitoring } from '../coordinator';
 import { deadlineLabel, formatDeadline, humanize, taskLabel } from '../queue';
 import {
@@ -213,6 +214,11 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
           <>
             {savedMessage && <div className="notice" role="status">
               {savedMessage}
+            </div>}
+
+            {snapshot.planAddress === 'different' && <div className="notice" data-plan-address="different">
+              {planAddressText.different}{' '}
+              <Link to={`/cases/${encodeURIComponent(snapshot.caseId)}/family`}>See both addresses</Link>
             </div>}
 
             {snapshot.referralRouting && (

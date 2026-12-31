@@ -63,7 +63,8 @@ earlier case leads to a hold.
 ## Limits
 
 - An EI number is required. A referral without one waits outside EISC.
-- Addresses, caregivers and language follow in the third part of M20.
+- Addresses, caregivers and language are recorded after the admission, in the
+  [family record](M20_FAMILY_RECORD.md).
 
 ## Upgrade
 
