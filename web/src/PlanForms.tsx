@@ -42,7 +42,7 @@ export function PlanForm({ plan, earlier, busy, onSubmit, onCancel }: {
   const [documentId, setDocumentId] = useState(plan.documents.some(item => item.id === earlier?.document.id) ? earlier!.document.id : '');
   const [dates, setDates] = useState({ signedOn: earlier?.signedOn ?? '', effectiveFrom: earlier?.effectiveFrom ?? '', effectiveTo: earlier?.effectiveTo ?? '' });
   const [outcomes, setOutcomes] = useState((earlier?.outcomes ?? ['']).map((text, key) => ({ key, text })));
-  const [services, setServices] = useState(earlier ? earlier.services.map(fromService) : [emptyService(0)]);
+  const [services, setServices] = useState(earlier ? earlier.services.map((item, key) => fromService(item, key)) : [emptyService(0)]);
   const nextKey = (items: { key: number }[]) => Math.max(...items.map(item => item.key)) + 1;
   const change = (key: number, value: Partial<ServiceFields>) =>
     setServices(services.map(item => item.key === key ? { ...item, ...value } : item));
@@ -90,7 +90,7 @@ export function PlanForm({ plan, earlier, busy, onSubmit, onCancel }: {
       <div className="action-row">
         {services.length < 20 && <button type="button" className="secondary-button" disabled={busy}
           onClick={() => setServices([...services, emptyService(nextKey(services))])}>Add service</button>}
-        <button className="primary-button" disabled={busy}>Send for approval</button>
+        <button type="submit" className="primary-button" disabled={busy}>Send for approval</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -175,7 +175,7 @@ export function AuthorizationForm({ plan, busy, onSubmit, onCancel }: {
       <label htmlFor="late-units">Authorized units</label>
       <input id="late-units" type="number" required min={1} max={10000} value={fields.units} disabled={busy} onChange={set('units')} />
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Send for approval</button>
+        <button type="submit" className="primary-button" disabled={busy}>Send for approval</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>

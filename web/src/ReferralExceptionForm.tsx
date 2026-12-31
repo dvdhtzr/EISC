@@ -203,7 +203,7 @@ export default function ReferralExceptionForm({
           onChange={e=>setSourceText(e.target.value)}/></label>
         <label><input type="checkbox" checked={confirmed}
           onChange={e=>setConfirmed(e.target.checked)}/> I confirm this is an accurate reported fact.</label>
-        <button className="primary-button" disabled={busy || blocked || !confirmed || !sourceText.trim()}>Save exception source</button>
+        <button type="submit" className="primary-button" disabled={busy || blocked || !confirmed || !sourceText.trim()}>Save exception source</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>setEditor(null)}>Cancel</button>
       </form>}
       {editor==='report' && <form className="contact-form" onSubmit={submitReport} data-exception-report-form>
@@ -231,7 +231,7 @@ export default function ReferralExceptionForm({
         </select></label>
         <label><input type="checkbox" checked={confirmed}
           onChange={e=>setConfirmed(e.target.checked)}/> I confirm the report links the exact source evidence.</label>
-        <button className="primary-button" disabled={busy || blocked || !confirmed}>Save exception report</button>
+        <button type="submit" className="primary-button" disabled={busy || blocked || !confirmed}>Save exception report</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={()=>setEditor(null)}>Cancel</button>
       </form>}
     </>}

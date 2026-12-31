@@ -8,6 +8,23 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import lighthouse from 'lighthouse';
 
+async function removeProfile(path) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      await rm(path, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 250
+      });
+      break;
+    } catch (error) {
+      if (error?.code !== 'EBUSY' || attempt === 9) throw error;
+      await delay(250);
+    }
+  }
+}
+
 const server = http.createServer((_request, response) => {
   response.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
@@ -153,20 +170,7 @@ try {
   }
 
   if (profile) {
-    for (let attempt = 0; attempt < 10; attempt++) {
-      try {
-        await rm(profile, {
-          recursive: true,
-          force: true,
-          maxRetries: 5,
-          retryDelay: 250
-        });
-        break;
-      } catch (error) {
-        if (error?.code !== 'EBUSY' || attempt === 9) throw error;
-        await delay(250);
-      }
-    }
+    await removeProfile(profile);
   }
 
   await new Promise(resolve => server.close(resolve));

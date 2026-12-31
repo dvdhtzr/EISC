@@ -226,13 +226,13 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine(
+            await Console.Error.WriteLineAsync(
                 "Staffing review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(
+            await Console.Error.WriteLineAsync(
                 "Staffing review not confirmed: "+error.GetType().Name);
             return 1;
         }
@@ -291,7 +291,7 @@ internal static class Program
                 var receiptHash=Ask("Exact note digest established by receipt: ");
                 var signer=Ask("Actual signer account ID: ");
                 var time=Ask("Actual signing timestamp (ISO 8601 with explicit offset): ");
-                if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$"))
+                if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
                     throw new ArgumentException("Explicit source timestamp offset required.");
                 var signed=DateTimeOffset.Parse(time,System.Globalization.CultureInfo.InvariantCulture);
                 return new PaponeSigningDecision("verified",Ask("Finding: "),receiptHash,signer,signed,
@@ -304,12 +304,12 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Signing evidence review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Signing evidence review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Signing evidence review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Signing evidence review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -371,7 +371,7 @@ internal static class Program
                 var relationship=Ask("Relationship (parent, guardian, foster_caregiver, other_caregiver, authorized_representative, unknown): ");
                 static DateTimeOffset ParseSourceTime(string time)
                 {
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$"))
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
                         throw new ArgumentException("Explicit source timestamp offset required.");
                     return DateTimeOffset.Parse(time,System.Globalization.CultureInfo.InvariantCulture);
                 }
@@ -385,12 +385,12 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Authority review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Authority review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Authority review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Authority review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -456,12 +456,12 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Intake review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Intake review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Intake review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Intake review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -520,7 +520,7 @@ internal static class Program
             Console.WriteLine("Retain request ID: "+id);
             var original=Ask("Protected original evidence: ");
             var copy=Ask("New protected inspection copy: ");
-            var verified=false;
+            var notes=new List<string>();
             await client.ReviewStageEvidenceAsync(caseId,kind,serviceId,id,version,original,copy,(target,hash)=>
             {
                 Console.WriteLine(target);
@@ -528,31 +528,31 @@ internal static class Program
                 Console.WriteLine("Inspect the protected copy using an approved offline viewer. Confirm the child, the exact classification and the actual occurrence time from the document. Do not infer missing evidence. If a registration is already shown, VERIFY replaces it.");
                 static DateTimeOffset ParseSourceTime(string time)
                 {
-                    if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$"))
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(time,@"(?:Z|[+-][0-9]{2}:[0-9]{2})$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
                         throw new ArgumentException("Explicit source timestamp offset required.");
                     return DateTimeOffset.Parse(time,System.Globalization.CultureInfo.InvariantCulture);
                 }
                 var decision=Ask("Type VERIFY or REJECT: ");
                 if (decision=="REJECT") return new StageEvidenceDecision("rejected",Ask("Independent finding: "));
                 if (decision!="VERIFY") throw new OperationCanceledException();
-                verified=true;
+                notes.Add("Evidence ID for the coordinator: "+PacketDocumentClient.StageEvidenceId(id));
                 return new StageEvidenceDecision("verified",Ask("Independent finding (shown in the case history): "),
                     ParseSourceTime(Ask(firstVisit ? "Actual visit start (ISO 8601 with offset): " : "Actual occurrence time (ISO 8601 with offset): ")),
                     firstVisit ? ParseSourceTime(Ask("Actual visit end (ISO 8601 with offset): ")) : null);
             });
             Console.WriteLine("Independent evidence review recorded: "+id);
-            if (verified) Console.WriteLine("Evidence ID for the coordinator: "+PacketDocumentClient.StageEvidenceId(id));
+            foreach (var note in notes) Console.WriteLine(note);
             Console.WriteLine("No task or case closed. The assigned coordinator completes that separately.");
             return 0;
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Evidence review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Evidence review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Evidence review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Evidence review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -617,12 +617,12 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Exception review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Exception review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Exception review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Exception review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -696,12 +696,12 @@ internal static class Program
         }
         catch (PostgresException error)
         {
-            Console.Error.WriteLine("Identity review not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Identity review not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine("Identity review not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Identity review not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -727,12 +727,12 @@ internal static class Program
         }
         catch(PostgresException error)
         {
-            Console.Error.WriteLine("Coverage operation not confirmed. SQLSTATE: "+error.SqlState);
+            await Console.Error.WriteLineAsync("Coverage operation not confirmed. SQLSTATE: "+error.SqlState);
             return 1;
         }
         catch(Exception error)
         {
-            Console.Error.WriteLine("Coverage operation not confirmed: "+error.GetType().Name);
+            await Console.Error.WriteLineAsync("Coverage operation not confirmed: "+error.GetType().Name);
             return 1;
         }
     }
@@ -772,7 +772,7 @@ internal static class Program
             Console.IsInputRedirected ||
             Console.IsOutputRedirected)
         {
-            Console.Error.WriteLine(
+            await Console.Error.WriteLineAsync(
                 "An interactive offline operator session is required.");
 
             return 2;
@@ -1135,7 +1135,7 @@ internal static class Program
         {
             // Do not echo SQL parameters, patient details,
             // connection strings or database error details.
-            Console.Error.WriteLine(
+            await Console.Error.WriteLineAsync(
                 "Packet operation not confirmed. SQLSTATE: "+
                 error.SqlState);
 
@@ -1143,7 +1143,7 @@ internal static class Program
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(
+            await Console.Error.WriteLineAsync(
                 "Packet operation not confirmed: "+
                 error.GetType().Name);
 

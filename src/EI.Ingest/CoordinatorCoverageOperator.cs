@@ -57,18 +57,18 @@ public static class CoordinatorCoverageOperator
                 sources.Concat(tasks).Any(string.IsNullOrWhiteSpace) ||
                 sources.Distinct(StringComparer.Ordinal).Count()!=sources.Length ||
                 tasks.Distinct(StringComparer.Ordinal).Count()!=tasks.Length) return 2;
-            output.WriteLine(JsonSerializer.Serialize(new { caseId,id,expected,primary,target,mode,end,sources,tasks,reason }));
-            output.WriteLine("Records an immutable proposal ONLY. Does not change access, assignment, tasks or deadlines.");
+            await output.WriteLineAsync(JsonSerializer.Serialize(new { caseId,id,expected,primary,target,mode,end,sources,tasks,reason }));
+            await output.WriteLineAsync("Records an immutable proposal ONLY. Does not change access, assignment, tasks or deadlines.");
             if (Ask("Type RECORD PROPOSAL "+id+" to confirm: ")!="RECORD PROPOSAL "+id) return 2;
         }
         if (verb=="coverage-activate")
         {
-            output.WriteLine("Activates only selected temporary task coverage, not general case authority.");
+            await output.WriteLineAsync("Activates only selected temporary task coverage, not general case authority.");
             if (Ask("Type ACTIVATE COVERAGE "+id+" to confirm: ")!="ACTIVATE COVERAGE "+id) return 2;
         }
         if (verb=="coverage-reassign")
         {
-            output.WriteLine("Permanently transfers the exact current primary assignments and open tasks. Original deadlines and evidence remain unchanged.");
+            await output.WriteLineAsync("Permanently transfers the exact current primary assignments and open tasks. Original deadlines and evidence remain unchanged.");
             if (Ask("Type ACTIVATE REASSIGNMENT "+id+" to confirm: ")!="ACTIVATE REASSIGNMENT "+id) return 2;
         }
         await using var conn=new NpgsqlConnection(connectionString());
@@ -90,8 +90,8 @@ public static class CoordinatorCoverageOperator
             cmd.Parameters.AddWithValue("reason",reason);
         }
         var result=(string?)await cmd.ExecuteScalarAsync() ?? throw new InvalidOperationException("Missing proposal result.");
-        output.WriteLine(result);
-        output.WriteLine(verb=="coverage-activate" ? "Historical activation receipt; active access is separately revalidated." :
+        await output.WriteLineAsync(result);
+        await output.WriteLineAsync(verb=="coverage-activate" ? "Historical activation receipt; active access is separately revalidated." :
             verb=="coverage-reassign" ? "Historical permanent handover receipt; current authority is separately revalidated." :
             "Planning or historical receipt only; no current execution authority.");
         return 0;

@@ -50,7 +50,7 @@ export function OfferForm({ plan, busy, onSubmit, onCancel }: {
       <label htmlFor="offer-note">Days, times and limits (optional)</label>
       <textarea id="offer-note" rows={2} maxLength={500} value={fields.note} disabled={busy} onChange={set('note')} />
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Save offer</button>
+        <button type="submit" className="primary-button" disabled={busy}>Save offer</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -73,7 +73,7 @@ function OfferEndForm({ busy, onSubmit, onCancel }: { busy: boolean; onSubmit: (
     <label htmlFor="offer-end-note">What happened</label>
     <input id="offer-end-note" required minLength={3} maxLength={500} autoComplete="off" value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
     <div className="action-row">
-      <button className="primary-button" disabled={busy}>End offer</button>
+      <button type="submit" className="primary-button" disabled={busy}>End offer</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
     </div>
   </form>;

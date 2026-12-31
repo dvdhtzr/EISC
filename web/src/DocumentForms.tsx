@@ -106,7 +106,7 @@ export function StepForm({ request, step, today, busy, onSubmit, onCancel }: {
   const [occurredOn, setOccurredOn] = useState(step === 'withdrawn' ? today : '');
   const [reason, setReason] = useState('');
   const field = `${step}-${request.id}`;
-  const earliest = [request.requestedOn, ...request.steps.map(item => item.occurredOn)].sort().at(-1);
+  const earliest = [request.requestedOn, ...request.steps.map(item => item.occurredOn)].sort((a, b) => a.localeCompare(b)).at(-1);
 
   return <form className="operational-form" onSubmit={event => {
     event.preventDefault();
@@ -166,6 +166,6 @@ export function ReviewForm({ item, requests, busy, onSubmit }: {
     <label htmlFor={`finding-${item.id}`}>What you checked</label>
     <input id={`finding-${item.id}`} required minLength={10} maxLength={500} autoComplete="off" value={finding}
       disabled={disabled} onChange={event => setFinding(event.target.value)} />
-    <div className="action-row"><button className="primary-button" disabled={disabled}>Record decision</button></div>
+    <div className="action-row"><button type="submit" className="primary-button" disabled={disabled}>Record decision</button></div>
   </form>;
 }

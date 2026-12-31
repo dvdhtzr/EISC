@@ -171,7 +171,7 @@ function AccountsWorkspace({ session, onSessionExpired }: Context) {
           <TemporaryFields prefix="account" busy={busy} />
         </div>
         <div className="action-row">
-          <button className="primary-button" disabled={busy}>Create account</button>
+          <button type="submit" className="primary-button" disabled={busy}>Create account</button>
         </div>
       </form>
     </Panel>
@@ -298,7 +298,7 @@ function AccountRows({ account, own, busy, action, onOpen, onInvalid, run }: {
           <p className="muted">Kept permanently with your account ID. Do not enter document numbers.</p>
         </>}
         <div className="action-row">
-          <button className="primary-button" disabled={busy}>
+          <button type="submit" className="primary-button" disabled={busy}>
             Confirm: {actions.find(([key]) => key === action)![1].toLowerCase()}</button>
           <button type="button" className="secondary-button" disabled={busy}
             onClick={() => onOpen(null)}>Cancel</button>

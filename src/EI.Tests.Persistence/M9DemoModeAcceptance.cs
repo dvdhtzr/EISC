@@ -208,7 +208,7 @@ internal static partial class Program
             var csrf = session.Body.GetProperty("csrfToken").GetString()!;
 
             var foreign = await Send(HttpMethod.Post, "/api/auth/logout",
-                csrf: csrf, requestOrigin: "http://attacker.example");
+                csrf: csrf, requestOrigin: "https://attacker.example");
 
             Check(foreign.Status == HttpStatusCode.Forbidden,
                 "Demo Mode accepted a foreign Origin.");

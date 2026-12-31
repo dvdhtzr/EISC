@@ -133,7 +133,7 @@ export function EvidenceForm({ item, target, documents, signingSystems, document
     <input id="evidence-finding" required minLength={12} maxLength={500} autoComplete="off" value={finding}
       disabled={busy || !chosen?.openedByMe} onChange={event => setFinding(event.target.value)} />
     <div className="action-row">
-      <button className="primary-button" disabled={busy || !ready}>Record decision</button>
+      <button type="submit" className="primary-button" disabled={busy || !ready}>Record decision</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
     </div>
   </form>;

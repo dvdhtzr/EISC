@@ -31,7 +31,7 @@ export function NameForm({ record, busy, onSubmit, onCancel }: {
       <input id="name-reason" required minLength={10} maxLength={500} autoComplete="off" value={fields.reason} disabled={busy}
         onChange={set('reason')} />
       <div className="action-row">
-        <button className="primary-button" disabled={busy || name === record.childName}>Send for approval</button>
+        <button type="submit" className="primary-button" disabled={busy || name === record.childName}>Send for approval</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -61,6 +61,6 @@ export function NameDecisionForm({ item, busy, onSubmit }: {
     <label htmlFor={`finding-${item.id}`}>What you checked</label>
     <input id={`finding-${item.id}`} required minLength={10} maxLength={500} autoComplete="off" value={finding} disabled={disabled}
       onChange={event => setFinding(event.target.value)} />
-    <div className="action-row"><button className="primary-button" disabled={disabled}>Record decision</button></div>
+    <div className="action-row"><button type="submit" className="primary-button" disabled={disabled}>Record decision</button></div>
   </form>;
 }

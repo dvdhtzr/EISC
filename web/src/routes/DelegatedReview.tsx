@@ -121,7 +121,7 @@ function ReviewWorkspace({ initialCase }: { initialCase: string }) {
         <label htmlFor="review-case">Case identifier</label>
         <input id="review-case" value={input} disabled={locked} required maxLength={100}
           onChange={e => { clear(); setInput(e.target.value); }} />
-        <button className="primary-button" disabled={locked || loading || !input.trim()}>Find reports</button>
+        <button type="submit" className="primary-button" disabled={locked || loading || !input.trim()}>Find reports</button>
       </form>
       {error && <ErrorState message={error} />}
       {loading && <LoadingState message="Checking current primary authorization..." />}
@@ -247,7 +247,7 @@ function HandoffForm({ detail,session,onSaved,onPendingChange,onDenied,onSession
       <label htmlFor="handoff-finding">Review finding</label>
       <textarea id="handoff-finding" rows={3} required maxLength={4000}
         value={finding} onChange={e => setFinding(e.target.value)} />
-      <button className="primary-button" disabled={decision===' ' || !finding.trim()}>Record handoff</button>
+      <button type="submit" className="primary-button" disabled={decision===' ' || !finding.trim()}>Record handoff</button>
     </fieldset>
     {error && <p role="alert" className="error-message">{error}</p>}
     {pending && <button className="secondary-button" type="button" disabled={busy}

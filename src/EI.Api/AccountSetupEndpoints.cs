@@ -20,7 +20,7 @@ internal static class AccountSetupEndpoints
     private static async Task<IResult> RunAsync(
         SemaphoreSlim admission, Func<Task<IResult>> action)
     {
-        if (!admission.Wait(0))
+        if (!await admission.WaitAsync(0))
             return Results.StatusCode(429);
 
         try

@@ -131,7 +131,8 @@ SET authorization_id =
         WHEN 'SVC-SI-001' THEN 'AUTH-SI-001'
         WHEN 'SVC-SC-001' THEN 'AUTH-SC-001'
     END,
-    authorization_version = 1;
+    authorization_version = 1
+WHERE id IN ('SVC-SPCH-001','SVC-SI-001','SVC-SC-001');
 
 INSERT INTO consent
     (agency_id,id,case_id,service_id,purpose,

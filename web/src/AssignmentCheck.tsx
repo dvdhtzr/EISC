@@ -34,7 +34,7 @@ export function AssignmentCheckPanel({ record, check, busy, onSubmit }: {
       <label htmlFor="assignment-note">{outcome === 'problem' ? 'What is wrong' : 'Note (optional)'}</label>
       <input id="assignment-note" required={outcome === 'problem'} minLength={10} maxLength={500} autoComplete="off" value={note}
         disabled={busy} onChange={event => setNote(event.target.value)} />
-      <div className="action-row"><button className="primary-button" disabled={busy}>Record check</button></div>
+      <div className="action-row"><button type="submit" className="primary-button" disabled={busy}>Record check</button></div>
     </form>}
   </Panel>;
 }

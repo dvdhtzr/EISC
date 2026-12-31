@@ -67,8 +67,9 @@ internal static partial class Program
             {
                 File.AppendAllText(altered,"changed"); return approve;
             }));
-            Check(await client.ReviewReferralIdentityAsync(evidence,id,2,path,Copy(),(_,_)=>approve)==id &&
-                await client.ReviewReferralIdentityAsync(evidence,id,2,path,Copy(),(_,_)=>approve)==id,"Exact review replay failed.");
+            var reviewed=await client.ReviewReferralIdentityAsync(evidence,id,2,path,Copy(),(_,_)=>approve);
+            var reviewReplay=await client.ReviewReferralIdentityAsync(evidence,id,2,path,Copy(),(_,_)=>approve);
+            Check(reviewed==id && reviewReplay==id,"Exact review replay failed.");
             await Denied("23505",()=>client.ReviewReferralIdentityAsync(evidence,id,2,path,Copy(),(_,_)=>hold));
             await Denied("23514",()=>client.ReviewReferralIdentityAsync(evidence,Id(),2,path,Copy(),(_,_)=>approve));
             Check(await True(admin,$"""

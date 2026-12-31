@@ -68,7 +68,7 @@ export default function PolicyValueForm({ activity, current, today, busy, onSubm
       </fieldset>
       <p className="muted">Nothing changes until a supervisor who is another person approves it.</p>
       <div className="action-row">
-        <button className="primary-button" disabled={busy}>Send for approval</button>
+        <button type="submit" className="primary-button" disabled={busy}>Send for approval</button>
         <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>

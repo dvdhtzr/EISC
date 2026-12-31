@@ -17,6 +17,7 @@ const exchange = process.platform === 'win32'
 const output = process.platform === 'win32'
   ? join(tmpdir(), 'eisc-browser-evidence')
   : '/evidence/browser';
+const byName = (left, right) => left.localeCompare(right);
 const packetPhases = [
   'packet-pending',
   'packet-rejected',
@@ -746,7 +747,7 @@ async function run(phase, cfg) {
       'id', 'kind', 'blobId', 'previousId',
       'submittedBy', 'receivedAt', 'reviewerId',
       'reviewedAt', 'decision', 'reason', 'superseded'
-    ].sort();
+    ].sort(byName);
 
     assert.equal(
       new Set(documents.map(item => item.id)).size,
@@ -754,7 +755,7 @@ async function run(phase, cfg) {
     );
 
     for (const item of documents) {
-      assert.deepEqual(Object.keys(item).sort(), fields);
+      assert.deepEqual(Object.keys(item).sort(byName), fields);
       assert.match(item.id, /^[a-f0-9]{32}$/);
     }
 
@@ -4211,8 +4212,8 @@ async function run(phase, cfg) {
     assert.equal(inbox.reports[0].activity,'contact_attempt');
     assert.equal(inbox.reports[0].status,'awaiting_primary_review');
     assert.equal(inbox.nextCursor,null);
-    assert.deepEqual(Object.keys(inbox.reports[0]).sort(),
-      ['activity','occurredAt','reportId','status','taskId'].sort());
+    assert.deepEqual(Object.keys(inbox.reports[0]).sort(byName),
+      ['activity','occurredAt','reportId','status','taskId'].sort(byName));
     const reportId=inbox.reports[0].reportId;
     await button('Review report '+reportId).click();
     await visible(page.getByText('Synthetic interactive delegated attempt.',{exact:true}));
@@ -4281,9 +4282,9 @@ async function run(phase, cfg) {
     const read=await api(path);
     assert.deepEqual(read.cases.map(c=>c.caseId),['R34-AMBIG','R34-GOOD']);
     for (const c of read.cases) {
-      assert.deepEqual(Object.keys(c).sort(),['assignmentStatus','caseId','primaryId','referralDate','tasks'].sort());
-      for (const t of c.tasks) assert.deepEqual(Object.keys(t).sort(),
-        ['blocked','deadlineBasis','dueAt','kind','overdue','recordedOwnerId','serviceId','taskId'].sort());
+      assert.deepEqual(Object.keys(c).sort(byName),['assignmentStatus','caseId','primaryId','referralDate','tasks'].sort(byName));
+      for (const t of c.tasks) assert.deepEqual(Object.keys(t).sort(byName),
+        ['blocked','deadlineBasis','dueAt','kind','overdue','recordedOwnerId','serviceId','taskId'].sort(byName));
     }
     assert.equal(await page.getByRole('button',{name:/close task|assign coordinator/i}).count(),0);
     await screenshot('scoped-attention');

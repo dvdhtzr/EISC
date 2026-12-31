@@ -107,7 +107,7 @@ export default function DelegatedFollowupForm({ state, caseId, path, session, on
             <input id="primary-evidence-review" required maxLength={200} value={reviewId}
               onChange={e=>setReviewId(e.target.value)} />
           </>}
-          <button className="primary-button" disabled={!eventId.trim() || (reconcile && !reviewId.trim())}>
+          <button type="submit" className="primary-button" disabled={!eventId.trim() || (reconcile && !reviewId.trim())}>
             {reconcile?'Acknowledge reviewed correction':'Link primary follow-up evidence'}</button>
         </fieldset>
         {error && <p role="alert" className="error-message">{error}</p>}

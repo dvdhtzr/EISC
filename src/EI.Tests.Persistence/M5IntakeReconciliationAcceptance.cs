@@ -60,7 +60,9 @@ internal static partial class Program
             await Denied("23514",()=>Review(corrected,Id(),1,rejected,Approve));
             await Denied("23514",()=>Review(corrected,Id(),0,verified,Approve));
             var id=Id();
-            Check(await Review(corrected,id,1,verified,Approve)==id && await Review(corrected,id,1,verified,Approve)==id,
+            var reviewed=await Review(corrected,id,1,verified,Approve);
+            var reviewReplay=await Review(corrected,id,1,verified,Approve);
+            Check(reviewed==id && reviewReplay==id,
                 "Reconciliation replay failed.");
             await Denied("23505",()=>Review(corrected,id,1,verified,(_,_)=>("verified","Conflicting independent finding")));
             projection=(await repository.ReadCoordinatorCaseAsync(identity,caseId)).IntakeCompletion!.Single(x=>x.TaskId==task);

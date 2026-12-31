@@ -122,7 +122,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
         <input id="access-case" required maxLength={200} value={caseId}
           onChange={event => setCaseId(event.target.value)} />
         <div className="action-row">
-          <button className="primary-button" disabled={busy}>Open case</button>
+          <button type="submit" className="primary-button" disabled={busy}>Open case</button>
         </div>
       </form>
     </Panel>
