@@ -38,7 +38,8 @@ const attentionLabels: Record<string,string> = {
   plan_change_effective: 'Put the approved plan change in effect',
   plan_review_due: 'Book the review of the plan',
   plan_review_record: 'Record the outcome of the plan review',
-  consent_withdrawn: 'Follow up on the withdrawn consent'
+  consent_withdrawn: 'Follow up on the withdrawn consent',
+  supplemental_evaluation_due: 'Complete the supplemental evaluation'
 };
 
 const attentionPriority: Record<QueueAttention['priority'],string> = {
@@ -281,7 +282,7 @@ export default function Queue() {
                         </td>
                         <td>
                           <Link className="queue-action"
-                            to={item.kind.startsWith('plan_change_')
+                            to={item.kind.startsWith('plan_change_') || item.kind === 'supplemental_evaluation_due'
                               ? `/cases/${encodeURIComponent(item.caseId)}/changes`
                               : item.kind.startsWith('plan_review_') || item.kind === 'consent_withdrawn'
                                 ? `/cases/${encodeURIComponent(item.caseId)}/follow-up` : casePath(item.caseId)}

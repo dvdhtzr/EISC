@@ -37,6 +37,7 @@ export interface ChangeRequest {
   steps: ChangeStepRecord[];
   canEnterOfficial: boolean;
   official: OfficialChange | null;
+  supplemental: SupplementalEvaluation | null;
 }
 
 export interface PlannedService {
@@ -109,5 +110,31 @@ export interface OfficialChange {
   review: { decision: 'approved' | 'rejected'; finding: string; by: string; at: string } | null;
   effect: { planVersion: number; authorizationVersion: number; by: string; at: string } | null;
 }
+
+export type SupplementalEventKind = 'justification' | 'appointment' | 'completed';
+
+export interface SupplementalEvaluation {
+  status: 'requested' | 'authorized' | 'booked' | 'completed';
+  justificationReported: boolean;
+  justificationOn: string | null;
+  authorizedOn: string | null;
+  clockStarted: boolean;
+  dueOn: string | null;
+  appointmentOn: string | null;
+  completedOn: string | null;
+  events: { kind: SupplementalEventKind; occurredOn: string; detail: string; by: string; at: string }[];
+  canRecord: boolean;
+  canEnterAuthorization: boolean;
+  authorization: {
+    id: string; number: string; authorizedOn: string; status: 'pending' | 'approved' | 'rejected'; enteredBy: string; enteredAt: string;
+    document: ChangeDocument; canReview: boolean; review: { decision: 'approved' | 'rejected'; finding: string; by: string; at: string } | null;
+  } | null;
+}
+
+export const supplementalEvents: Record<SupplementalEventKind, { label: string; date: string; detail: string; done: string }> = {
+  justification: { label: 'Record that the justification was reported', date: 'Reported on', detail: 'Who reported it, and where it is', done: 'Justification reported' },
+  appointment: { label: 'Record the appointment', date: 'Appointment on', detail: 'Who evaluates, and where', done: 'Appointment' },
+  completed: { label: 'Record that the evaluation was done', date: 'Done on', detail: 'What happens next', done: 'Evaluation done' }
+};
 
 export interface BillingFlag { lineId: string; serviceDate: string; reason: 'after_effective_date'; requestId: string; at: string }

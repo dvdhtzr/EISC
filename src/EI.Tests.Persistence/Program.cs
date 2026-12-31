@@ -184,6 +184,7 @@ internal static partial class Program
             await VerifyM23ChangesAsync(admin, password);
             await VerifyM23OfficialChangeAsync(admin, password);
             await VerifyM23FollowUpAsync(admin, password);
+            await VerifyM23SupplementalAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -253,6 +254,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--packet-entry-only" }))
         {
             await VerifyM22PacketAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--supplemental-only" }))
+        {
+            await VerifyM23SupplementalAsync(admin, password);
             return;
         }
 
@@ -511,6 +518,7 @@ internal static partial class Program
         await VerifyM23ChangesAsync(admin, password);
         await VerifyM23OfficialChangeAsync(admin, password);
         await VerifyM23FollowUpAsync(admin, password);
+        await VerifyM23SupplementalAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,

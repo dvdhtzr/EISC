@@ -5,8 +5,9 @@ import { ApiError, browserRequest, downloadFile } from '../auth';
 import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
 import { OfficialForm, RequestForm, StepForm } from '../ChangeForms';
-import { actions, kinds, steps, waiting } from '../changes';
-import type { ChangeDocument, ChangeRequest, OfficialChange, PlanChanges } from '../changes';
+import { SupplementalAuthorizationForm, SupplementalEventForm } from '../SupplementalForms';
+import { actions, kinds, steps, supplementalEvents, waiting } from '../changes';
+import type { ChangeDocument, ChangeRequest, OfficialChange, PlanChanges, SupplementalEvaluation, SupplementalEventKind } from '../changes';
 import { originalName } from '../documents';
 import { OriginalDecisionForm } from '../OriginalDecisionForm';
 import { disciplines, places } from '../plan';
@@ -100,6 +101,13 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
         onReview={fields => save(`/requests/${request.id}/official/review`, fields, id => ({ id, ...fields }), fields.decision === 'approved'
           ? 'The official change is approved. It is put in effect on or after its date.' : 'The official change was rejected. The coordinator can enter it again.')}
         onEffect={() => save(`/requests/${request.id}/official/effect`, {}, () => ({}), 'The change is in effect. The plan has a new version.')} />
+      {request.supplemental && <Supplemental request={request} evaluation={request.supplemental} data={data} busy={busy} open={open} setOpen={setOpen}
+        openOriginal={openOriginal}
+        onEnter={content => save(`/requests/${request.id}/supplemental/authorization`, content, id => ({ id, ...content }),
+          'The authorization was entered. A supervisor compares it with the letter next.')}
+        onReview={fields => save(`/requests/${request.id}/supplemental/authorization/review`, fields, id => ({ id, ...fields }), fields.decision === 'approved'
+          ? 'The authorization is approved. The 30 days of the evaluation start from its date.' : 'The authorization was rejected. The coordinator can enter it again.')}
+        onEvent={content => save(`/requests/${request.id}/supplemental/events`, content, id => ({ id, ...content }), `${supplementalEvents[content.kind].done}: recorded.`)} />}
     </RequestPanel>)}
   </>;
 }
@@ -146,6 +154,51 @@ function Official({ request, data, busy, open, setOpen, openOriginal, onEnter, o
     {request.canEnterOfficial && open === key && <OfficialForm id={request.id} request={request} documents={data.documents} busy={busy}
       service={data.services.find(item => item.id === request.serviceId)} onSubmit={onEnter} />}
   </>;
+}
+
+function Supplemental({ request, evaluation, data, busy, open, setOpen, openOriginal, onEnter, onReview, onEvent }: {
+  request: ChangeRequest; evaluation: SupplementalEvaluation; data: PlanChanges; busy: boolean; open: string | null;
+  setOpen: (value: string | null) => void; openOriginal: (document: ChangeDocument) => void;
+  onEnter: Parameters<typeof SupplementalAuthorizationForm>[0]['onSubmit']; onReview: Parameters<typeof OriginalDecisionForm>[0]['onSubmit'];
+  onEvent: Parameters<typeof SupplementalEventForm>[0]['onSubmit'];
+}) {
+  const name = disciplines[request.discipline].toLowerCase();
+  const authorization = evaluation.authorization;
+  const done = new Set(evaluation.events.map(item => item.kind));
+  const next: SupplementalEventKind[] = !evaluation.canRecord ? [] : [
+    ...(done.has('justification') ? [] : ['justification' as const]),
+    ...(evaluation.clockStarted && !done.has('appointment') ? ['appointment' as const] : []),
+    ...(done.has('appointment') && !done.has('completed') ? ['completed' as const] : [])];
+  const earliest = (kind: SupplementalEventKind) =>
+    kind === 'appointment' ? evaluation.authorizedOn ?? request.askedOn : kind === 'completed' ? evaluation.appointmentOn ?? request.askedOn : request.askedOn;
+  return <div data-supplemental={request.id}>
+    <h3>Supplemental evaluation</h3>
+    <p>{evaluation.clockStarted
+      ? <><strong>Due {evaluation.dueOn}.</strong> Authorized on {evaluation.authorizedOn}; it is done within 30 days of that date.</>
+      : <><strong>No due date yet.</strong> The 30 days start only from the date of an approved authorization. The request, a prescription or a justification do not start them.</>}</p>
+    {evaluation.events.length > 0 && <ul>{evaluation.events.map(item => <li key={item.kind}>
+      <strong>{supplementalEvents[item.kind].done}</strong> on {item.occurredOn}: {item.detail}.<span className="muted"> Recorded by {item.by}.</span></li>)}</ul>}
+    {authorization && <div data-supplemental-authorization={authorization.id}>
+      <p>Authorization {authorization.number} of {authorization.authorizedOn}: {authorization.status === 'pending' ? 'waiting for a supervisor' : authorization.status}.
+        {' '}Entered by {authorization.enteredBy}.</p>
+      <div className="action-row"><button type="button" className="secondary-button" disabled={busy}
+        aria-label={`Open original of ${authorization.document.label}`} onClick={() => openOriginal(authorization.document)}>
+        Open original of {authorization.document.label}</button></div>
+      {authorization.review && <p>{authorization.review.decision === 'approved' ? 'Approved' : 'Rejected'} by {authorization.review.by}: {authorization.review.finding}</p>}
+      {authorization.canReview && <OriginalDecisionForm id={authorization.id} busy={busy} opened={authorization.document.openedByMe}
+        approve="Approve: the letter authorizes this evaluation on that date" reject="Reject: something differs" onSubmit={onReview} />}
+    </div>}
+    {evaluation.canEnterAuthorization && <div className="action-row"><button type="button" className="secondary-button"
+      aria-expanded={open === `supplemental:${request.id}`} onClick={() => setOpen(open === `supplemental:${request.id}` ? null : `supplemental:${request.id}`)}>
+      Enter the authorization: {name}</button></div>}
+    {evaluation.canEnterAuthorization && open === `supplemental:${request.id}` &&
+      <SupplementalAuthorizationForm request={request} documents={data.documents} today={data.today} busy={busy} onSubmit={onEnter} />}
+    {next.length > 0 && <div className="action-row">{next.map(kind => <button key={kind} type="button" className="secondary-button"
+      aria-expanded={open === `${kind}:${request.id}`} onClick={() => setOpen(open === `${kind}:${request.id}` ? null : `${kind}:${request.id}`)}>
+      {supplementalEvents[kind].label}: {name}</button>)}</div>}
+    {next.map(kind => open === `${kind}:${request.id}` && <SupplementalEventForm key={kind} request={request} kind={kind} earliest={earliest(kind)}
+      today={data.today} busy={busy} onSubmit={onEvent} />)}
+  </div>;
 }
 
 function OfficialSummary({ request, official, busy, openOriginal }: {
