@@ -301,6 +301,22 @@ try {
   await plan.getByLabel('What you checked').fill('Outcomes, services and dates match the original');
   await still(supervisor, 'family-plan', plan);
 
+  const read = { id: '1'.repeat(32), filedAt: '2026-10-20T14:00:00Z', status: 'verified', replaced: false, verifiedBy: 'DEMO-REVIEWER', reviewerCurrent: true };
+  const nothing = { restricted: false, versions: [] };
+  await v.route('**/api/workspace/cases/DEMO-001/findings', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, reviews: true, candidates: [], access: nothing, familyChoice: nothing,
+    team: { restricted: false, versions: [{ ...read, id: '2'.repeat(32), canRecord: false, record: {
+      disciplines: ['speech'], members: [{ accountId: 'DEMO-EVALUATOR', discipline: 'speech', qualification: 'Team plan, page 1' }],
+      finding: 'The plan names one evaluator for speech', by: 'DEMO-REVIEWER', at: '2026-10-21T15:00:00Z', current: true } }] },
+    report: { restricted: false, versions: [{ ...read, canRecord: true, record: { domains: [], sources: [], conclusion: null } }] }
+  } }), { times: 1 });
+  await supervisor.go('/cases/DEMO-001/findings');
+  const conclusion = v.locator('[data-finding=conclusion]');
+  await conclusion.getByLabel('What did the team conclude?').selectOption('eligible');
+  await conclusion.getByLabel('Does the report support it?').selectOption('verified');
+  await conclusion.getByLabel('What you checked').fill('All members signed the conclusion on page 6');
+  await still(supervisor, 'findings', conclusion);
+
   await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
     services: [], documents: [], entries: [], consents: [{

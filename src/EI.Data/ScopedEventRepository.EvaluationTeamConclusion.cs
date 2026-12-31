@@ -6,7 +6,7 @@ namespace EI.Data;
 public sealed partial class ScopedEventRepository
 {
     private sealed record EvaluationConclusion(
-        string Disposition, string Finding, string ReportDocumentId,
+        string? Outcome, string Disposition, string Finding, string ReportDocumentId,
         string TeamDocumentId, string ReportHash, string ReviewerId,
         DateTimeOffset KnownAt);
 
@@ -16,7 +16,7 @@ public sealed partial class ScopedEventRepository
     {
         var json = await db.Database.SqlQuery<string>($"""
             SELECT jsonb_build_object(
-                'Disposition',c.disposition,'Finding',c.finding,
+                'Outcome',c.outcome,'Disposition',c.disposition,'Finding',c.finding,
                 'ReportDocumentId',c.report_document_id,'TeamDocumentId',c.team_document_id,
                 'ReportHash',c.report_hash,'ReviewerId',c.reviewer_id,
                 'KnownAt',c.created_at)::text AS "Value"

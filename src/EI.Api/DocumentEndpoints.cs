@@ -156,6 +156,19 @@ internal static class DocumentEndpoints
             Run(http, true, (identity, ct) => Json(repository.RequirePacketDocumentAsync(identity, caseId, body, ct)),
                 ToolPurpose.Evaluation));
 
+        void MapFinding<T>(string path) where T : class, IEvaluationFinding =>
+            app.MapPost(Case + "/findings/" + path, (HttpContext http, string caseId, T body) =>
+                Run(http, true, (identity, ct) => Json(repository.RecordFindingAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+
+        app.MapGet(Case + "/findings", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadFindingsAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
+        MapFinding<TeamFinding>("team");
+        MapFinding<AccessFinding>("access");
+        MapFinding<FamilyChoiceFinding>("family-choice");
+        MapFinding<DomainFindings>("domains");
+        MapFinding<SourceFindings>("sources");
+        MapFinding<ConclusionFinding>("conclusion");
+
         app.MapGet(Case + "/evidence", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadEvidenceAsync(identity, caseId, ct))));
 

@@ -133,6 +133,7 @@ internal static class BrowserApplicationHost
             "/cases/{caseId}/coordinator",
             "/cases/{caseId}/documents",
             "/cases/{caseId}/packet",
+            "/cases/{caseId}/findings",
             "/cases/{caseId}/evidence",
             "/cases/{caseId}/family",
             "/cases/{caseId}/plan",

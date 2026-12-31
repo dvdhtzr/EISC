@@ -51,7 +51,7 @@ The consent documents are the evaluation, telehealth and screening consents and 
   [Documents](M19_DOCUMENTS.md) page, or on another case, is refused here.
 - A health assessment that was verified on the [Evidence](M19_EVIDENCE.md) page counts, and cannot be
   filed here again.
-- The team, the findings and the conclusion still need the offline commands. They are part 2.
+- What a verified document shows is recorded on the [Team and findings](M22_FINDINGS.md) page.
 
 ## Records and security
 
@@ -63,7 +63,7 @@ takes the rules from the offline functions, so both ways in share them.
 
 ## Upgrade
 
-Apply migrations up to `20270109100000_PacketEntry`, then rerun `deploy/sql/provision-runtime-role.sql`.
+Apply migrations up to `20270110090000_CoordinatorPacket`, then rerun `deploy/sql/provision-runtime-role.sql`.
 `Update-EiscDatabase.ps1` does both. Rebuild the web app too.
 
 Acceptance: `M22_PACKET_PASS` (`--packet-entry-only`, also part of the native matrix) and one step of the

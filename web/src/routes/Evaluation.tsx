@@ -81,6 +81,7 @@ interface EvaluationData {
   }[];
   evaluationSourceEvidenceReady: boolean;
   evaluationTeamConclusion: null | {
+    outcome: 'eligible' | 'not_eligible' | 'not_decided' | null;
     disposition: 'verified' | 'insufficient' | 'conflicting' | 'not_concluded';
     finding: string;
     reportDocumentId: string;
@@ -239,6 +240,7 @@ function EvaluationPanel({ caseId, context }: { caseId: string; context: Workspa
     <div className="action-row">
       <button type="button" className="secondary-button" onClick={() => setRetry(v => v + 1)}>Refresh</button>
       <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/packet`}>Evaluation packet</Link>
+      <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/findings`}>Team and findings</Link>
     </div>
     {error && <p className="error-message" role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading evaluation...</p>}
@@ -439,7 +441,9 @@ function EvaluationDetails({ data, context }: {
       {!data.evaluationTeamConclusion &&
         <p role="alert">No current human team conclusion is recorded.</p>}
       {data.evaluationTeamConclusion && <>
-        <p role="status"><strong>{data.evaluationTeamConclusion.disposition.replace(/_/g, ' ')}</strong></p>
+        <p role="status"><strong>{data.evaluationTeamConclusion.outcome
+          ? `Team conclusion: ${data.evaluationTeamConclusion.outcome.replace(/_/g, ' ')}. Evidence: ` : ''}
+          {data.evaluationTeamConclusion.disposition.replace(/_/g, ' ')}</strong></p>
         <p>{data.evaluationTeamConclusion.finding}</p>
         <details><summary>Conclusion provenance</summary>
           <p>Current report: {data.evaluationTeamConclusion.reportDocumentId}</p>

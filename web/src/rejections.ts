@@ -72,6 +72,12 @@ const reasons: Record<string, string> = {
   packet_requirement_changed: 'Someone else decided this in the meantime. Reload the page to see it.',
   packet_checklist_unverified: 'The submission checklist changed or is not verified. A supervisor must verify the current one first.',
   packet_checklist_unopened: 'Open the submission checklist first, then decide.',
+  finding_recorded: 'This is already recorded with other content. A change needs a new version of the document.',
+  finding_member_ineligible: 'A member of the team lost access to the case or is not verified. Reload the page, then choose again.',
+  finding_team_incomplete: 'Choose the disciplines that the plan requires, and at least one evaluator with a qualification for each.',
+  finding_team_missing: 'The evaluation team changed or is not recorded. Reload the page, then record the team first.',
+  finding_access_incomplete: 'The answers do not fit together. Without an interpreter, the family and the evaluation need the same language.',
+  finding_document_changed: 'A newer version was filed, or the team changed. Reload the page.',
   evidence_changed: 'The case or the evidence changed since you opened this review. Open the review again, then decide.',
   evidence_unavailable:
     'This can no longer be reviewed. The case may be closed, the task may have changed, or a newer version of the note exists.',
