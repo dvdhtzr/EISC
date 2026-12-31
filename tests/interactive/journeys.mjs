@@ -1473,6 +1473,75 @@ async function signedIn(run) {
     await evaluator.screenshot('evaluator-visits');
   });
 
+  await run.check('submission and delivery: four events, and each version reaches the parent on its own', async () => {
+    const { page } = coordinator;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+    const version = number => page.locator(`[data-report-version="${number}"]`);
+    const open = page.locator('[data-open-deliveries]');
+    const step = async (number, action, reference, note = '') => {
+      await version(number).getByRole('button', { name: `${action}: report version ${number}` }).click();
+      await version(number).getByLabel('Date').fill(today);
+      await version(number).getByLabel(/^Reference/).fill(reference);
+      if (note) await version(number).getByLabel(/^(What has to change|Note)/).fill(note);
+      await version(number).getByRole('button', { name: action, exact: true }).click();
+    };
+    const deliver = async number => {
+      await version(number).getByRole('button', { name: `Record sending: report version ${number}` }).click();
+      await version(number).getByLabel('Sent on').fill(today);
+      await version(number).getByLabel('How').selectOption('mail');
+      await version(number).getByLabel('Parent or caregiver').fill('Avery Synthetic');
+      await version(number).getByLabel('What was sent').fill('The evaluation report and its summary');
+      await coordinator.accessible('delivery form');
+      await coordinator.button('Record that it was sent').click();
+      await coordinator.sees('The delivery was recorded.');
+      await version(number).getByRole('button', { name: `Record the receipt: report version ${number}` }).click();
+      await version(number).getByLabel('Received on').fill(today);
+      await version(number).getByLabel('How you know they received it').fill('The parent confirmed by phone');
+      await coordinator.button('Record that it was received').click();
+      await coordinator.sees('The receipt was recorded.');
+    };
+    const authorizations = sql('SELECT count(*) FROM "authorization"');
+
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Report submission', exact: true }).click();
+    await open.getByText('2 verified versions have not reached the parent yet.').waitFor();
+    await coordinator.accessible('submission of two versions');
+
+    // EI-05: the receipt of version 1 does not close the delivery of version 2.
+    await deliver(1);
+    await open.getByText('1 verified version has not reached the parent yet.').waitFor();
+    await version(2).getByText(/^Open:/).waitFor();
+
+    // The answer to the first save is lost. The submission is recorded once.
+    await version(2).getByRole('button', { name: 'Record the submission: report version 2' }).click();
+    await version(2).getByLabel('Date').fill(today);
+    await version(2).getByLabel(/^Reference/).fill('EIO-SYN-1');
+    await page.route(`**/api/workspace/cases/${caseId}/submission/events`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the submission').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the submission').click();
+    await coordinator.sees('Submitted: recorded.');
+    assert.equal(sql('SELECT count(*) FROM evaluation_submission_event'), '1');
+    await step(2, 'Record the acceptance', 'EIO-SYN-2');
+    await coordinator.sees('Accepted: recorded.');
+    await step(2, 'Record the distribution', 'EIO-SYN-3');
+    await coordinator.sees('Distributed: recorded.');
+    await deliver(2);
+    await open.getByText('Every verified version reached the parent.').waitFor();
+    assert.equal(sql('SELECT count(*) FROM "authorization"'), authorizations);
+    await coordinator.accessible('submission and delivery');
+    await coordinator.screenshot('coordinator-submission');
+
+    await supervisor.go(`${root}/submission`);
+    await supervisor.page.locator('[data-report-version="2"]').getByText('Distributed', { exact: true }).waitFor();
+    assert.equal(await supervisor.page.locator('form').count(), 0);
+    await supervisor.accessible('submission of the supervisor');
+  });
+
   await run.check('facts before a call: verified, reported and limits', async () => {
     const { page } = coordinator;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`);
@@ -1521,8 +1590,8 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/evidence', '/policy-values']],
-      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
     await Promise.all(pages.map(async ([person, paths]) => {

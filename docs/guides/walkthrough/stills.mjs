@@ -329,6 +329,18 @@ try {
   await coordinator.go('/cases/DEMO-001/visits');
   await still(coordinator, 'visits', c.locator('section.panel').first());
 
+  const recorded = (event, occurredOn, reference) => ({ event, occurredOn, reference, note: null, by: 'OSC-001', at: `${occurredOn}T15:00:00Z` });
+  await c.route('**/api/workspace/cases/DEMO-001/submission', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, records: true, openDeliveries: 1,
+    reports: [{ documentId: '2'.repeat(32), filedAt: '2026-10-22T14:00:00Z', status: 'verified', current: true, ready: true, next: [],
+      events: [recorded('submitted', '2026-10-23', 'EIO-2026-0412'), recorded('accepted', '2026-10-27', 'EIO-2026-0412'),
+        recorded('distributed', '2026-10-28', 'EIO-2026-0412')],
+      delivery: { sent: { occurredOn: '2026-10-28', method: 'mail', recipient: 'Avery Example', note: 'The report and its summary',
+        by: 'OSC-001', at: '2026-10-28T15:00:00Z' } }, deliveryOpen: true }]
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/submission');
+  await still(coordinator, 'submission', c.locator('section.panel').first());
+
   await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
     services: [], documents: [], entries: [], consents: [{

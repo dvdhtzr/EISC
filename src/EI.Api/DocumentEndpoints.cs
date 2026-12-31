@@ -172,6 +172,14 @@ internal static class DocumentEndpoints
         app.MapPost(Case + "/visits/{visitId}/complete", (HttpContext http, string caseId, string visitId, VisitCompletion body) =>
             Run(http, true, (identity, ct) => Json(repository.CompleteVisitAsync(identity, caseId, visitId, body, ct)), ToolPurpose.Evaluation));
 
+        // From submission to the parent. Whoever files the packet records it, and a supervisor reads it.
+        app.MapGet(Case + "/submission", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadSubmissionAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/submission/events", (HttpContext http, string caseId, SubmissionEvent body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordSubmissionEventAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/submission/delivery", (HttpContext http, string caseId, ReportDelivery body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordReportDeliveryAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+
         app.MapGet(Case + "/findings", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadFindingsAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
         MapFinding<TeamFinding>("team");
