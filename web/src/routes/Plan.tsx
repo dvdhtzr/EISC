@@ -6,6 +6,7 @@ import { useCaseSaves } from '../caseSaves';
 import { originalName } from '../documents';
 import { describeService, disciplines, planStatus } from '../plan';
 import type { CasePlan, PlanEntry } from '../plan';
+import { EarlyOffers, OfferForm } from '../EarlyOffers';
 import { OriginalDecisionForm } from '../OriginalDecisionForm';
 import { AuthorizationForm, PlanForm } from '../PlanForms';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
@@ -28,10 +29,14 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const [data, setData] = useState<CasePlan | null>(null);
   const [entering, setEntering] = useState(false);
   const [authorizing, setAuthorizing] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const [ending, setEnding] = useState('');
   const { busy, error, notice, setError, clear, run, save } = useCaseSaves<CasePlan>(root, session, onSessionExpired, saved => {
     setData(saved);
     setEntering(false);
     setAuthorizing(false);
+    setOffering(false);
+    setEnding('');
   });
 
   const load = useCallback(async () => {
@@ -66,6 +71,8 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       actions={<div className="action-row">
         {data.canEnter && !entering &&
           <button className="primary-button" disabled={busy} onClick={() => { clear(); setEntering(true); }}>Enter the signed plan</button>}
+        {data.canOffer && !offering &&
+          <button className="secondary-button" disabled={busy} onClick={() => { clear(); setOffering(true); }}>Record an offer</button>}
         {canAuthorize && !authorizing &&
           <button className="primary-button" disabled={busy} onClick={() => { clear(); setAuthorizing(true); }}>Add an authorization</button>}
         <Link className="secondary-button" to={`${pages}/documents`}>Documents</Link>
@@ -81,6 +88,9 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
 
     {authorizing && canAuthorize && <AuthorizationForm plan={data} busy={busy} onCancel={() => setAuthorizing(false)}
       onSubmit={fields => save('/plan/authorizations', fields, id => ({ id, ...fields }), 'The authorization was sent. It counts when a supervisor approves it.')} />}
+
+    {offering && data.canOffer && <OfferForm plan={data} busy={busy} onCancel={() => setOffering(false)}
+      onSubmit={fields => save('/plan/offers', fields, id => ({ id, ...fields }), 'The offer was saved. It approves no visits.')} />}
 
     {(data.waiting.length > 0 || data.authorizations.length > 0) && <Panel title="Authorizations after the plan">
       {data.waiting.length > 0 && <p>No authorization yet: {data.waiting.map(item => disciplines[item.discipline].toLowerCase()).join(', ')}.
@@ -128,5 +138,9 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
             ? 'The plan is approved. Its accepted services are on the case.' : 'The plan was rejected. The coordinator can enter it again.')} />}
       </article>)}
     </Panel>}
+
+    {data.hasAccess && (!data.hasPlan || data.offers.length > 0) && <EarlyOffers plan={data} busy={busy} ending={ending}
+      onEnding={id => { clear(); setEnding(id); }}
+      onEnd={(offerId, fields) => save(`/plan/offers/${offerId}/ends`, fields, id => ({ id, ...fields }), 'The offer was ended. It stays in the history.')} />}
   </>;
 }

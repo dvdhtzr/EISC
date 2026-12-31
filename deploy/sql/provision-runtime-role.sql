@@ -542,6 +542,12 @@ GRANT EXECUTE ON FUNCTION eisc_consent_entry_read(text,text),
     eisc_authorization_entry_decide(text,text,text,text,text,text)
 TO eisc_runtime;
 
+-- M21: what a therapist or agency offered before the plan.
+REVOKE ALL ON early_offer,early_offer_end FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_early_offer_add(text,text,text,text,text,integer,integer,text,date,text,text),
+    eisc_early_offer_finish(text,text,text,text,text,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

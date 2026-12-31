@@ -173,6 +173,12 @@ internal static class DocumentEndpoints
             (HttpContext http, string caseId, string entryId, PlanDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecidePlanAsync(identity, caseId, entryId, body, ct))));
 
+        app.MapPost(Case + "/plan/offers", (HttpContext http, string caseId, EarlyOffer body) =>
+            Run(http, true, (identity, ct) => Json(repository.EnterEarlyOfferAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/plan/offers/{offerId}/ends", (HttpContext http, string caseId, string offerId, EarlyOfferEnd body) =>
+            Run(http, true, (identity, ct) => Json(repository.EndEarlyOfferAsync(identity, caseId, offerId, body, ct))));
+
         app.MapPost(Case + "/plan/authorizations", (HttpContext http, string caseId, LateAuthorization body) =>
             Run(http, true, (identity, ct) => Json(repository.EnterAuthorizationAsync(identity, caseId, body, ct))));
 

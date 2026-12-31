@@ -972,6 +972,31 @@ async function signedIn(run) {
     await admin.button('Grant access', evidence).click();
     await admin.sees('Access granted to DEMO-REVIEWER.');
 
+    // Before the plan, an offer of two weekly visits approves nothing and starts nothing (guide case EI-06).
+    await coordinator.go(`${root}/plan`);
+    await coordinator.button('Record an offer').click();
+    await page.getByLabel('Who offers').fill('Synthetic Speech Agency');
+    await page.getByLabel('Service', { exact: true }).selectOption('speech');
+    await page.getByLabel('Visits a week offered').fill('2');
+    await page.getByLabel('Offered on').fill('2026-10-05');
+    await page.getByLabel('Who told you, and how').fill('Agency, by phone');
+    await page.getByLabel('Days, times and limits (optional)').fill('Tuesday and Thursday mornings');
+    await coordinator.accessible('offer form');
+    await page.route(`**/api/workspace/cases/${caseId}/plan/offers`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Save offer').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Save offer').click();
+    await coordinator.sees('The offer was saved. It approves no visits.');
+    assert.equal(sql('SELECT count(*) FROM early_offer'), '1');
+    assert.equal(services(), '');
+    await page.getByText('Approved visits: none. Services started: none.').waitFor();
+    await page.getByText('Reported, not verified').waitFor();
+    await coordinator.accessible('offers before the plan');
+    await coordinator.screenshot('coordinator-offer');
+
     await fileVerified(root, 'family_plan', 'Synthetic signed plan');
 
     await coordinator.go(`${root}/coordinator`);
@@ -1022,6 +1047,16 @@ async function signedIn(run) {
     await coordinator.go(`${root}/plan`);
     await page.getByRole('cell', { name: 'Declined' }).waitFor();
     assert.equal(await coordinator.button('Enter the signed plan').count(), 0);
+    // The offer is history now. It did not become a service.
+    await page.getByText('these offers are not part of it').waitFor();
+    assert.equal(await coordinator.button('Record an offer').count(), 0);
+    await page.getByRole('button', { name: /^End offer of Synthetic Speech Agency/ }).click();
+    await page.getByLabel('Why it no longer stands').selectOption('withdrawn');
+    await page.getByLabel('What happened').fill('The therapist has no time left');
+    await coordinator.accessible('end of an offer');
+    await coordinator.button('End offer').click();
+    await coordinator.sees('The offer was ended.');
+    assert.equal(services(), 'speech 2x weekly 30 home SYN-SPEECH-1');
   });
 
   await run.check('consent: signed, refused and withdrawn answers, each saved once', async () => {

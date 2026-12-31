@@ -257,7 +257,7 @@ try {
   // The demo case has its plan already, so the page gets the answer of a new case.
   await v.route('**/api/workspace/cases/DEMO-001/plan', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true,
-    hasPlan: false, canEnter: false, documents: [], waiting: [], authorizationDocuments: [], authorizations: [], entries: [{
+    hasPlan: false, canEnter: false, documents: [], waiting: [], authorizationDocuments: [], authorizations: [], canOffer: false, offers: [], entries: [{
       id: '1'.repeat(32), status: 'pending', signedOn: '2026-10-12', effectiveFrom: '2026-10-12', effectiveTo: null,
       outcomes: ['Maya asks for a snack by pointing or with a word'], enteredBy: 'OSC-001', enteredAt: '2026-10-26T13:00:00Z', canReview: true, review: null,
       document: { id: '2'.repeat(32), label: 'Signed plan', mediaType: 'application/pdf', openedByMe: true },

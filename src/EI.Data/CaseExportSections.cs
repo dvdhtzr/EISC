@@ -65,6 +65,8 @@ public static class CaseExportSections
             ["authorization_entry_review"] = "authorization_entry_review",
             ["consent_entry"] = "consent_entry",
             ["consent_entry_review"] = "consent_entry_review",
+            ["early_offer"] = "early_offer",
+            ["early_offer_end"] = "early_offer_end",
             ["plan_entry"] = "plan_entry",
             ["plan_entry_review"] = "plan_entry_review",
             ["plan_amendment"] = "ifsp_amendment",
