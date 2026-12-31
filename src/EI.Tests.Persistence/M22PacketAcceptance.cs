@@ -16,7 +16,7 @@ internal static partial class Program
     private static async Task VerifyM22PacketAsync(NpgsqlConnection admin, string password)
     {
         const string evaluator = "M22-PACK-EVAL", other = "M22-PACK-OTHER", reviewer = "M22-PACK-REVIEW", second = "M22-PACK-SECOND",
-            twin = "M22-PACK-TWIN", administrator = "M22-PACK-ADMIN", coordinator = "M22-PACK-COORD", caseId = "M22-PACK-CASE",
+            twin = "M22-PACK-TWIN", administrator = "M22-PACK-ADMIN", coordinator = "M22-PACK-COORD", formerCoordinator = "M22-PACK-FORMER", caseId = "M22-PACK-CASE",
             offlineCase = "M22-PACK-OFFLINE";
         string login = "eisc_m22_filer_" + Guid.NewGuid().ToString("N")[..12], reviewLogin = "eisc_m22_review_" + Guid.NewGuid().ToString("N")[..12];
         string root = $"/api/workspace/cases/{caseId}/packet", documents = root + "/documents", requirements = root + "/requirements",
@@ -30,7 +30,7 @@ internal static partial class Program
         {
             await using var host = await BrowserHost.StartAsync(password,
                 [(evaluator, "evaluator"), (other, "evaluator"), (reviewer, "supervisor"), (second, "supervisor"),
-                    (twin, "supervisor"), (administrator, "admin"), (coordinator, "coordinator")],
+                    (twin, "supervisor"), (administrator, "admin"), (coordinator, "coordinator"), (formerCoordinator, "coordinator")],
                 () => Execute(admin, $$"""
                     -- The evaluator holds a second account, as a supervisor.
                     UPDATE user_account SET person_id=(SELECT person_id FROM user_account WHERE id='{{evaluator}}') WHERE id='{{twin}}';
@@ -44,7 +44,7 @@ internal static partial class Program
                         ('{{second}}','{{caseId}}','supervisor','documents_review'),('{{second}}','{{caseId}}','supervisor','consents'),
                         ('{{twin}}','{{caseId}}','supervisor','documents_review'),('{{twin}}','{{caseId}}','supervisor','consents'),
                         ('{{twin}}','{{offlineCase}}','supervisor','documents_review'),
-                        ('{{coordinator}}','{{caseId}}','coordinator','events'),('{{reviewer}}','{{caseId}}','supervisor','audit_export'))
+                        ('{{coordinator}}','{{caseId}}','coordinator','events'),('{{formerCoordinator}}','{{caseId}}','coordinator','events'),('{{reviewer}}','{{caseId}}','supervisor','audit_export'))
                         a(account,case_id,role,scope);
                     """), blobs);
 
@@ -61,10 +61,10 @@ internal static partial class Program
                     { file, "file", "document" }
                 };
             }
-            async Task<string> File(string kind, string text, string? previousId = null)
+            async Task<string> File(string kind, string text, string? previousId = null, string actor = evaluator)
             {
                 var id = NewId();
-                await Ok(evaluator, documents, Form(text, id, kind, previousId));
+                await Ok(actor, documents, Form(text, id, kind, previousId));
                 return id;
             }
             async Task Open(string actor, string id)
@@ -88,9 +88,9 @@ internal static partial class Program
             async Task<long> Waiting(string actor) => (await Ok(actor, "/api/workspace/documents/cases")).GetProperty("cases").EnumerateArray()
                 .Single(x => x.GetProperty("caseId").GetString() == caseId).GetProperty("packet").GetInt64();
 
-            // Only the evaluators and supervisors of this case. A coordinator does not file the packet.
+            // Only the evaluators, the assigned coordinator and the supervisors of this case.
             Check((await host.SendAsync("", root)).Status == HttpStatusCode.Unauthorized, "The packet is public.");
-            foreach (var stranger in new[] { other, coordinator })
+            foreach (var stranger in new[] { other, formerCoordinator })
             {
                 await Forbidden(stranger, root);
                 await Forbidden(stranger, documents, Form("x", NewId(), "mde_report"));
@@ -184,7 +184,20 @@ internal static partial class Program
             foreach (var kind in new[] { "mde_signed_evaluation_consent", "mde_eihub_summary", "signed_health_evidence", "mde_summary",
                 "mde_outside_evaluation", "mde_family_assessment", "evaluation_team_plan", "evaluation_access_plan" })
             {
-                var id = await File(kind, kind);
+                // The coordinator files as well, and the consent documents only with consent access.
+                if (kind == "mde_signed_evaluation_consent")
+                {
+                    await Forbidden(coordinator, documents, Form(kind, NewId(), kind));
+                    await Ok(administrator, access, new { id = NewId(), scope = "consents", accountId = coordinator });
+                }
+                var id = await File(kind, kind, actor: kind is "mde_signed_evaluation_consent" or "mde_eihub_summary" ? coordinator : evaluator);
+                if (kind == "mde_eihub_summary")
+                {
+                    await Open(coordinator, id);
+                    await Forbidden(coordinator, Review(id), Decide("verified"));
+                    Check((await Ok(coordinator, root)).GetProperty("files").GetBoolean() && (await Item(coordinator, "mde_summary")).GetProperty("canFile").GetBoolean(),
+                        "The coordinator is not offered to file.");
+                }
                 if (consentKinds.Contains(kind))
                 {
                     Check((await Item(reviewer, kind)) is var closed && closed.GetProperty("restricted").GetBoolean() &&

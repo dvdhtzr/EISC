@@ -29,17 +29,16 @@ internal static class DocumentEndpoints
         async Task<CallContext?> Authenticate(HttpContext http, string? csrf, bool mutation, ToolPurpose first)
         {
             var token = http.Request.Cookies[BrowserRequestBoundary.SessionCookie];
-            try
+            // Evaluators and coordinators enter, supervisors review. The first role that the person holds is used.
+            foreach (var purpose in new[] { first, ToolPurpose.Coordination }.Distinct())
             {
-                return await authenticator.TryAuthenticateAsync(
-                    token, csrf, mutation, first, http.RequestAborted);
+                try
+                {
+                    return await authenticator.TryAuthenticateAsync(token, csrf, mutation, purpose, http.RequestAborted);
+                }
+                catch (UnauthorizedAccessException) { /* Not this role. */ }
             }
-            catch (UnauthorizedAccessException)
-            {
-                // Not a coordinator or evaluator. Supervisors review.
-                return await authenticator.TryAuthenticateAsync(
-                    token, csrf, mutation, ToolPurpose.Audit, http.RequestAborted);
-            }
+            return await authenticator.TryAuthenticateAsync(token, csrf, mutation, ToolPurpose.Audit, http.RequestAborted);
         }
 
         async Task<IResult> Run(HttpContext http, bool mutation,
@@ -156,6 +155,19 @@ internal static class DocumentEndpoints
         app.MapPost(Case + "/packet/requirements", (HttpContext http, string caseId, PacketRequirement body) =>
             Run(http, true, (identity, ct) => Json(repository.RequirePacketDocumentAsync(identity, caseId, body, ct)),
                 ToolPurpose.Evaluation));
+
+        void MapFinding<T>(string path) where T : class, IEvaluationFinding =>
+            app.MapPost(Case + "/findings/" + path, (HttpContext http, string caseId, T body) =>
+                Run(http, true, (identity, ct) => Json(repository.RecordFindingAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+
+        app.MapGet(Case + "/findings", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadFindingsAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
+        MapFinding<TeamFinding>("team");
+        MapFinding<AccessFinding>("access");
+        MapFinding<FamilyChoiceFinding>("family-choice");
+        MapFinding<DomainFindings>("domains");
+        MapFinding<SourceFindings>("sources");
+        MapFinding<ConclusionFinding>("conclusion");
 
         app.MapGet(Case + "/evidence", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadEvidenceAsync(identity, caseId, ct))));

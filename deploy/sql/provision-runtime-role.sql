@@ -560,6 +560,9 @@ GRANT EXECUTE ON FUNCTION eisc_packet_read(text,text),
     eisc_packet_require(text,text,text,text,integer,text,text,text)
 TO eisc_runtime;
 
+-- What the supervisor read in the evaluation documents. The offline commands share its rules.
+GRANT EXECUTE ON FUNCTION eisc_finding_read(text,text),eisc_finding_record(text,text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

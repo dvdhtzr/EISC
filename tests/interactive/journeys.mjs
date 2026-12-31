@@ -1211,25 +1211,26 @@ async function signedIn(run) {
     assert.equal(sql("SELECT authorization_id FROM service WHERE id='SYN-LATE-PT'"), 'SYN-PT-1');
   });
 
+  const pdf = text => ({ name: 'packet.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.7\n${text}`) });
+  const item = (person, kind) => person.page.locator(`[data-packet-item=${kind}]`);
+  const file = async (kind, text, button = /^File: /) => {
+    await item(evaluator, kind).getByRole('button', { name: button }).click();
+    await item(evaluator, kind).getByLabel(/: file$/).setInputFiles(pdf(text));
+    await item(evaluator, kind).getByRole('button', { name: 'File document' }).click();
+  };
+  const verify = async (kind, checked) => {
+    const card = item(supervisor, kind), review = supervisor.page;
+    assert.equal(await card.getByRole('button', { name: 'Record decision' }).isDisabled(), true);
+    await Promise.all([review.waitForEvent('download'), card.getByRole('button', { name: /^Open original/ }).click()]);
+    await card.getByLabel(/^Is this the right document/).selectOption('verified');
+    await card.getByLabel('What you checked').fill(checked);
+    await card.getByRole('button', { name: 'Record decision' }).click();
+    await card.getByText('Verified', { exact: true }).waitFor();
+  };
+
   await run.check('evaluation packet: filed once, decided by another person, and a corrected report starts again', async () => {
     const { page } = evaluator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
-    const pdf = text => ({ name: 'packet.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.7\n${text}`) });
-    const item = (person, kind) => person.page.locator(`[data-packet-item=${kind}]`);
-    const file = async (kind, text, button = /^File: /) => {
-      await item(evaluator, kind).getByRole('button', { name: button }).click();
-      await item(evaluator, kind).getByLabel(/: file$/).setInputFiles(pdf(text));
-      await item(evaluator, kind).getByRole('button', { name: 'File document' }).click();
-    };
-    const verify = async (kind, checked) => {
-      const card = item(supervisor, kind);
-      assert.equal(await card.getByRole('button', { name: 'Record decision' }).isDisabled(), true);
-      await Promise.all([review.waitForEvent('download'), card.getByRole('button', { name: /^Open original/ }).click()]);
-      await card.getByLabel(/^Is this the right document/).selectOption('verified');
-      await card.getByLabel('What you checked').fill(checked);
-      await card.getByRole('button', { name: 'Record decision' }).click();
-      await card.getByText('Verified', { exact: true }).waitFor();
-    };
 
     await admin.go('/admin/assignments');
     await admin.page.getByLabel('Exact case ID').fill(caseId);
@@ -1286,7 +1287,109 @@ async function signedIn(run) {
     await evaluator.accessible('packet with a new version');
     await evaluator.screenshot('evaluator-packet');
     assert.equal(sql("SELECT count(*)||' '||count(r.intake_id) FROM mde_packet_intake p LEFT JOIN mde_packet_review r ON r.intake_id=p.id"), '4 3');
-    await coordinator.go(`${root}/packet`);
+
+    // The coordinator files on the same page and does not see the evaluation itself.
+    await coordinator.go(`${root}/coordinator`);
+    await coordinator.page.getByRole('link', { name: 'Evaluation packet', exact: true }).click();
+    await item(coordinator, 'mde_eihub_summary').getByRole('button', { name: /^File: / }).click();
+    await item(coordinator, 'mde_eihub_summary').getByLabel(/: file$/).setInputFiles(pdf('Synthetic EI-Hub summary'));
+    await item(coordinator, 'mde_eihub_summary').getByRole('button', { name: 'File document' }).click();
+    await coordinator.sees('EI-Hub summary report: filed. A supervisor must verify it.');
+    await coordinator.accessible('packet of the coordinator');
+  });
+
+  await run.check('team and findings: recorded once by the supervisor who verified, and a conclusion opens nothing', async () => {
+    const { page } = supervisor;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const part = (person, name) => person.page.locator(`[data-finding=${name}]`);
+    const choose = (where, label, value) => where.getByLabel(label, { exact: true }).selectOption(value);
+    const write = (where, label, value) => where.getByLabel(label, { exact: true }).fill(value);
+    const effects = () => sql(`SELECT (SELECT count(*) FROM plan)||' '||(SELECT count(*) FROM "authorization")`);
+    const before = effects();
+
+    await evaluator.go(`${root}/packet`);
+    for (const kind of ['evaluation_team_plan', 'evaluation_access_plan', 'mde_family_assessment']) {
+      await file(kind, `Synthetic ${kind}`);
+      await item(evaluator, kind).getByText('Waiting for a supervisor', { exact: true }).waitFor();
+    }
+    await supervisor.go(`${root}/packet`);
+    for (const kind of ['evaluation_team_plan', 'evaluation_access_plan', 'mde_family_assessment', 'mde_report'])
+      await verify(kind, 'The document names the child and is complete');
+
+    await supervisor.go('/queue');
+    await page.getByRole('link', { name: `4 waiting, team and findings of ${caseId}` }).click();
+    const team = part(supervisor, 'team');
+    await part(supervisor, 'access').getByText('Record the evaluation team first.').waitFor();
+    await team.getByLabel('Speech and language').check();
+    await choose(team, 'Discipline of M16-EVAL', 'speech');
+    await write(team, 'Where the plan shows the qualification of M16-EVAL', 'Team plan, page 1');
+    await write(team, 'What you checked', 'The plan names one evaluator for speech');
+    await supervisor.accessible('team and findings forms');
+
+    // The answer to the first save is lost. The team is recorded once.
+    await page.route(`**/api/workspace/cases/${caseId}/findings/team`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => supervisor.button('Record the team').click());
+    await supervisor.alert('The outcome is uncertain.');
+    await supervisor.button('Record the team').click();
+    await supervisor.sees('The team was recorded.');
+    assert.equal(sql('SELECT count(*) FROM evaluation_team_record'), '1');
+
+    const access = part(supervisor, 'access');
+    await write(access, 'Language of the family', 'English');
+    await write(access, 'Language of the evaluation', 'English');
+    await write(access, 'Where the plan names the languages', 'Page 1');
+    await choose(access, 'Is an interpreter needed?', 'not_required');
+    await write(access, 'Where the plan covers the interpreter', 'Page 1');
+    await choose(access, 'Is a specialist needed?', 'not_required');
+    await write(access, 'Where the plan covers the specialist', 'Page 2');
+    await choose(access, 'Can the evaluation take place as planned?', 'confirmed');
+    await write(access, 'Where the plan shows this', 'Page 2');
+    await write(access, 'What you checked', 'Both languages are the same');
+    await supervisor.button('Record language and access').click();
+    await supervisor.sees('Language and access were recorded.');
+
+    const choice = part(supervisor, 'familyChoice');
+    await choose(choice, 'What the document shows', 'declined');
+    await write(choice, 'What you checked', 'The parent signed that they decline');
+    await supervisor.button("Record the family's choice").click();
+    await supervisor.sees("The family's choice was recorded.");
+
+    const fillAll = async (name, labels) => {
+      for (const label of labels) {
+        await choose(part(supervisor, name), `${label}: what does the report show?`, 'verified');
+        await write(part(supervisor, name), `${label}: what you read`, `Described on page 3 of the report`);
+      }
+    };
+    await fillAll('domains', ['Physical', 'Cognitive', 'Communication', 'Social-emotional', 'Adaptive']);
+    await supervisor.button('Record the domains').click();
+    await supervisor.sees('The domains were recorded.');
+    await fillAll('sources', ['What the family reported', 'What the evaluators observed', 'What was measured', 'How a qualified person interpreted it']);
+    await write(part(supervisor, 'sources'), 'Instrument', 'Synthetic scale');
+    await write(part(supervisor, 'sources'), 'Unit of the result', 'Points');
+    await supervisor.button('Record the sources').click();
+    await supervisor.sees('The sources were recorded.');
+
+    // EI-04: the team found the child eligible, and that opens no service and no authorization.
+    const conclusion = part(supervisor, 'conclusion');
+    await choose(conclusion, 'What did the team conclude?', 'eligible');
+    await choose(conclusion, 'Does the report support it?', 'verified');
+    await write(conclusion, 'What you checked', 'The team signed the conclusion');
+    await supervisor.button('Record the conclusion').click();
+    await supervisor.sees('The conclusion was recorded.');
+    await conclusion.getByText('Eligible.').waitFor();
+    assert.equal(effects(), before);
+    await supervisor.accessible('recorded findings');
+    await supervisor.screenshot('supervisor-findings');
+
+    await evaluator.go(`${root}/evaluation`);
+    await evaluator.page.getByRole('link', { name: 'Team and findings', exact: true }).click();
+    await part(evaluator, 'conclusion').getByText('Eligible.').waitFor();
+    assert.equal(await evaluator.page.locator('form').count(), 0);
+    await evaluator.accessible('findings of the evaluator');
+    await coordinator.go(`${root}/findings`);
     await coordinator.alert('Evaluator or supervisor access required.');
   });
 
@@ -1338,8 +1441,8 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/evidence', '/policy-values']],
-      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/evidence', '/policy-values']],
+      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
     await Promise.all(pages.map(async ([person, paths]) => {

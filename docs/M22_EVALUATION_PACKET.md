@@ -1,20 +1,20 @@
 # The evaluation packet
 
-`/cases/<case ID>/packet` is where an evaluator files the documents of an evaluation and a supervisor
-decides on them. It is the first of four parts of M22 in the
+`/cases/<case ID>/packet` is where an evaluator or the coordinator files the documents of an
+evaluation and a supervisor decides on them. It is the first of four parts of M22 in the
 [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md). Before, each step needed an offline command.
 
 ## Who can use it
 
 | Person | Can do |
 | --- | --- |
-| An evaluator with **Evaluation** on the case | Read, file, replace |
+| An evaluator with **Evaluation** on the case, or its assigned coordinator | Read, file, replace |
 | A supervisor with **Evidence review** on the case | Read, open, verify, reject, decide which documents are needed |
-| Either of them, also with **Consent** | The same for the four consent documents, which are hidden without it |
+| Any of them, also with **Consent** | The same for the four consent documents, which are hidden without it |
 
 An administrator grants all three on [Case assignments](M5_CASE_ACCESS_ADMINISTRATION.md). **Consent** can
-now be granted to an evaluator too. Evaluators reach the page from the evaluation, supervisors from
-**Document review** in their queue. A coordinator does not file the packet.
+now be granted to an evaluator too. Evaluators reach the page from the evaluation, coordinators from the
+case, and supervisors from **Document review** in their queue. The evaluation itself stays closed to coordinators.
 
 Whoever filed a document cannot decide on it, whichever account they use. This now holds for every
 document of the packet and for the offline commands too. Before, a second account was stopped only for the
@@ -51,7 +51,7 @@ The consent documents are the evaluation, telehealth and screening consents and 
   [Documents](M19_DOCUMENTS.md) page, or on another case, is refused here.
 - A health assessment that was verified on the [Evidence](M19_EVIDENCE.md) page counts, and cannot be
   filed here again.
-- The team, the findings and the conclusion still need the offline commands. They are part 2.
+- What a verified document shows is recorded on the [Team and findings](M22_FINDINGS.md) page.
 
 ## Records and security
 
@@ -63,7 +63,7 @@ takes the rules from the offline functions, so both ways in share them.
 
 ## Upgrade
 
-Apply migrations up to `20270109100000_PacketEntry`, then rerun `deploy/sql/provision-runtime-role.sql`.
+Apply migrations up to `20270110090000_CoordinatorPacket`, then rerun `deploy/sql/provision-runtime-role.sql`.
 `Update-EiscDatabase.ps1` does both. Rebuild the web app too.
 
 Acceptance: `M22_PACKET_PASS` (`--packet-entry-only`, also part of the native matrix) and one step of the
