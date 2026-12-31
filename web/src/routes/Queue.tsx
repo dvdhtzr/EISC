@@ -39,7 +39,9 @@ const attentionLabels: Record<string,string> = {
   plan_review_due: 'Book the review of the plan',
   plan_review_record: 'Record the outcome of the plan review',
   consent_withdrawn: 'Follow up on the withdrawn consent',
-  supplemental_evaluation_due: 'Complete the supplemental evaluation'
+  supplemental_evaluation_due: 'Complete the supplemental evaluation',
+  start_status_file: 'File the start-status form',
+  make_up_visit: 'Arrange the make-up visits'
 };
 
 const attentionPriority: Record<QueueAttention['priority'],string> = {
@@ -285,7 +287,9 @@ export default function Queue() {
                             to={item.kind.startsWith('plan_change_') || item.kind === 'supplemental_evaluation_due'
                               ? `/cases/${encodeURIComponent(item.caseId)}/changes`
                               : item.kind.startsWith('plan_review_') || item.kind === 'consent_withdrawn'
-                                ? `/cases/${encodeURIComponent(item.caseId)}/follow-up` : casePath(item.caseId)}
+                                ? `/cases/${encodeURIComponent(item.caseId)}/follow-up`
+                                : item.kind === 'start_status_file' || item.kind === 'make_up_visit'
+                                  ? `/cases/${encodeURIComponent(item.caseId)}/service-visits` : casePath(item.caseId)}
                             aria-label={`Open case ${item.caseId} for ${
                               attentionLabels[item.kind] ?? humanize(item.kind)
                             }${item.serviceId ? ` (${item.serviceId})` : ''}`}>

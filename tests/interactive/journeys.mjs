@@ -1829,6 +1829,71 @@ async function signedIn(run) {
     await coordinator.screenshot('coordinator-supplemental-evaluation');
   });
 
+  await run.check('service visits: a draft is not filed, and resuming makes no missed visit up (EI-09, EI-11)', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    const speech = sql(`SELECT id FROM service WHERE case_id='${caseId}' AND discipline='speech' ORDER BY plan_version DESC LIMIT 1`);
+    const hasVisit = sql(`SELECT first_visit_on IS NOT NULL FROM service WHERE id='${speech}'`) === 't';
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Service starts and visits', exact: true }).click();
+    const panel = page.locator(`[data-visit-service="${speech}"]`);
+    await panel.waitFor();
+    await coordinator.accessible('service starts and visits');
+
+    // The draft is recorded; it does not count as filed.
+    await panel.getByRole('button', { name: /^Record the draft:/ }).click();
+    await panel.getByLabel('Drafted on').fill(day(0));
+    await coordinator.button('Record the draft').click();
+    await coordinator.sees('The draft was recorded. It is not filed.');
+    await panel.getByText('Draft only, not filed.').waitFor();
+    assert.equal(await panel.getByRole('button', { name: /^Record the filing:/ }).count(), hasVisit ? 1 : 0);
+
+    // Two missed visits, the first saved through a lost answer; then the parent reports that the service resumed.
+    const miss = async (offset, lost) => {
+      await panel.getByRole('button', { name: /^Record a missed visit:/ }).click();
+      await panel.getByLabel('Missed on').fill(day(offset));
+      await panel.getByLabel('Why it did not happen').fill('No teacher during the gap');
+      if (lost) {
+        await coordinator.accessible('missed visit form');
+        await page.route(`**/api/workspace/cases/${caseId}/service-visits/missed`, async route => {
+          await route.fetch();
+          await route.abort('connectionreset');
+        }, { times: 1 });
+        await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the missed visit').click());
+        await coordinator.alert('The outcome is uncertain.');
+      }
+      await coordinator.button('Record the missed visit').click();
+      await coordinator.sees('The missed visit was recorded.');
+    };
+    await miss(-3, true);
+    await miss(-2, false);
+    assert.equal(sql(`SELECT count(*) FROM service_visit_missed WHERE service_id='${speech}'`), '2');
+    await panel.getByRole('button', { name: /^Record that it resumed:/ }).click();
+    await panel.getByLabel('Resumed on').fill(day(0));
+    await panel.getByLabel('Who reported it').fill('Parent, by phone');
+    await panel.getByLabel('What they said').fill('The ride and the teacher are back');
+    await coordinator.button('Record that it resumed').click();
+    await coordinator.sees('The resumption was recorded. Missed visits stay missed until each is made up.');
+    await panel.getByText('2 missed, 0 made up.', { exact: false }).waitFor();
+
+    await coordinator.go('/queue');
+    await page.getByRole('link', { name: /Arrange the make-up visits/ }).click();
+    await panel.getByRole('button', { name: `Record the make-up visit: speech therapy, ${day(-3)}` }).click();
+    await panel.getByLabel('Make-up visit held on').fill(day(0));
+    await panel.getByLabel('Attendance record that shows it').fill('Attendance sheet 12');
+    await coordinator.button('Record the make-up visit').click();
+    await coordinator.sees('The make-up visit was recorded.');
+    await panel.getByText('2 missed, 1 made up. 1 still to make up.').waitFor();
+    await coordinator.accessible('make-up visit recorded');
+    await coordinator.screenshot('coordinator-service-visits');
+
+    await supervisor.go(`${root}/service-visits`);
+    await review.locator(`[data-visit-service="${speech}"]`).getByText('Draft only, not filed.').waitFor();
+    assert.equal(await review.locator('form').count(), 0);
+    await supervisor.accessible('service visits of the supervisor');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -1854,9 +1919,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
