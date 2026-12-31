@@ -78,6 +78,11 @@ const reasons: Record<string, string> = {
   finding_team_missing: 'The evaluation team changed or is not recorded. Reload the page, then record the team first.',
   finding_access_incomplete: 'The answers do not fit together. Without an interpreter, the family and the evaluation need the same language.',
   finding_document_changed: 'A newer version was filed, or the team changed. Reload the page.',
+  visit_id_reused: 'This visit was saved with other details. Reload the page and plan it again.',
+  visit_evaluator_ineligible: 'This evaluator is not assigned to the case any more. Reload the page, then choose again.',
+  visit_outcome_recorded: 'Another outcome is already recorded for this visit. It cannot be changed.',
+  visit_not_started: 'The visit has not begun yet. Record that it took place afterwards.',
+  report_details_recorded: 'Other details are already saved for this report. A change needs a new version of the report.',
   evidence_changed: 'The case or the evidence changed since you opened this review. Open the review again, then decide.',
   evidence_unavailable:
     'This can no longer be reviewed. The case may be closed, the task may have changed, or a newer version of the note exists.',

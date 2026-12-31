@@ -160,6 +160,18 @@ internal static class DocumentEndpoints
             app.MapPost(Case + "/findings/" + path, (HttpContext http, string caseId, T body) =>
                 Run(http, true, (identity, ct) => Json(repository.RecordFindingAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
 
+        // Visits and report details. A coordinator plans and cancels visits too.
+        app.MapGet(Case + "/visits", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadVisitsAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/visits", (HttpContext http, string caseId, VisitPlan body) =>
+            Run(http, true, (identity, ct) => Json(repository.PlanVisitAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/visits/report-details", (HttpContext http, string caseId, ReportDetails body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordReportDetailsAsync(identity, caseId, body, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/visits/{visitId}/cancel", (HttpContext http, string caseId, string visitId, VisitCancellation body) =>
+            Run(http, true, (identity, ct) => Json(repository.CancelVisitAsync(identity, caseId, visitId, body, ct)), ToolPurpose.Evaluation));
+        app.MapPost(Case + "/visits/{visitId}/complete", (HttpContext http, string caseId, string visitId, VisitCompletion body) =>
+            Run(http, true, (identity, ct) => Json(repository.CompleteVisitAsync(identity, caseId, visitId, body, ct)), ToolPurpose.Evaluation));
+
         app.MapGet(Case + "/findings", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadFindingsAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
         MapFinding<TeamFinding>("team");

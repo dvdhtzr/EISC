@@ -1393,6 +1393,86 @@ async function signedIn(run) {
     await coordinator.alert('Evaluator or supervisor access required.');
   });
 
+  await run.check('evaluation visits and reports: two cancelled and one uncertain visit, and two birth dates', async () => {
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const local = days => {
+      const at = new Date(Date.now() + days * 86_400_000), two = value => String(value).padStart(2, '0');
+      return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:00`;
+    };
+    const visit = (person, index) => person.page.locator('[data-visit]').nth(index);
+    const plan = async (days, minutes = '90') => {
+      await coordinator.page.getByLabel('Starts at (your time)').fill(local(days));
+      await coordinator.page.getByLabel('Planned minutes').fill(minutes);
+      await coordinator.page.getByLabel('Where').selectOption('home');
+      await coordinator.page.getByLabel('Evaluator', { exact: true }).selectOption('M16-EVAL');
+    };
+
+    await coordinator.go(`${root}/coordinator`);
+    await coordinator.page.getByRole('link', { name: 'Evaluation visits', exact: true }).click();
+    await coordinator.sees('No visit is planned yet.');
+    await coordinator.accessible('empty visits');
+
+    // The answer to the first save is lost. The visit is planned once.
+    await plan(-1);
+    await coordinator.page.route(`**/api/workspace/cases/${caseId}/visits`, async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Plan the visit').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Plan the visit').click();
+    await coordinator.sees('The visit was planned.');
+    assert.equal(sql('SELECT count(*) FROM evaluation_visit'), '1');
+    for (const days of [3, 4]) {
+      await plan(days);
+      await coordinator.button('Plan the visit').click();
+      await coordinator.sees('The visit was planned.');
+    }
+    for (const index of [0, 1]) {
+      await visit(coordinator, index).getByRole('button', { name: /^Cancelled: / }).click();
+      await visit(coordinator, index).getByLabel('Who cancelled').selectOption('family');
+      await visit(coordinator, index).getByLabel('Why, and how you learned it').fill('The parent called to move the visit');
+      await coordinator.accessible('visit cancellation form');
+      await coordinator.button('Record the cancellation').click();
+      await coordinator.sees('The cancellation was recorded.');
+    }
+    // EI-03: two cancelled visits and one uncertain visit count as two cancellations.
+    await coordinator.page.locator('[data-visit-counts]').getByText('0 planned · 0 completed · 2 cancelled · 1 uncertain').waitFor();
+    assert.equal(await coordinator.page.getByRole('heading', { name: 'Report details' }).count(), 0);
+    await coordinator.accessible('visits of the coordinator');
+    await coordinator.screenshot('coordinator-visits');
+
+    // Two reports state different birth dates. EISC names both and changes neither.
+    await evaluator.go(`${root}/packet`);
+    await file('mde_summary', 'Synthetic summary');
+    await evaluator.sees('Evaluation summary: filed.');
+    await evaluator.page.getByRole('link', { name: 'Visits and reports', exact: true }).click();
+    await visit(evaluator, 2).getByText('Uncertain.').waitFor();
+    const details = async (index, birth) => {
+      const report = evaluator.page.locator('[data-report]').nth(index);
+      await report.getByLabel('Name of the child').fill('Rowan Synthetic');
+      await report.getByLabel('Birth date').fill(birth);
+      await report.getByLabel('Date of the evaluation').fill('2026-10-20');
+      await report.getByRole('button', { name: 'Add a result' }).click();
+      await report.getByLabel('Domain of result 1').selectOption('communication');
+      await report.getByLabel('Instrument of result 1').fill('Synthetic scale');
+      await report.getByLabel('Unit of result 1').fill('Standard score');
+      await evaluator.accessible('report details form');
+      await report.getByRole('button', { name: 'Save the report details' }).click();
+      await evaluator.sees('The report details were saved.');
+    };
+    await details(0, '2025-03-10');
+    await details(1, '2025-04-10');
+    const flag = evaluator.page.locator('[data-flag=birth_date]');
+    await flag.getByText('2025-03-10').waitFor();
+    await flag.getByText('2025-04-10').waitFor();
+    assert.equal(await evaluator.page.locator('[data-flag]').count(), 1);
+    assert.equal(sql("SELECT count(*) FROM evaluation_report_detail WHERE birth_date IN ('2025-03-10','2025-04-10')"), '2');
+    await evaluator.accessible('reports that disagree');
+    await evaluator.screenshot('evaluator-visits');
+  });
+
   await run.check('facts before a call: verified, reported and limits', async () => {
     const { page } = coordinator;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`);
@@ -1441,8 +1521,8 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/evidence', '/policy-values']],
-      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/evidence', '/policy-values']],
+      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
     await Promise.all(pages.map(async ([person, paths]) => {

@@ -317,6 +317,18 @@ try {
   await conclusion.getByLabel('What you checked').fill('All members signed the conclusion on page 6');
   await still(supervisor, 'findings', conclusion);
 
+  const planned = (id, start, state, outcome = null) => ({ id: id.repeat(32), start, minutes: 90, place: 'home', evaluatorId: 'DEMO-EVALUATOR',
+    plannedBy: 'OSC-001', plannedAt: '2026-10-01T14:00:00Z', state, canCancel: outcome === null, canComplete: false, outcome });
+  const cancelled = { outcome: 'cancelled', cancelledBy: 'family', note: 'The parent called to move the visit', by: 'OSC-001', at: '2026-10-05T13:00:00Z' };
+  await c.route('**/api/workspace/cases/DEMO-001/visits', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, plans: false, evaluates: false, reviews: false, evaluators: ['DEMO-EVALUATOR'],
+    counts: { planned: 0, completed: 0, cancelled: 2, uncertain: 1 }, reports: null, flags: null,
+    visits: [planned('3', '2026-10-21T14:00:00Z', 'uncertain'), planned('2', '2026-10-14T14:00:00Z', 'cancelled', cancelled),
+      planned('1', '2026-10-07T14:00:00Z', 'cancelled', cancelled)]
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/visits');
+  await still(coordinator, 'visits', c.locator('section.panel').first());
+
   await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
     services: [], documents: [], entries: [], consents: [{

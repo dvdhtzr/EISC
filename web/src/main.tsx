@@ -10,6 +10,7 @@ import Accounts from './routes/Accounts';
 import Documents from './routes/Documents';
 import Evidence from './routes/Evidence';
 import Findings from './routes/Findings';
+import Visits from './routes/Visits';
 import Packet from './routes/Packet';
 import Consents from './routes/Consents';
 import Family from './routes/Family';
@@ -46,6 +47,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/documents" element={<Documents />} />
           <Route path="cases/:caseId/packet" element={<Packet />} />
           <Route path="cases/:caseId/findings" element={<Findings />} />
+          <Route path="cases/:caseId/visits" element={<Visits />} />
           <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/family" element={<Family />} />
           <Route path="cases/:caseId/plan" element={<Plan />} />
