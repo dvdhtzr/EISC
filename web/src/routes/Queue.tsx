@@ -34,7 +34,8 @@ const attentionLabels: Record<string,string> = {
   timing_evidence_review: 'Review service-start timing evidence',
   plan_change_decision: 'Follow the plan change request',
   plan_change_rights: 'Tell the family about the change decision and their rights',
-  plan_change_official: 'Enter the official plan change'
+  plan_change_official: 'Enter the official plan change',
+  plan_change_effective: 'Put the approved plan change in effect'
 };
 
 const attentionPriority: Record<QueueAttention['priority'],string> = {

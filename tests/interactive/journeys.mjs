@@ -1627,6 +1627,86 @@ async function signedIn(run) {
     await coordinator.accessible('facts of the seeded case');
   });
 
+  await run.check('official change: entered from verified documents, compared by a supervisor, and only then in effect (T10)', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+    const speech = sql(`SELECT id FROM service WHERE case_id='${caseId}' AND discipline='speech'`);
+    const authorized = () => sql(`SELECT count(*)||' '||max(version) FROM "authorization" WHERE service_id='${speech}'`);
+    const before = authorized();
+    await fileVerified(root, 'family_plan', 'Synthetic official plan, version 2');
+    await fileVerified(root, 'authorization', 'Synthetic official authorization');
+
+    await coordinator.go(`${root}/changes`);
+    const request = page.locator('[data-change-request]');
+    await request.getByRole('button', { name: /^Enter the official change:/ }).click();
+    await request.getByLabel('Official plan, verified').selectOption({ label: 'Synthetic official plan, version 2' });
+    await request.getByLabel('Official authorization, verified').selectOption({ label: 'Synthetic official authorization' });
+    await request.getByLabel('In effect from').fill(today);
+    await request.getByLabel('Frequency as written, such as 1x weekly').fill('1x weekly');
+    await request.getByLabel('Units authorized').fill('24');
+    await coordinator.accessible('official change form');
+    await page.route(`**/api/workspace/cases/${caseId}/changes/requests/*/official`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Enter the official change').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Enter the official change').click();
+    await coordinator.sees('The official change was entered. A supervisor compares it next.');
+    assert.equal(sql('SELECT count(*) FROM plan_change_official'), '1');
+    assert.equal(authorized(), before);
+
+    // The speech consent was withdrawn in the consent step, so the supervisor sees it and rejects the change.
+    // The supervisor opened both originals when verifying them, so the decision is open at once.
+    const decide = async (decision, checked, notice) => {
+      await supervisor.go('/queue');
+      await review.getByRole('link', { name: `1 waiting, plan changes of ${caseId}` }).click();
+      for (const label of ['Synthetic official plan, version 2', 'Synthetic official authorization'])
+        await Promise.all([review.waitForEvent('download'), review.getByRole('button', { name: `Open original of ${label}` }).click()]);
+      await review.getByLabel('Your decision').selectOption(decision);
+      await review.getByLabel('What you checked').fill(checked);
+      await supervisor.accessible(`official change ${decision}`);
+      await supervisor.button('Record decision').click();
+      await supervisor.sees(notice);
+    };
+    await supervisor.go(`${root}/changes`);
+    await review.locator('[data-official-change]').getByText('The family has no signed consent for this service that counts today.').waitFor();
+    await decide('rejected', 'The consent for speech was withdrawn', 'The official change was rejected. The coordinator can enter it again.');
+    assert.equal(authorized(), before);
+
+    // The family signs speech consent again (entered as in the consent step), and the coordinator enters the change again.
+    sql(`INSERT INTO consent SELECT (jsonb_populate_record(c,jsonb_build_object('id','SYN-CONSENT-AGAIN','version',1,'revoked_at',null,
+      'signed_at',now()))).* FROM consent c WHERE case_id='${caseId}' AND version=1 LIMIT 1`);
+    await coordinator.go(`${root}/changes`);
+    await request.getByRole('button', { name: /^Enter the official change:/ }).click();
+    await request.getByLabel('Official plan, verified').selectOption({ label: 'Synthetic official plan, version 2' });
+    await request.getByLabel('Official authorization, verified').selectOption({ label: 'Synthetic official authorization' });
+    await request.getByLabel('In effect from').fill(today);
+    await request.getByLabel('Frequency as written, such as 1x weekly').fill('1x weekly');
+    await request.getByLabel('Units authorized').fill('24');
+    await coordinator.button('Enter the official change').click();
+    await coordinator.sees('The official change was entered. A supervisor compares it next.');
+    await supervisor.go(`${root}/changes`);
+    await review.locator('[data-official-change]').getByText('It matches the request, and the signed consent counts.').waitFor();
+    await decide('approved', 'Both originals match the request and the consent', 'The official change is approved. It is put in effect on or after its date.');
+    assert.equal(authorized(), before);
+
+    await coordinator.go('/queue');
+    await page.getByRole('link', { name: /Put the approved plan change in effect/ }).click();
+    await coordinator.button(/^Put the change in effect:/).click();
+    await coordinator.sees('The change is in effect. The plan has a new version.');
+    await page.getByText('Current plan, version 2').waitFor();
+    assert.equal(sql(`SELECT frequency||' '||authorization_version FROM service WHERE id='${speech}'`), '1x weekly 2');
+    await coordinator.accessible('change in effect');
+    await coordinator.screenshot('coordinator-official-change');
+
+    // Before a call, plan version 2 counts as verified by the supervisor who approved it.
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('table', { name: 'Facts before a call' }).getByRole('row').filter({ hasText: `In effect from ${today}` })
+      .getByText(/^Verified by DEMO-REVIEWER, /).waitFor();
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
