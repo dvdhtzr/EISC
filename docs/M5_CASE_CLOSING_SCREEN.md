@@ -4,7 +4,9 @@
 steps. It opens from "Closing this case" in the case workspace.
 
 1. Record the transition plan. The screen shows the calculated dates first.
-2. Record the school district (CPSE) notification, unless the family opted out.
+2. Record the school district (CPSE) notification, unless the family opted out or objected in writing. It needs
+   a notice given to the parent 30 full days earlier, recorded on the
+   [transition page](M24_TRANSITION_NOTICE.md).
 3. Close the case.
 
 Steps 2 and 3 each use one piece of evidence that a supervisor already verified

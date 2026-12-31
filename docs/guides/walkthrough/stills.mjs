@@ -385,6 +385,15 @@ try {
   await coordinator.go('/cases/DEMO-001/service-visits');
   await still(coordinator, 'service-visits', c.locator('section.panel').first());
 
+  await c.route('**/api/workspace/cases/DEMO-001/transition', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', hasAccess: true, childName: 'Maya Example', isOpen: true, today: '2027-03-12', records: true, referralDate: '2026-09-01',
+    notification: { status: 'objection_period_running', allowedFrom: '2027-04-02', notifiedAt: null },
+    notices: [{ id: 'b'.repeat(32), givenOn: '2027-03-02', method: 'in_person', note: 'Explained at the home visit' }],
+    objections: []
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/transition');
+  await still(coordinator, 'transition', c.locator('section.panel').first());
+
   await coordinator.go('/cases/DEMO-001/follow-up');
   await still(coordinator, 'follow-up', c.locator('section.panel').first());
 

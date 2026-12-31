@@ -1894,6 +1894,57 @@ async function signedIn(run) {
     await supervisor.accessible('service visits of the supervisor');
   });
 
+  await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    // An administrator gives the coordinator the transition assignment for this case.
+    sql(`INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      SELECT agency_id,'SYN-ASGN-TRANSITION',id,assigned_coordinator_id,'coordinator','transition',now()-interval '1 minute',
+        assigned_coordinator_id,'TEST',now()-interval '1 minute' FROM "case" WHERE id='${caseId}'`);
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Transition to preschool', exact: true }).click();
+    await page.getByText('No notice on file.').waitFor();
+    await coordinator.accessible('transition to preschool');
+
+    // The notice, saved once through a lost answer. The district can be told only after 30 full days.
+    await coordinator.button('Record the notice to the parent').click();
+    await page.getByLabel('Given to the parent on').fill(day(-10));
+    await page.getByLabel('How it was given').selectOption('in_person');
+    await coordinator.accessible('notice form');
+    await page.route(`**/api/workspace/cases/${caseId}/transition/notices`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the notice').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the notice').click();
+    await coordinator.sees('The notice was recorded. The 30 days count from the day after it.');
+    await page.getByText(`The district can be notified from ${day(21)}`, { exact: false }).waitFor();
+    assert.equal(sql(`SELECT count(*) FROM transition_notice WHERE case_id='${caseId}'`), '1');
+    await coordinator.go(`${root}/closing`);
+    await coordinator.sees('The family has 30 full days after the notice to object in writing.');
+
+    // The family objects in writing. Only the notification stops.
+    await coordinator.go(`${root}/transition`);
+    await coordinator.button('Record a written objection').click();
+    await page.getByLabel('Written objection received on').fill(day(0));
+    await page.getByLabel('Signed by').fill('Parent');
+    await page.getByLabel('What it says').fill('We do not want the district told yet');
+    await coordinator.button('Record the objection').click();
+    await coordinator.sees('The objection was recorded. The district will not be notified.');
+    await page.getByText('The family objected in writing.').waitFor();
+    await coordinator.accessible('objection recorded');
+    await coordinator.screenshot('coordinator-transition');
+    await coordinator.go(`${root}/closing`);
+    await coordinator.sees('The family objected in writing, so the district must not be notified.');
+
+    await supervisor.go(`${root}/transition`);
+    await review.getByText('Written objection received on', { exact: false }).waitFor();
+    assert.equal(await review.getByRole('button', { name: 'Record a written objection' }).count(), 0);
+    await supervisor.accessible('transition read by the supervisor');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -1919,9 +1970,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
