@@ -524,6 +524,13 @@ GRANT EXECUTE ON FUNCTION eisc_family_read(text,text),
     eisc_family_name_decide(text,text,text,text,text,text)
 TO eisc_runtime;
 
+-- M21: the coordinator enters the signed plan and another person approves it. The functions check both.
+REVOKE ALL ON plan_entry,plan_entry_review FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_plan_entry_read(text,text),
+    eisc_plan_entry_add(text,text,text,text,date,date,date,text,text),
+    eisc_plan_entry_decide(text,text,text,text,text,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

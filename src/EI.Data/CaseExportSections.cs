@@ -61,6 +61,8 @@ public static class CaseExportSections
             ["evaluation_conclusion"] = "evaluation_team_conclusion",
             ["evaluation_packet_receipt"] = "evaluation_packet_receipt",
             ["plan"] = "plan",
+            ["plan_entry"] = "plan_entry",
+            ["plan_entry_review"] = "plan_entry_review",
             ["plan_amendment"] = "ifsp_amendment",
             ["plan_review"] = "recurring_review",
             ["service"] = "service",

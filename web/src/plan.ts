@@ -1,0 +1,64 @@
+export type Discipline = 'speech' | 'special_instruction' | 'physical_therapy' | 'occupational_therapy' | 'service_coordination';
+export type Mode = 'home' | 'community' | 'facility' | 'telehealth' | 'coordination';
+
+export interface FirstAuthorization { number: string; startsOn: string; endsOn: string; units: number }
+
+export interface PlanService {
+  discipline: Discipline;
+  // The family's answer. A declined service is kept here and never becomes a service of the case.
+  accepted: boolean;
+  weeklyVisits: number | null;
+  minutes: number;
+  mode: Mode;
+  location: string | null;
+  authorization: FirstAuthorization | null;
+}
+
+export interface PlanContent {
+  documentId: string;
+  signedOn: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  outcomes: string[];
+  services: PlanService[];
+}
+
+export interface PlanEntry extends Omit<PlanContent, 'documentId'> {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  document: { id: string; label: string; mediaType: string; openedByMe: boolean };
+  enteredBy: string;
+  enteredAt: string;
+  canReview: boolean;
+  review: { finding: string; by: string; at: string; planId: string | null; planVersion: number | null } | null;
+}
+
+export interface CasePlan {
+  caseId: string;
+  childName: string | null;
+  isOpen: boolean;
+  today: string;
+  referralDate: string;
+  hasAccess: boolean;
+  hasPlan: boolean;
+  canEnter: boolean;
+  documents: { id: string; label: string }[];
+  entries: PlanEntry[];
+}
+
+export const planStatus = { pending: 'Waiting for a supervisor', approved: 'Approved', rejected: 'Rejected' };
+
+export const disciplines: Record<Discipline, string> = {
+  speech: 'Speech therapy', special_instruction: 'Special instruction', physical_therapy: 'Physical therapy',
+  occupational_therapy: 'Occupational therapy', service_coordination: 'Service coordination'
+};
+
+export const places: Record<Exclude<Mode, 'coordination'>, string> = {
+  home: 'At home', community: 'Daycare or another community place', facility: 'At a facility', telehealth: 'By video'
+};
+
+export function describeService({ discipline, weeklyVisits, minutes, mode, location }: PlanService) {
+  if (discipline === 'service_coordination') return `As authorized, in units of ${minutes} minutes`;
+  return `${weeklyVisits} ${weeklyVisits === 1 ? 'visit' : 'visits'} a week, ${minutes} minutes, ${
+    mode === 'coordination' ? '' : places[mode].toLowerCase()}${location ? ` (${location})` : ''}`;
+}

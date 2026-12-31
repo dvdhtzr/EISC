@@ -1,11 +1,12 @@
 # Case assignment administration
 
-`/admin/assignments` lets an administrator grant and end the nine case
+`/admin/assignments` lets an administrator grant and end the ten case
 assignments that closing, evaluating, supervising and billing a case need. Before this page they could only be set
 in the database.
 
 | Scope | Who can hold it | Why it is needed |
 | --- | --- | --- |
+| `plans` | the case's assigned coordinator | read the plan and [enter the signed one](M21_FAMILY_PLAN.md) (added by M21) |
 | `transition` | the case's assigned coordinator | record the plan and notification, close the case |
 | `staffing` | the case's assigned coordinator | close first-visit tasks |
 | `documents_review` | an independent supervisor | verify the evidence |
