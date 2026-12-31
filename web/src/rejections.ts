@@ -83,6 +83,10 @@ const reasons: Record<string, string> = {
   visit_outcome_recorded: 'Another outcome is already recorded for this visit. It cannot be changed.',
   visit_not_started: 'The visit has not begun yet. Record that it took place afterwards.',
   report_details_recorded: 'Other details are already saved for this report. A change needs a new version of the report.',
+  submission_report_not_ready: 'This version is not ready. It must be the newest, verified, and have the conclusion of the team.',
+  submission_out_of_order: 'That step does not follow what is recorded. Reload the page to see the current state.',
+  submission_event_recorded: 'This step is already recorded with other details. It cannot be changed.',
+  delivery_recorded: 'This delivery is already recorded with other details. It cannot be changed.',
   evidence_changed: 'The case or the evidence changed since you opened this review. Open the review again, then decide.',
   evidence_unavailable:
     'This can no longer be reviewed. The case may be closed, the task may have changed, or a newer version of the note exists.',

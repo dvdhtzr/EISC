@@ -124,6 +124,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
         {session.roles.some(role => role === 'evaluator' || role === 'supervisor') && <Link className="secondary-button"
           to={`/cases/${encodeURIComponent(caseId)}/findings`}>Team and findings</Link>}
         <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/visits`}>Visits and reports</Link>
+        <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/submission`}>Submission and delivery</Link>
       </>} />
 
     {error && <div className="error-message" role="alert">{error}</div>}

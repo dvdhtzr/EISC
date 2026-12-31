@@ -242,6 +242,7 @@ function EvaluationPanel({ caseId, context }: { caseId: string; context: Workspa
       <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/packet`}>Evaluation packet</Link>
       <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/findings`}>Team and findings</Link>
       <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/visits`}>Visits and reports</Link>
+      <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/submission`}>Submission and delivery</Link>
     </div>
     {error && <p className="error-message" role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading evaluation...</p>}

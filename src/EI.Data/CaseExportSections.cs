@@ -64,6 +64,8 @@ public static class CaseExportSections
             ["evaluation_visit"] = "evaluation_visit",
             ["evaluation_visit_outcome"] = "evaluation_visit_outcome",
             ["evaluation_report_detail"] = "evaluation_report_detail",
+            ["evaluation_submission_event"] = "evaluation_submission_event",
+            ["evaluation_report_delivery"] = "evaluation_report_delivery",
             ["plan"] = "plan",
             ["authorization_entry"] = "authorization_entry",
             ["authorization_entry_review"] = "authorization_entry_review",

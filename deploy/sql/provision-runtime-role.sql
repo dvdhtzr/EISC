@@ -568,6 +568,11 @@ REVOKE ALL ON evaluation_visit,evaluation_visit_outcome,evaluation_report_detail
 GRANT EXECUTE ON FUNCTION eisc_visit_read(text,text),eisc_visit_plan(text,text,jsonb),eisc_visit_record_outcome(text,text,text,text,jsonb),
     eisc_visit_record_details(text,text,jsonb) TO eisc_runtime;
 
+-- From submission to the parent. The tables stay closed.
+REVOKE ALL ON evaluation_submission_event,evaluation_report_delivery FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_submission_read(text,text),eisc_submission_record_event(text,text,jsonb),
+    eisc_submission_record_delivery(text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
