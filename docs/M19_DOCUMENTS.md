@@ -54,7 +54,7 @@ A request made by mistake can be withdrawn with a reason, until a document is fi
   [Evidence page](M19_EVIDENCE.md), for stages, intake, signed notes, staffing reports and
   [decision-makers](M19_DECISION_MAKERS.md). A signed plan is
   [entered from its document](M21_FAMILY_PLAN.md), and so is a [consent](M21_CONSENT.md). The documents
-  of the evaluation packet still need the separate offline commands.
+  of the evaluation packet are filed on [their own page](M22_EVALUATION_PACKET.md).
 - Files are not scanned for viruses.
 
 ## Records and security

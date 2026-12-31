@@ -158,7 +158,8 @@ public sealed partial class ScopedEventRepository
             else if (recorded.Decision=="not_applicable")
             {
                 // Do not ignore a current document that conflicts
-                // with an explicit non-applicability determination.
+                // with an explicit non-applicability determination,
+                // unless a supervisor rejected it.
                 var conflictingDocument =
                     await db.Database.SqlQuery<bool>(
                         $"""
@@ -173,6 +174,14 @@ public sealed partial class ScopedEventRepository
                                   WHERE s.agency_id=p.agency_id
                                     AND s.previous_id=p.id
                                     AND s.created_at<={now}
+                              )
+                              AND NOT EXISTS (
+                                  SELECT 1
+                                  FROM mde_packet_review r
+                                  WHERE r.agency_id=p.agency_id
+                                    AND r.intake_id=p.id
+                                    AND r.decision='rejected'
+                                    AND r.created_at<={now}
                               )
                         ) AS "Value"
                         """).SingleAsync(ct);

@@ -13,8 +13,9 @@ public sealed partial class ScopedEventRepository
         EiscDbContext db, RepositoryIdentity identity, string caseId,
         DateTimeOffset now, bool consentAccess, CancellationToken ct)
     {
-        // Only current document lineage contributes. A pending, rejected, or
-        // subsequently invalidated designation cannot select a pathway.
+        // Only current document lineage contributes. A pending or subsequently
+        // invalidated designation cannot select a pathway, and holds the others. A
+        // rejected one does neither, so a document filed by mistake can be cleared.
         var kinds = await db.Database.SqlQuery<string>(
             $"""
             SELECT DISTINCT p.kind AS "Value"
@@ -28,6 +29,10 @@ public sealed partial class ScopedEventRepository
                   WHERE successor.agency_id=p.agency_id
                     AND successor.previous_id=p.id
                     AND successor.created_at<={now})
+              AND NOT EXISTS (
+                  SELECT 1 FROM mde_packet_review r
+                  WHERE r.agency_id=p.agency_id AND r.intake_id=p.id
+                    AND r.decision='rejected' AND r.created_at<={now})
             """).ToArrayAsync(ct);
 
         async Task<EvaluationChecklistItem> Item(

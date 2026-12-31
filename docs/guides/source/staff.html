@@ -97,16 +97,18 @@
 <figure><img src="images/correction.jpg" alt="Correcting a time"></figure>
 <div class="two"><div><h2>Cover for a colleague</h2><p>Open [[Temporary coverage]] to see the cases you cover, with only the tasks that were handed to you. You report back what happened. The primary coordinator stays responsible, and deadlines stay the same.</p></div><div><h2>Close a case</h2><p>Choose [[Review closing steps]] on the case. Record the transition plan, then the school district notification unless the family opted out in writing, then close the case.</p></div></div>
 <figure class="crop"><div style="height:178px"><img src="images/closing.jpg" alt="Closing steps" style="margin-top:-140px"></div><figcaption>The page lists what still stands in the way. A supervisor must verify the approval to close.</figcaption></figure>
-=== EVALUATOR | docs/M5_R35A_EVALUATION_PATHWAYS.md; docs/M5_CONDITIONAL_PACKET_WORKFLOW.md
+=== EVALUATOR | docs/M22_EVALUATION_PACKET.md; docs/M5_R35A_EVALUATION_PATHWAYS.md
 <h1>See what the packet still needs</h1><p class="lead">The evaluation workspace shows which evidence is verified, which is missing, and why the packet is on hold.</p>
-<figure class="crop"><div style="height:250px"><img src="images/evaluation.jpg" alt="Evaluation page"></div><figcaption>Each panel covers one part of the evaluation. A hold always says what is missing.</figcaption></figure>
-<ol><li>Open your queue. It lists the cases an administrator assigned to you, the packet deadline and what is outstanding.</li><li>Choose the case ID to open its evaluation.</li><li>Check the team, language and access, and the five domains: physical, cognitive, communication, social-emotional and adaptive.</li><li>Go through the [[MDE packet checklist]]. Each item shows its own state.</li><li>Refresh the page after a reviewer has recorded a decision.</li></ol>
-<table class="tight"><tr><th style="width:210px">Checklist state</th><th>What to do</th></tr>
-<tr><td>Verified evidence registered</td><td>Nothing. The item is complete.</td></tr>
-<tr><td>Verification required</td><td>Make sure the document has been handed in and that a reviewer knows about it.</td></tr>
-<tr><td>Applicability undetermined</td><td>Ask the reviewer to decide whether the item applies to this child.</td></tr>
-<tr><td>Separate consent scope required</td><td>You cannot see consent details without a separate assignment. Ask the coordinator.</td></tr></table>
-<div class="note"><h3>Documents are registered outside the browser</h3><p>An authorized reviewer registers and reviews documents with separate commands on the server. This page shows the result. It never decides eligibility and never submits a packet.</p></div>
+<ol><li>Open your queue. It lists the cases an administrator assigned to you, the packet deadline and what is outstanding.</li><li>Choose the case ID to open its evaluation.</li><li>Check the team, language and access, and the five domains: physical, cognitive, communication, social-emotional and adaptive.</li></ol>
+<h2>File the packet</h2>
+<ol><li>Choose [[Evaluation packet]], find the document and choose [[File]]. A supervisor opens it and decides.</li><li>If something was wrong, choose [[File a new version]]. It needs its own review. The earlier one stays in the history.</li></ol>
+<figure><img src="images/evaluation-packet.jpg" alt="A document of the evaluation packet"><figcaption>A corrected report waits for a supervisor again, although the first one was verified.</figcaption></figure>
+<table class="tight"><tr><th style="width:210px">State</th><th>What to do</th></tr>
+<tr><td>Not filed yet, Not usable</td><td>File the document, or a better version.</td></tr>
+<tr><td>Not decided whether it is needed</td><td>File the submission checklist first. A supervisor decides from it.</td></tr>
+<tr><td>Hidden: needs consent access</td><td>Ask the administrator for the Consent assignment on this case.</td></tr>
+<tr><td>No longer counts</td><td>The supervisor lost access to the case. Ask the administrator to grant it again.</td></tr></table>
+<div class="note"><h3>What EISC leaves to you</h3><p>It never decides eligibility and never sends a packet. The team, the findings and the conclusion are still recorded with separate commands on the server.</p></div>
 === SUPERVISOR | docs/M13_SUPERVISION_SLICE.md
 <h1>Unblock late work</h1><p class="lead">The supervision queue shows cases with overdue, blocked or unassigned work. Your own cases are not yours to supervise.</p>
 <h2>Arrange temporary coverage</h2>
@@ -161,17 +163,17 @@
 === ADMINISTRATOR | docs/M5_CASE_ACCESS_ADMINISTRATION.md
 <h1>Grant access to a case</h1><p class="lead">A role alone opens no case. Grant each kind of access separately, and end it when it is no longer needed.</p>
 <ol><li>Open [[Case assignments]] and enter the exact case ID.</li><li>Find the kind of access, select the person and choose [[Grant access]].</li><li>To end it, choose [[End access]] and confirm.</li></ol>
-<figure><img style="width:88%" src="images/case-assignments.jpg" alt="Evaluation access"><figcaption>Evaluation access for one case, with the date and the approver.</figcaption></figure>
-<table class="tight"><tr><th style="width:215px">Access</th><th style="width:170px">Who can hold it</th><th>What it allows</th></tr>
+<figure><img style="width:78%" src="images/case-assignments.jpg" alt="Evaluation access"><figcaption>Evaluation access for one case, with the date and the approver.</figcaption></figure>
+<table class="tight"><tr><th style="width:215px">Access</th><th style="width:215px">Who can hold it</th><th>What it allows</th></tr>
 <tr><td>Family plan</td><td>The case’s coordinator</td><td>Read the plan and enter the signed one</td></tr>
-<tr><td>Transition and closing</td><td>The case’s coordinator</td><td>Record the plan and notification, close the case</td></tr>
+<tr><td>Transition and closing</td><td>The case’s coordinator</td><td>Record transition, close the case</td></tr>
 <tr><td>Staffing</td><td>The case’s coordinator</td><td>Work on staffing and close first-visit tasks</td></tr>
 <tr><td>Evidence review</td><td>Independent supervisor</td><td>Verify documents</td></tr>
-<tr><td>Consent</td><td>Both of the above</td><td>Enter consents, or approve them</td></tr>
-<tr><td>Coverage and reassignment</td><td>Independent supervisor</td><td>See the case in the queue, cover or reassign it</td></tr>
+<tr><td>Consent</td><td>Both of these, or an evaluator</td><td>Enter or approve consents</td></tr>
+<tr><td>Coverage and reassignment</td><td>Independent supervisor</td><td>See, cover or reassign the case</td></tr>
 <tr><td>Evaluation</td><td>Evaluator</td><td>Work on the evaluation</td></tr>
 <tr><td>Billing</td><td>Biller</td><td>Calculate and record claims</td></tr>
-<tr><td>Billing review</td><td>Independent supervisor</td><td>Confirm activity, approve claims and payments</td></tr></table>
+<tr><td>Billing review</td><td>Independent supervisor</td><td>Confirm time, approve claims</td></tr></table>
 <div class="note warn"><h3>Before you end evidence review</h3><p>Evidence that this supervisor verified stops counting for open work until they are assigned again.</p></div>
 <h2>Emergency access</h2>
 <p>If a coordinator is unreachable and a deadline cannot wait, open [[Emergency grants]]. Name one case, one recipient and the reason. It lasts 60 minutes at most and shows a restricted summary. Choose [[Revoke grant]] when it is over.</p>

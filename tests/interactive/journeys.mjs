@@ -1211,6 +1211,85 @@ async function signedIn(run) {
     assert.equal(sql("SELECT authorization_id FROM service WHERE id='SYN-LATE-PT'"), 'SYN-PT-1');
   });
 
+  await run.check('evaluation packet: filed once, decided by another person, and a corrected report starts again', async () => {
+    const { page } = evaluator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const pdf = text => ({ name: 'packet.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.7\n${text}`) });
+    const item = (person, kind) => person.page.locator(`[data-packet-item=${kind}]`);
+    const file = async (kind, text, button = /^File: /) => {
+      await item(evaluator, kind).getByRole('button', { name: button }).click();
+      await item(evaluator, kind).getByLabel(/: file$/).setInputFiles(pdf(text));
+      await item(evaluator, kind).getByRole('button', { name: 'File document' }).click();
+    };
+    const verify = async (kind, checked) => {
+      const card = item(supervisor, kind);
+      assert.equal(await card.getByRole('button', { name: 'Record decision' }).isDisabled(), true);
+      await Promise.all([review.waitForEvent('download'), card.getByRole('button', { name: /^Open original/ }).click()]);
+      await card.getByLabel(/^Is this the right document/).selectOption('verified');
+      await card.getByLabel('What you checked').fill(checked);
+      await card.getByRole('button', { name: 'Record decision' }).click();
+      await card.getByText('Verified', { exact: true }).waitFor();
+    };
+
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill(caseId);
+    await admin.button('Open case').click();
+    for (const [scope, label] of [['evaluation', 'Evaluator'], ['consents', 'Supervisor or evaluator']]) {
+      const access = admin.page.locator(`[data-access-scope=${scope}]`);
+      await access.getByLabel(label).selectOption('M16-EVAL');
+      await admin.button('Grant access', access).click();
+      await access.getByText(/^M16-EVAL since /).waitFor();
+    }
+
+    await evaluator.go('/queue');
+    await page.getByRole('link', { name: `Open evaluation ${caseId}` }).click();
+    await page.getByRole('link', { name: 'Evaluation packet', exact: true }).click();
+    await item(evaluator, 'mde_submission_checklist').getByText('Not filed yet').waitFor();
+    await evaluator.accessible('empty packet');
+
+    // The answer to the first save is lost. The checklist is filed once.
+    await page.route(`**/api/workspace/cases/${caseId}/packet/documents`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await evaluator.expecting(/ERR_CONNECTION_RESET/, () => file('mde_submission_checklist', 'Synthetic checklist'));
+    await evaluator.alert('The outcome is uncertain.');
+    await evaluator.accessible('packet filing form');
+    await evaluator.button('File document').click();
+    await evaluator.sees('Submission checklist: filed. A supervisor must verify it.');
+    assert.equal(sql('SELECT count(*) FROM mde_packet_intake'), '1');
+    await file('mde_signed_evaluation_consent', 'Synthetic evaluation consent');
+    await evaluator.sees('Signed evaluation consent: filed.');
+    await file('mde_report', 'Synthetic report');
+    await evaluator.sees('Evaluation report: filed.');
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: `3 waiting, evaluation packet of ${caseId}` }).click();
+    await verify('mde_submission_checklist', 'The checklist names the child and is complete');
+    const delay = item(supervisor, 'mde_delay_documentation');
+    await delay.getByLabel(/is it needed\?$/).selectOption('not_applicable');
+    await delay.getByLabel('Why, according to the checklist').fill('The checklist shows no delay');
+    await supervisor.accessible('packet decisions');
+    await supervisor.screenshot('supervisor-packet');
+    await delay.getByRole('button', { name: 'Record whether it is needed' }).click();
+    await delay.getByText('Not needed', { exact: true }).waitFor();
+    await verify('mde_signed_evaluation_consent', 'Signature and date are on the form');
+    await verify('mde_report', 'The report names the child and is signed');
+
+    // EI-05: the corrected report does not inherit the decision on the first one.
+    await page.reload();
+    await item(evaluator, 'mde_report').getByText('Verified', { exact: true }).waitFor();
+    await file('mde_report', 'Synthetic corrected report', /^File a new version: /);
+    await item(evaluator, 'mde_report').getByText('Waiting for a supervisor', { exact: true }).waitFor();
+    await item(evaluator, 'mde_report').getByText('History').click();
+    await item(evaluator, 'mde_report').getByText(/^Replaced by a newer version\./).waitFor();
+    await evaluator.accessible('packet with a new version');
+    await evaluator.screenshot('evaluator-packet');
+    assert.equal(sql("SELECT count(*)||' '||count(r.intake_id) FROM mde_packet_intake p LEFT JOIN mde_packet_review r ON r.intake_id=p.id"), '4 3');
+    await coordinator.go(`${root}/packet`);
+    await coordinator.alert('Evaluator or supervisor access required.');
+  });
+
   await run.check('facts before a call: verified, reported and limits', async () => {
     const { page } = coordinator;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`);
@@ -1259,8 +1338,8 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/evidence', '/policy-values']],
-      [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/evidence', '/policy-values']],
+      [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];
     await Promise.all(pages.map(async ([person, paths]) => {

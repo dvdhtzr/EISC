@@ -121,8 +121,19 @@ try {
 
   await evaluator.go('/queue');
   await still(evaluator, 'evaluation-queue');
-  await evaluator.go('/cases/DEMO-001/evaluation');
-  await still(evaluator, 'evaluation');
+  // Two versions of a report take a supervisor's decision in between, so the page gets that answer.
+  const report = { mediaType: 'application/pdf', bytes: 48_000, filedBy: 'DEMO-EVALUATOR', canReview: false, openedByMe: false };
+  await evaluator.page.route('**/api/workspace/cases/DEMO-001/packet', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, files: true, reviews: false, checklistId: null, checklistOpenedByMe: false,
+    items: [{ kind: 'mde_report', conditional: false, restricted: false, canFile: true, verifiedElsewhere: false, canSetRequirement: false, requirement: null,
+      documents: [{ ...report, id: '2'.repeat(32), previousId: '1'.repeat(32), status: 'waiting', filedAt: '2026-10-26T14:00:00Z', reviewerCurrent: false, review: null, openings: [] },
+        { ...report, id: '1'.repeat(32), previousId: null, status: 'replaced', filedAt: '2026-10-20T14:00:00Z', reviewerCurrent: true, openings: [],
+          review: { decision: 'verified', reason: 'The report names the child and is signed', by: 'DEMO-REVIEWER', at: '2026-10-21T15:00:00Z' } }] }]
+  } }), { times: 1 });
+  await evaluator.go('/cases/DEMO-001/packet');
+  const packet = evaluator.page.locator('[data-packet-item=mde_report]');
+  await packet.getByText('History').click();
+  await still(evaluator, 'evaluation-packet', packet);
   await evaluator.go('/cases/DEMO-001/coordinator');
   await evaluator.alert('You do not have access to this case.');
   await still(evaluator, 'refused-access');

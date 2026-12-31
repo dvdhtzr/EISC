@@ -82,8 +82,8 @@ export const requestStatus = {
 export const maximumBytes = 16 * 1024 * 1024;
 
 const extensions: Record<string, string> = { 'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg' };
-export const originalName = (item: Pick<CaseDocument, 'id' | 'mediaType'>) =>
-  `EISC-document-${item.id.slice(0, 12)}${extensions[item.mediaType] ?? ''}`;
+export const originalName = (item: Pick<CaseDocument, 'id' | 'mediaType'>, area = 'document') =>
+  `EISC-${area}-${item.id.slice(0, 12)}${extensions[item.mediaType] ?? ''}`;
 
 export const size = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
