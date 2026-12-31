@@ -246,6 +246,18 @@ internal static class DocumentEndpoints
                 Run(http, true, (identity, ct) => Json(repository.DecideAuthorizationAsync(identity, caseId, entryId, body, ct))));
 
         // Reviews of the plan, progress reports and what was done after a withdrawn consent.
+        app.MapGet(Case + "/service-visits", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadServiceVisitsAsync(identity, caseId, ct))));
+        app.MapPost(Case + "/service-visits/start-status", (HttpContext http, string caseId, ServiceStartStatus body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordServiceStartStatusAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/service-visits/leave", (HttpContext http, string caseId, ProviderLeave body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordProviderLeaveAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/service-visits/missed", (HttpContext http, string caseId, MissedVisit body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordMissedVisitAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/service-visits/missed/{missedId}/make-up", (HttpContext http, string caseId, string missedId, MakeUpVisit body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordMakeUpVisitAsync(identity, caseId, missedId, body, ct))));
+        app.MapPost(Case + "/service-visits/resumptions", (HttpContext http, string caseId, ServiceResumption body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordServiceResumptionAsync(identity, caseId, body, ct))));
         app.MapGet(Case + "/follow-up", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadPlanFollowUpAsync(identity, caseId, ct))));
         app.MapPost(Case + "/follow-up/reviews", (HttpContext http, string caseId, PlanReviewStep body) =>

@@ -586,6 +586,9 @@ GRANT EXECUTE ON FUNCTION eisc_follow_up_read(text,text),eisc_follow_up_review(t
 REVOKE ALL ON supplemental_authorization,supplemental_authorization_review,supplemental_evaluation_event FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_supplemental_enter(text,text,text,jsonb),eisc_supplemental_review(text,text,text,jsonb),
     eisc_supplemental_event(text,text,text,jsonb) TO eisc_runtime;
+REVOKE ALL ON service_start_status,provider_leave,service_visit_missed,service_visit_make_up,service_resumption FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_service_visits_read(text,text),eisc_service_visits_start(text,text,jsonb),eisc_service_visits_leave(text,text,jsonb),
+    eisc_service_visits_missed(text,text,jsonb),eisc_service_visits_make_up(text,text,text,jsonb),eisc_service_visits_resumed(text,text,jsonb) TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any

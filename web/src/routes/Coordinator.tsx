@@ -208,6 +208,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/plan`}>Family plan</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/changes`}>Plan changes</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/follow-up`}>Reviews and follow-up</Link>
+          <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/service-visits`}>Service starts and visits</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/consents`}>Consent</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/packet`}>Evaluation packet</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/visits`}>Evaluation visits</Link>

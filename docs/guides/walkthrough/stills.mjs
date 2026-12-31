@@ -370,6 +370,21 @@ try {
     withdrawals: [{ consentId: 'CONSENT-2', serviceId: 'SVC-001', discipline: 'speech', purpose: 'telehealth', withdrawnOn: '2027-03-20',
       recordedOn: '2027-03-20', followUp: null }]
   } }), { times: 1 });
+  await c.route('**/api/workspace/cases/DEMO-001/service-visits', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', hasAccess: true, childName: 'Maya Example', isOpen: true, today: '2027-04-23', records: true,
+    services: [{ id: 'SVC-001', discipline: 'speech', firstVisitOn: null, startStatus: 'draft', canFile: false,
+      startSteps: [{ step: 'draft', occurredOn: '2027-04-20', reference: null, note: null, by: 'OSC-001', at: '2027-04-20T15:00:00Z' }],
+      leave: [{ id: '8'.repeat(32), provider: 'Synthetic Speech Agency', startsOn: '2027-05-10', endsOn: null, note: 'The therapist told the coordinator',
+        status: 'planned', by: 'OSC-001', at: '2027-04-21T15:00:00Z' }],
+      missed: 2, madeUp: 1,
+      visits: [{ id: '9'.repeat(32), missedOn: '2027-04-08', reason: 'No therapist during the gap', by: 'OSC-001',
+          makeUp: { heldOn: '2027-04-22', reference: 'Attendance sheet 12', by: 'OSC-001', at: '2027-04-22T15:00:00Z' } },
+        { id: 'a'.repeat(32), missedOn: '2027-04-15', reason: 'No therapist during the gap', by: 'OSC-001', makeUp: null }],
+      resumptions: [{ resumedOn: '2027-04-21', reportedBy: 'Parent, by phone', note: 'The therapist is back', by: 'OSC-001', at: '2027-04-21T16:00:00Z' }] }]
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/service-visits');
+  await still(coordinator, 'service-visits', c.locator('section.panel').first());
+
   await coordinator.go('/cases/DEMO-001/follow-up');
   await still(coordinator, 'follow-up', c.locator('section.panel').first());
 
