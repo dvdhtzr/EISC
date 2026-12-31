@@ -580,6 +580,9 @@ GRANT EXECUTE ON FUNCTION eisc_plan_change_read(text,text),eisc_plan_change_add(
 REVOKE ALL ON plan_change_official,plan_change_official_review,plan_change_effect,plan_change_billing_flag FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_plan_change_enter_official(text,text,text,jsonb),eisc_plan_change_review_official(text,text,text,jsonb),
     eisc_plan_change_put_in_effect(text,text,text) TO eisc_runtime;
+REVOKE ALL ON plan_review_step,progress_report_request,progress_report_receipt,consent_withdrawal_follow_up FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_follow_up_read(text,text),eisc_follow_up_review(text,text,jsonb),eisc_follow_up_report(text,text,jsonb),
+    eisc_follow_up_receipt(text,text,text,jsonb),eisc_follow_up_withdrawal(text,text,text,jsonb),eisc_follow_up_attention(text) TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
