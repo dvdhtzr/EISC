@@ -52,6 +52,7 @@ public static class CaseExportSections
             ["evaluation_followup_completion"] = "evaluation_followup_completion",
             ["evaluation_packet_requirement"] = "mde_packet_applicability",
             ["evaluation_packet_document"] = "mde_packet_intake",
+            ["evaluation_packet_opening"] = "mde_packet_opening",
             ["evaluation_packet_review"] = "mde_packet_review",
             ["evaluation_team"] = "evaluation_team_record",
             ["evaluation_access"] = "evaluation_access_record",

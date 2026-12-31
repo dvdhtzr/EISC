@@ -236,7 +236,10 @@ function EvaluationPanel({ caseId, context }: { caseId: string; context: Workspa
   return <section className="evaluation-workspace">
     <Link to="/queue">Back to work queue</Link>
     <h1>Evaluation {data ? `- ${data.caseId}` : ''}</h1>
-    <button className="secondary-button" onClick={() => setRetry(v => v + 1)}>Refresh</button>
+    <div className="action-row">
+      <button type="button" className="secondary-button" onClick={() => setRetry(v => v + 1)}>Refresh</button>
+      <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/packet`}>Evaluation packet</Link>
+    </div>
     {error && <p className="error-message" role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading evaluation...</p>}
     {data && <EvaluationDetails data={data} context={context} />}
@@ -250,6 +253,8 @@ function EvaluationDetails({ data, context }: {
   const local = (value: string) => new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium', timeStyle: 'short', timeZone: data.timeZone
   }).format(new Date(value));
+
+  const packetPath = `/cases/${encodeURIComponent(data.caseId)}/packet`;
 
   return <div className="evaluation-grid">
     <section className="evaluation-panel">
@@ -318,9 +323,7 @@ function EvaluationDetails({ data, context }: {
               {document.reason && <p>Finding: {document.reason}</p>}
             </details>
           </article>)}
-        <p className="muted">The authorized offline document workflow records and
-          independently reviews pathway sources. Pathway conflicts require
-          human resolution; this workspace does not switch paths automatically.</p>
+        <p className="muted">Pathway conflicts require human resolution. This workspace does not switch paths automatically.</p>
       </>}
     </section>
     <section className="evaluation-panel">
@@ -529,9 +532,8 @@ function EvaluationDetails({ data, context }: {
       <h3>Document collection and review history</h3>
 
       <p className="muted">
-        Receive documents through the authorized offline
-        intake workflow. Refresh this workspace after an
-        independent reviewer records a decision.
+        File each document on the <Link to={packetPath}>evaluation packet</Link> page. Refresh this
+        page after a supervisor has decided.
       </p>
 
       {data.packetHistory.length === 0 &&
@@ -650,8 +652,8 @@ function EvaluationDetails({ data, context }: {
       )}
 
       <p className="muted">
-        The authorized offline reviewer records applicability
-        decisions. Packet readiness does not establish submission,
+        A supervisor decides on the <Link to={packetPath}>evaluation packet</Link> page which of these
+        are needed. Packet readiness does not establish submission,
         acceptance, distribution or receipt.
       </p>
     </section>

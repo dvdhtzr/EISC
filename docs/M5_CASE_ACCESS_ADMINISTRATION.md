@@ -12,6 +12,7 @@ in the database.
 | `documents_review` | an independent supervisor | verify the evidence |
 | `consents` | the case's assigned coordinator | read and [enter consents, refusals and withdrawals](M21_CONSENT.md) (added by M21) |
 | `consents` | an independent supervisor | together with `documents_review`: approve an [entered consent](M21_CONSENT.md), and [verify service-start dates](M19_DECISION_MAKERS.md), which may reveal consent (added by M19) |
+| `consents` | an evaluator who is not the coordinator's own person | together with `evaluation`: file and read the consent documents of the [evaluation packet](M22_EVALUATION_PACKET.md) (added by M22). The supervisor who decides on them needs it too |
 | `coordination_assignment` | an independent supervisor | see the case in the supervision queue, [cover or reassign it](M13_SUPERVISION_SLICE.md) (added by M13) |
 | `evaluation` | an evaluator who is not the coordinator's own person | see the case in the evaluation queue and work on its evaluation (added after M16) |
 | `billing` | a biller who is not the coordinator's own person | [calculate and record the case's claims](M14_BILLING_SLICE.md) (added by M14) |
@@ -57,7 +58,7 @@ accounts or change roles.
 
 ## Upgrade
 
-Apply migrations up to `20261231200000_BrowserDecisionMakers`, then rerun
+Apply migrations up to `20270109100000_PacketEntry`, then rerun
 `deploy/sql/provision-runtime-role.sql`.
 
 Acceptance: `M5_CASE_ACCESS_ADMINISTRATION_PASS` (`--referral-clock-only`) and

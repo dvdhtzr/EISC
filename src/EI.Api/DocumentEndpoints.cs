@@ -19,38 +19,44 @@ internal static class DocumentEndpoints
     /// The only addresses that accept a form with a file. All others accept only JSON.
     internal static bool AcceptsForm(HttpRequest request) =>
         request.Path.Value?.Split('/') is ["", "api", "workspace", "cases", { Length: > 0 }, "documents"]
+            or ["", "api", "workspace", "cases", { Length: > 0 }, "packet", "documents"]
             or ["", "api", "workspace", "referrals"] &&
         request.HasFormContentType;
 
     internal static void Install(WebApplication app, BrowserCallContextAuthenticator authenticator,
         ScopedEventRepository repository, WindowsFileBlobStore? blobs)
     {
-        async Task<CallContext?> Authenticate(HttpContext http, string? csrf, bool mutation)
+        async Task<CallContext?> Authenticate(HttpContext http, string? csrf, bool mutation, ToolPurpose first)
         {
             var token = http.Request.Cookies[BrowserRequestBoundary.SessionCookie];
             try
             {
                 return await authenticator.TryAuthenticateAsync(
-                    token, csrf, mutation, ToolPurpose.Coordination, http.RequestAborted);
+                    token, csrf, mutation, first, http.RequestAborted);
             }
             catch (UnauthorizedAccessException)
             {
-                // Not a coordinator. Supervisors review.
+                // Not a coordinator or evaluator. Supervisors review.
                 return await authenticator.TryAuthenticateAsync(
                     token, csrf, mutation, ToolPurpose.Audit, http.RequestAborted);
             }
         }
 
         async Task<IResult> Run(HttpContext http, bool mutation,
-            Func<RepositoryIdentity, CancellationToken, Task<IResult>> action)
+            Func<RepositoryIdentity, CancellationToken, Task<IResult>> action, ToolPurpose first = ToolPurpose.Coordination)
         {
             try
             {
-                var context = await Authenticate(http, mutation ? BrowserRequestBoundary.ReadCsrfHeader(http) : null, mutation);
+                var context = await Authenticate(http, mutation ? BrowserRequestBoundary.ReadCsrfHeader(http) : null, mutation, first);
                 if (context is null)
-                    return mutation && await Authenticate(http, null, false) is not null
+                    return mutation && await Authenticate(http, null, false, first) is not null
                         ? Results.StatusCode(403) : Results.Unauthorized();
-                var purpose = context.Purpose == ToolPurpose.Audit ? "audit" : "coordination";
+                var purpose = context.Purpose switch
+                {
+                    ToolPurpose.Audit => "audit",
+                    ToolPurpose.Evaluation => "evaluation",
+                    _ => "coordination"
+                };
                 return await action(new(context.AgencyId, context.ActorId, purpose), http.RequestAborted);
             }
             catch (UnauthorizedAccessException) { return Results.StatusCode(403); }
@@ -129,6 +135,27 @@ internal static class DocumentEndpoints
         app.MapPost(Case + "/documents/{documentId}/reviews",
             (HttpContext http, string caseId, string documentId, DocumentDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecideDocumentAsync(identity, caseId, documentId, body, ct))));
+
+        app.MapGet(Case + "/packet", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadPacketAsync(identity, caseId, ct)), ToolPurpose.Evaluation));
+
+        app.MapPost(Case + "/packet/documents", (HttpContext http, string caseId) =>
+            Run(http, true, (identity, ct) => File<PacketFiling>(http, () => repository.ReadPacketAsync(identity, caseId, ct),
+                (filing, file, store) => repository.FilePacketDocumentAsync(identity, caseId, filing, file, store, ct), ct),
+                ToolPurpose.Evaluation));
+
+        app.MapGet(Case + "/packet/documents/{documentId}/original", (HttpContext http, string caseId, string documentId) =>
+            Run(http, false, (identity, ct) => Original("packet", documentId,
+                fetch => repository.OpenPacketDocumentAsync(identity, caseId, documentId, fetch, ct)), ToolPurpose.Evaluation));
+
+        app.MapPost(Case + "/packet/documents/{documentId}/reviews",
+            (HttpContext http, string caseId, string documentId, PacketDecision body) =>
+                Run(http, true, (identity, ct) => Json(repository.DecidePacketDocumentAsync(identity, caseId, documentId, body, ct)),
+                    ToolPurpose.Evaluation));
+
+        app.MapPost(Case + "/packet/requirements", (HttpContext http, string caseId, PacketRequirement body) =>
+            Run(http, true, (identity, ct) => Json(repository.RequirePacketDocumentAsync(identity, caseId, body, ct)),
+                ToolPurpose.Evaluation));
 
         app.MapGet(Case + "/evidence", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadEvidenceAsync(identity, caseId, ct))));

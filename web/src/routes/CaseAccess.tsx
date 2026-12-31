@@ -29,7 +29,7 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
   { scope: 'documents_review', title: 'Evidence review',
     purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' },
   { scope: 'consents', title: 'Consent',
-    purpose: 'Lets the case\'s coordinator read and enter what the family signed, refused or withdrew. Lets a supervisor who reviews evidence approve a consent, and verify the dates of a service start.' },
+    purpose: 'Lets the case\'s coordinator read and enter what the family signed, refused or withdrew. Lets a supervisor who reviews evidence approve a consent, and verify the dates of a service start. In the evaluation packet, the evaluator and the supervisor need it for the consent documents.' },
   { scope: 'coordination_assignment', title: 'Coverage and reassignment',
     purpose: 'Lets a supervisor see this case in the supervision queue, start or end temporary coverage, and reassign the case.' },
   { scope: 'evaluation', title: 'Evaluation',
@@ -137,6 +137,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
         const review = !['plans', 'transition', 'staffing'].includes(scope);
         const [role, eligible] = scope === 'billing' ? ['biller', access.billers] as const
           : scope === 'evaluation' ? ['evaluator', access.evaluators] as const
+          : scope === 'consents' ? ['supervisor or evaluator', [...new Set([...access.reviewers, ...access.evaluators])]] as const
           : ['supervisor', access.reviewers] as const;
         const reviewer = selected[scope] ?? '';
         const reviewers = eligible.filter(id =>
@@ -170,7 +171,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
             ? reviewers.length === 0
               ? <p className="muted">No other eligible {role} account is available.</p>
               : <div className="operational-form">
-                  <label htmlFor={`access-reviewer-${scope}`}>{roleLabel(role)}</label>
+                  <label htmlFor={`access-reviewer-${scope}`}>{scope === 'consents' ? 'Supervisor or evaluator' : roleLabel(role)}</label>
                   <select id={`access-reviewer-${scope}`} value={reviewer} disabled={busy}
                     onChange={event => setSelected({ ...selected, [scope]: event.target.value })}>
                     <option value="">Select a {role}</option>
