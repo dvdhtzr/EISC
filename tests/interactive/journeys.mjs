@@ -933,6 +933,26 @@ async function signedIn(run) {
     await row.waitFor({ state: 'detached' });
   });
 
+  // The coordinator files a document of the case, and the supervisor opens and verifies it.
+  const fileVerified = async (root, kind, label) => {
+    const { page } = coordinator, review = supervisor.page;
+    await coordinator.go(`${root}/documents`);
+    await coordinator.button('File a document').click();
+    await page.getByLabel('What you think it is').selectOption(kind);
+    await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'form.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.7\n${label}`) });
+    await page.getByLabel('Short description').fill(label);
+    await page.getByLabel('Received on').fill(await page.getByLabel('Received on').getAttribute('max'));
+    await coordinator.button('File document').click();
+    await coordinator.sees('The document was filed.');
+    await supervisor.go(`${root}/documents`);
+    const document = review.locator('[data-document]').filter({ has: review.getByRole('heading', { name: label, exact: true }) });
+    await Promise.all([review.waitForEvent('download'), document.getByRole('button', { name: `Open original of ${label}` }).click()]);
+    await document.getByLabel('What this document really is').selectOption(kind);
+    await document.getByLabel('What you checked').fill('This is what its description says');
+    await supervisor.button('Record decision', document).click();
+    await supervisor.sees(`${label}: your decision was recorded.`);
+  };
+
   await run.check('plan: entered from the signed form, saved once, approved by another person, and only speech is staffed', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
@@ -952,20 +972,7 @@ async function signedIn(run) {
     await admin.button('Grant access', evidence).click();
     await admin.sees('Access granted to DEMO-REVIEWER.');
 
-    await coordinator.go(`${root}/documents`);
-    await coordinator.button('File a document').click();
-    await page.getByLabel('What you think it is').selectOption('family_plan');
-    await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nSynthetic plan') });
-    await page.getByLabel('Short description').fill('Synthetic signed plan');
-    await page.getByLabel('Received on').fill(await page.getByLabel('Received on').getAttribute('max'));
-    await coordinator.button('File document').click();
-    await coordinator.sees('The document was filed.');
-    await supervisor.go(`${root}/documents`);
-    await Promise.all([review.waitForEvent('download'), review.getByRole('button', { name: 'Open original of Synthetic signed plan' }).click()]);
-    await review.getByLabel('What this document really is').selectOption('family_plan');
-    await review.getByLabel('What you checked').fill('This is the signed family plan');
-    await supervisor.button('Record decision').click();
-    await supervisor.sees('Synthetic signed plan: your decision was recorded.');
+    await fileVerified(root, 'family_plan', 'Synthetic signed plan');
 
     await coordinator.go(`${root}/coordinator`);
     await page.getByRole('link', { name: 'Family plan', exact: true }).click();
@@ -1017,6 +1024,158 @@ async function signedIn(run) {
     assert.equal(await coordinator.button('Enter the signed plan').count(), 0);
   });
 
+  await run.check('consent: signed, refused and withdrawn answers, each saved once', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const consent = () => sql(`SELECT count(*)||' '||coalesce(max(version)::text,'-')||' '||count(revoked_at) FROM consent WHERE case_id='${caseId}'`);
+    const loseAnswer = async (person, path, button) => {
+      await person.page.route(path, async route => {
+        await route.fetch();
+        await route.abort('connectionreset');
+      }, { times: 1 });
+      await person.expecting(/ERR_CONNECTION_RESET/, () => person.button(button).click());
+      await person.alert('The outcome is uncertain.');
+      await person.button(button).click();
+    };
+    await coordinator.go(`${root}/consents`);
+    await coordinator.sees('You need access to the consents of this case.');
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill(caseId);
+    await admin.button('Open case').click();
+    const access = admin.page.locator('[data-access-scope=consents]');
+    await access.getByRole('button', { name: 'Grant to OSC-001' }).click();
+    await admin.sees('Access granted to OSC-001.');
+    await access.getByLabel('Supervisor').selectOption('DEMO-REVIEWER');
+    await admin.button('Grant access', access).click();
+    await admin.sees('Access granted to DEMO-REVIEWER.');
+    await admin.accessible('consent assignments');
+
+    await fileVerified(root, 'consent_form', 'Synthetic consent of Avery Example');
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Consent', exact: true }).click();
+    await coordinator.button('Record a signed consent').click();
+    await page.getByLabel('Service', { exact: true }).selectOption({ label: 'Speech therapy' });
+    await page.getByLabel('Purpose', { exact: true }).selectOption('service_start');
+    await page.getByText('Nobody may sign for this service and purpose yet.').waitFor();
+
+    // The supervisor records who may decide, from the same form.
+    await supervisor.go(`${root}/evidence`);
+    const panel = review.locator('section').filter({ has: review.getByRole('heading', { name: 'Decision-makers' }) });
+    await panel.getByText('Name a person from a document', { exact: true }).click();
+    await panel.getByLabel('Document that names the person').selectOption({ label: 'Synthetic consent of Avery Example' });
+    await panel.getByLabel('Full name, as the document shows it').fill('Avery Example');
+    await panel.getByRole('button', { name: 'Name this person' }).click();
+    await supervisor.sees('Avery Example is linked to this case.');
+    await panel.getByText("Review a person's authority", { exact: true }).click();
+    await panel.getByLabel('Person', { exact: true }).selectOption('PRN-001');
+    await panel.getByLabel('Service', { exact: true }).selectOption({ index: 1 });
+    await panel.getByLabel('Purpose', { exact: true }).selectOption({ label: 'starting the service' });
+    await panel.getByRole('button', { name: 'Start review' }).click();
+    await panel.getByLabel('Document', { exact: true }).selectOption({ index: 1 });
+    await panel.getByLabel(/^Relationship to the child/).selectOption('parent');
+    await panel.getByLabel('May this person decide?').selectOption('authorized');
+    await panel.getByLabel('From this day').fill('2026-10-01');
+    await panel.getByLabel('What you checked').fill('The synthetic form names the parent');
+    await panel.getByRole('button', { name: 'Record decision' }).click();
+    await supervisor.sees('Avery Example: your decision was recorded.');
+
+    await coordinator.go(`${root}/consents`);
+    await coordinator.button('Record a signed consent').click();
+    await page.getByLabel('Signed form').selectOption({ label: 'Synthetic consent of Avery Example' });
+    await page.getByLabel('Service', { exact: true }).selectOption({ label: 'Speech therapy' });
+    await page.getByLabel('Purpose', { exact: true }).selectOption('service_start');
+    await page.getByLabel('Who signed').selectOption({ label: 'Avery Example' });
+    await page.getByLabel('Signed on').fill('2026-10-12');
+    await page.getByLabel('Other recipients, one on each line').fill('Synthetic Speech Agency');
+    await page.getByLabel('Service needs and schedule').check();
+    await page.getByLabel('How it may be shared').selectOption('written');
+    await coordinator.accessible('consent form');
+    await coordinator.screenshot('coordinator-consent-form');
+    await loseAnswer(coordinator, `**/api/workspace/cases/${caseId}/consents/entries`, 'Send for approval');
+    await coordinator.sees('The consent was sent.');
+    assert.equal(sql('SELECT count(*) FROM consent_entry'), '1');
+    assert.equal(consent(), '0 - 0');
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: `1 waiting, consent of ${caseId}` }).click();
+    await review.getByLabel('Your decision').selectOption('approved');
+    await review.getByLabel('What you checked').fill('Signature, person and scope match the form');
+    await supervisor.accessible('consent decision');
+    await supervisor.screenshot('supervisor-consent');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('The consent is approved and counts now.');
+    assert.equal(consent(), '1 1 0');
+
+    // The family does not want video visits. That needs no form.
+    await coordinator.go(`${root}/consents`);
+    await page.getByText('Counts now').waitFor();
+    await coordinator.button('Record a refusal').click();
+    await page.getByLabel('Service', { exact: true }).selectOption({ label: 'Speech therapy' });
+    await page.getByLabel('What the family refused').selectOption('telehealth');
+    await page.getByLabel('The family said so on').fill('2026-10-12');
+    await page.getByLabel('Who told you, and how').fill('Avery Example, by phone');
+    await coordinator.accessible('refusal form');
+    await loseAnswer(coordinator, `**/api/workspace/cases/${caseId}/consents/refusals`, 'Record refusal');
+    await coordinator.sees('The refusal was recorded and counts now.');
+    await page.getByText('Refused: video visits, speech therapy').waitFor();
+    assert.equal(sql("SELECT count(*) FROM consent_entry WHERE answer='refused'"), '1');
+
+    await page.getByRole('button', { name: /^Withdraw consent: starting the service/ }).click();
+    await page.getByLabel('The family said so on').fill('2026-10-20');
+    await page.getByLabel('Who told you, and how').fill('Avery Example, by phone');
+    await coordinator.accessible('withdrawal form');
+    await loseAnswer(coordinator, '**/withdrawals', 'Record withdrawal');
+    await coordinator.sees('The consent no longer counts.');
+    assert.equal(consent(), '2 2 1');
+    assert.equal(await page.getByRole('button', { name: /^Withdraw consent/ }).count(), 0);
+    await coordinator.accessible('answers of the family');
+    await coordinator.screenshot('coordinator-consents');
+
+    // A plan whose speech authorization was known has nothing to add.
+    await coordinator.go(`${root}/plan`);
+    await page.getByRole('heading', { name: 'Entered plans' }).waitFor();
+    assert.equal(await coordinator.button('Add an authorization').count(), 0);
+  });
+
+  await run.check('authorization: entered after the plan, saved once and approved by another person', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    // A second service of the same plan that waits for its authorization.
+    sql(`INSERT INTO service(agency_id,id,case_id,plan_id,plan_version,discipline,frequency,duration_minutes,mode,location,status,created_by,created_at)
+      SELECT agency_id,'SYN-LATE-PT',case_id,plan_id,plan_version,'physical_therapy','1x weekly',30,'home','home','accepted_no_first_visit','TEST',now()
+      FROM service WHERE case_id='${caseId}' LIMIT 1`);
+    await fileVerified(root, 'authorization', 'Synthetic authorization letter');
+
+    await coordinator.go(`${root}/plan`);
+    await page.getByText('No authorization yet: physical therapy.').waitFor();
+    await coordinator.button('Add an authorization').click();
+    await page.getByLabel('Authorization document').selectOption({ label: 'Synthetic authorization letter' });
+    await page.getByLabel('Service', { exact: true }).selectOption({ label: 'Physical therapy' });
+    await page.getByLabel('Authorization number').fill('SYN-PT-1');
+    await page.getByLabel('Authorized from').fill('2026-10-12');
+    await page.getByLabel('Authorized to').fill('2027-10-11');
+    await page.getByLabel('Authorized units').fill('20');
+    await coordinator.accessible('authorization form');
+    await page.route(`**/api/workspace/cases/${caseId}/plan/authorizations`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Send for approval').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Send for approval').click();
+    await coordinator.sees('The authorization was sent.');
+    assert.equal(sql('SELECT count(*) FROM authorization_entry'), '1');
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: `1 waiting, family plan of ${caseId}` }).click();
+    await review.getByLabel('Your decision').selectOption('approved');
+    await review.getByLabel('What you checked').fill('Number, dates and units match the letter');
+    await supervisor.accessible('authorization decision');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('The authorization is approved.');
+    assert.equal(sql("SELECT authorization_id FROM service WHERE id='SYN-LATE-PT'"), 'SYN-PT-1');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -1042,9 +1201,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

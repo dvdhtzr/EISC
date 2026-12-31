@@ -53,7 +53,8 @@ A request made by mistake can be withdrawn with a reason, until a document is fi
 - Verifying a document says what it is, not what it proves. A supervisor decides that on the
   [Evidence page](M19_EVIDENCE.md), for stages, intake, signed notes, staffing reports and
   [decision-makers](M19_DECISION_MAKERS.md). A signed plan is
-  [entered from its document](M21_FAMILY_PLAN.md). Consent and the documents of the evaluation packet still need the separate offline commands.
+  [entered from its document](M21_FAMILY_PLAN.md), and so is a [consent](M21_CONSENT.md). The documents
+  of the evaluation packet still need the separate offline commands.
 - Files are not scanned for viruses.
 
 ## Records and security

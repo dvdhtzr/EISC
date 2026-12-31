@@ -40,7 +40,9 @@ public sealed partial class ScopedEventRepository
         "name_save_reused", "name_pending", "name_document_unverified", "name_decided", "name_changed", "name_of_another_child",
         "family_save_reused", "family_changed", "family_date_order",
         "assignment_save_reused", "assignment_checked", "assignment_facts_changed", "assignment_incomplete",
-        "plan_save_reused", "plan_exists", "plan_pending", "plan_document_unverified", "plan_authorization_used", "plan_decided"
+        "plan_save_reused", "plan_exists", "plan_pending", "plan_document_unverified", "plan_authorization_used", "plan_decided",
+        "authorization_document_unverified", "authorization_exists", "authorization_pending", "consent_save_reused", "consent_pending",
+        "consent_document_unverified", "consent_signer_unverified", "consent_refused", "consent_current", "consent_withdrawn", "consent_decided"
     ];
 
     public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>

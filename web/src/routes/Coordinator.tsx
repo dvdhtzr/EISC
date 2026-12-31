@@ -15,6 +15,7 @@ import type { Session } from '../auth';
 import HealthFollowup from '../HealthFollowup';
 import FirstVisitTask from '../FirstVisitTask';
 import { readCase, readStaffing } from '../coordinator';
+import { consentPurpose } from '../consent';
 import { assignmentStatus, planAddressText } from '../family';
 import type { CaseEvent, CaseSnapshot, CaseTask, StaffingService, MonthlyMonitoring } from '../coordinator';
 import { deadlineLabel, formatDeadline, humanize, taskLabel } from '../queue';
@@ -204,6 +205,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/documents`}>Documents</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/family`}>Child and family</Link>
           <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/plan`}>Family plan</Link>
+          <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId ?? '')}/consents`}>Consent</Link>
           <button className="secondary-button"
             disabled={loading || writePending} onClick={refresh}>Refresh</button>
         </div>}
@@ -725,7 +727,7 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                       </thead>
                       <tbody>
                         {snapshot.history.consents.map(consent => <tr key={consent.id}>
-                          <td data-label="Purpose">{consent.purpose}</td>
+                          <td data-label="Purpose">{consentPurpose(consent.purpose)}</td>
                           <td data-label="Service">{serviceLink(consent.serviceId)}</td>
                           <td data-label="Revocation">{consent.revokedAt
                             ? 'Revoked' : 'Revocation not recorded'}</td>

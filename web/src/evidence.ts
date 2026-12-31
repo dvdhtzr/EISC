@@ -1,5 +1,6 @@
 import type { DocumentKind } from './documents';
 import { humanize, taskLabel } from './queue';
+import { consentPurposes } from './consent';
 
 export type Area = 'stage' | 'intake' | 'reconciliation' | 'signing' | 'staffing';
 
@@ -168,8 +169,7 @@ export const relationships: Record<string, string> = {
   unknown: 'Not shown'
 };
 
-export const purposeLabel = (purpose: string) =>
-  purpose === 'cpse_transition' ? 'transition to preschool services' : humanize(purpose).toLowerCase();
+export const purposeLabel = (purpose: string) => (consentPurposes[purpose] ?? humanize(purpose)).toLowerCase();
 
 export const authorityStatus: Record<AuthorityStatus, { label: string; meaning: string }> = {
   authorized: { label: 'May decide', meaning: 'Can sign a consent for this service and purpose.' },

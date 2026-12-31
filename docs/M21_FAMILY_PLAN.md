@@ -51,7 +51,7 @@ they use. The same holds for the coordinator of the case.
 ## Limits
 
 - One plan for each case. Changes and a second version are milestone M23.
-- An authorization that arrives after the approval cannot be added yet. That is the next part of M21.
+- An authorization that arrives after the approval is [added on the same page](M21_CONSENT.md).
 - The page records the signed plan. It does not collect signatures or write the official form.
 
 ## Upgrade

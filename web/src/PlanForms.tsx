@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { disciplines, places } from './plan';
-import type { CasePlan, Discipline, Mode, PlanContent, PlanEntry, PlanService } from './plan';
+import type { CasePlan, Discipline, FirstAuthorization, Mode, PlanContent, PlanEntry, PlanService } from './plan';
 import { Panel } from './WorkspaceComponents';
 
 interface ServiceFields {
@@ -139,29 +139,45 @@ function ServiceFieldset({ item, number, busy, onChange, onRemove }: {
   </fieldset>;
 }
 
-export interface PlanDecisionFields { decision: string; finding: string }
+export interface AuthorizationFields extends FirstAuthorization { serviceId: string; documentId: string }
 
-export function PlanDecisionForm({ entry, busy, onSubmit }: {
-  entry: PlanEntry; busy: boolean; onSubmit: (fields: PlanDecisionFields) => void;
+/** A first authorization that arrives after the plan was approved. */
+export function AuthorizationForm({ plan, busy, onSubmit, onCancel }: {
+  plan: CasePlan; busy: boolean; onSubmit: (fields: AuthorizationFields) => void; onCancel: () => void;
 }) {
-  const [decision, setDecision] = useState('');
-  const [finding, setFinding] = useState('');
-  const disabled = busy || !entry.document.openedByMe;
+  const [fields, setFields] = useState({ serviceId: '', documentId: '', number: '', startsOn: '', endsOn: '', units: '' });
+  const set = (name: keyof typeof fields) => (event: { target: { value: string } }) => setFields({ ...fields, [name]: event.target.value });
 
-  return <form className="operational-form" onSubmit={event => {
-    event.preventDefault();
-    onSubmit({ decision, finding: finding.trim() });
-  }}>
-    {!entry.document.openedByMe && <p className="muted">Open the original before you decide.</p>}
-    <label htmlFor={`plan-decision-${entry.id}`}>Your decision</label>
-    <select id={`plan-decision-${entry.id}`} required value={decision} disabled={disabled} onChange={event => setDecision(event.target.value)}>
-      <option value="">Select a decision</option>
-      <option value="approved">Approve: everything matches the signed plan</option>
-      <option value="rejected">Reject: something differs</option>
-    </select>
-    <label htmlFor={`plan-finding-${entry.id}`}>What you checked</label>
-    <input id={`plan-finding-${entry.id}`} required minLength={10} maxLength={500} autoComplete="off" value={finding} disabled={disabled}
-      onChange={event => setFinding(event.target.value)} />
-    <div className="action-row"><button className="primary-button" disabled={disabled}>Record decision</button></div>
-  </form>;
+  return <Panel title="Add an authorization">
+    <form className="operational-form" onSubmit={event => {
+      event.preventDefault();
+      onSubmit({ ...fields, number: fields.number.trim(), units: Number(fields.units) });
+    }}>
+      <label htmlFor="late-document">Authorization document</label>
+      <select id="late-document" required value={fields.documentId} disabled={busy} onChange={set('documentId')}>
+        <option value="">Select a document</option>
+        {plan.authorizationDocuments.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+      {plan.authorizationDocuments.length === 0 && <p className="muted">
+        This case has no verified authorization yet. File it under Documents and ask a supervisor to verify it.</p>}
+      <label htmlFor="late-service">Service</label>
+      <select id="late-service" required value={fields.serviceId} disabled={busy} onChange={set('serviceId')}>
+        <option value="">Select a service</option>
+        {plan.waiting.map(item => <option key={item.id} value={item.id}>{disciplines[item.discipline]}</option>)}
+      </select>
+      <label htmlFor="late-number">Authorization number</label>
+      <input id="late-number" required minLength={2} maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9.\/\-]*" title="Letters, digits, periods, slashes and hyphens"
+        autoComplete="off" value={fields.number} disabled={busy} onChange={set('number')} />
+      <label htmlFor="late-starts">Authorized from</label>
+      <input id="late-starts" type="date" required value={fields.startsOn} disabled={busy} onChange={set('startsOn')} />
+      <label htmlFor="late-ends">Authorized to</label>
+      <input id="late-ends" type="date" required min={fields.startsOn || undefined} value={fields.endsOn} disabled={busy} onChange={set('endsOn')} />
+      <label htmlFor="late-units">Authorized units</label>
+      <input id="late-units" type="number" required min={1} max={10000} value={fields.units} disabled={busy} onChange={set('units')} />
+      <div className="action-row">
+        <button className="primary-button" disabled={busy}>Send for approval</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  </Panel>;
 }

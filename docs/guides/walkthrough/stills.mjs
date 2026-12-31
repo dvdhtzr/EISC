@@ -257,7 +257,7 @@ try {
   // The demo case has its plan already, so the page gets the answer of a new case.
   await v.route('**/api/workspace/cases/DEMO-001/plan', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true,
-    hasPlan: false, canEnter: false, documents: [], entries: [{
+    hasPlan: false, canEnter: false, documents: [], waiting: [], authorizationDocuments: [], authorizations: [], entries: [{
       id: '1'.repeat(32), status: 'pending', signedOn: '2026-10-12', effectiveFrom: '2026-10-12', effectiveTo: null,
       outcomes: ['Maya asks for a snack by pointing or with a word'], enteredBy: 'OSC-001', enteredAt: '2026-10-26T13:00:00Z', canReview: true, review: null,
       document: { id: '2'.repeat(32), label: 'Signed plan', mediaType: 'application/pdf', openedByMe: true },
@@ -271,6 +271,19 @@ try {
   await plan.getByLabel('Your decision').selectOption('approved');
   await plan.getByLabel('What you checked').fill('Outcomes, services and dates match the original');
   await still(supervisor, 'family-plan', plan);
+
+  await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
+    services: [], documents: [], entries: [], consents: [{
+      id: 'CONSENT-1', serviceId: 'SVC-1', discipline: 'speech', purpose: 'provider_search', recipients: ['Synthetic Speech Agency'],
+      fields: ['service_needs', 'contact_details'], channel: 'written', signer: 'Avery Example', signedOn: '2026-10-12', withdrawnOn: null, status: 'current'
+    }] } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/consents');
+  const consent = c.locator('[data-consent]');
+  await consent.getByRole('button', { name: /^Withdraw consent/ }).click();
+  await consent.getByLabel('The family said so on').fill('2026-10-26');
+  await consent.getByLabel('Who told you, and how').fill('Avery Example, by phone');
+  await still(coordinator, 'consents', consent);
 
   const b = biller.page;
   await biller.go('/queue');

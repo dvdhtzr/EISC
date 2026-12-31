@@ -28,8 +28,8 @@ const scopes: { scope: Scope; title: string; purpose: string }[] = [
     purpose: 'Lets the case\'s coordinator work on staffing and close first-visit tasks.' },
   { scope: 'documents_review', title: 'Evidence review',
     purpose: 'Lets a supervisor verify documents for this case. Evidence they verified counts only while they keep this assignment.' },
-  { scope: 'consents', title: 'Consent evidence',
-    purpose: 'Lets a supervisor who reviews evidence also verify the dates of a service start, which may reveal consent.' },
+  { scope: 'consents', title: 'Consent',
+    purpose: 'Lets the case\'s coordinator read and enter what the family signed, refused or withdrew. Lets a supervisor who reviews evidence approve a consent, and verify the dates of a service start.' },
   { scope: 'coordination_assignment', title: 'Coverage and reassignment',
     purpose: 'Lets a supervisor see this case in the supervision queue, start or end temporary coverage, and reassign the case.' },
   { scope: 'evaluation', title: 'Evaluation',
@@ -162,6 +162,10 @@ function AccessWorkspace({ session, onSessionExpired }: {
               : <button className="secondary-button" disabled={busy}
                   onClick={() => setEnding(item.id)}>End access</button>}
           </div>)}
+          {scope === 'consents' && access.status === 'open' && !covered && <div className="action-row">
+            <button className="primary-button" disabled={busy}
+              onClick={() => grant(scope, access.coordinatorId)}>Grant to {access.coordinatorId}</button>
+          </div>}
           {(access.status === 'open' || scope === 'audit_export') && (review
             ? reviewers.length === 0
               ? <p className="muted">No other eligible {role} account is available.</p>

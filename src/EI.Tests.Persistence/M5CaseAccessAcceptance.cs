@@ -48,7 +48,7 @@ internal static partial class Program
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, by: selfIssuer));
         await Reject<UnauthorizedAccessException>(() => Grant("transition", coordinator, target: "R34-MISSING"));
         await Reject<ArgumentException>(() => Grant("events", coordinator));
-        await Reject<InvalidOperationException>(() => Grant("consents", coordinator));
+        await Reject<InvalidOperationException>(() => Grant("consents", selfIssuer));
         await Reject<ArgumentException>(() => Grant("transition", coordinator, id: "not-an-id"));
         await Reject<InvalidOperationException>(() => Grant("transition", reviewer));
         await Reject<InvalidOperationException>(() => Grant("documents_review", coordinator));

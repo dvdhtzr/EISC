@@ -9,6 +9,7 @@ import Coordinator from './routes/Coordinator';
 import Accounts from './routes/Accounts';
 import Documents from './routes/Documents';
 import Evidence from './routes/Evidence';
+import Consents from './routes/Consents';
 import Family from './routes/Family';
 import Plan from './routes/Plan';
 import PolicyValues from './routes/PolicyValues';
@@ -44,6 +45,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/family" element={<Family />} />
           <Route path="cases/:caseId/plan" element={<Plan />} />
+          <Route path="cases/:caseId/consents" element={<Consents />} />
           <Route path="cases/:caseId/supervision" element={<CaseSupervision />} />
           <Route path="cases/:caseId/closing" element={<CaseClosing />} />
           <Route path="cases/:caseId/exports" element={<CaseExports />} />
