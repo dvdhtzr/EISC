@@ -45,6 +45,23 @@ export interface LateAuthorization extends FirstAuthorization {
   review: { finding: string; by: string; at: string } | null;
 }
 
+/** What a therapist or agency offered before the plan. It is a report and never becomes a service. */
+export interface EarlyOffer {
+  id: string;
+  offeredBy: string;
+  discipline: Discipline;
+  weeklyVisits: number;
+  minutes: number | null;
+  mode: Mode | null;
+  offeredOn: string;
+  source: string;
+  note: string | null;
+  enteredBy: string;
+  enteredAt: string;
+  canEnd: boolean;
+  ended: { reason: 'withdrawn' | 'mistake'; note: string; by: string; at: string } | null;
+}
+
 export interface CasePlan {
   caseId: string;
   childName: string | null;
@@ -60,6 +77,8 @@ export interface CasePlan {
   waiting: { id: string; discipline: Discipline }[];
   authorizationDocuments: { id: string; label: string }[];
   authorizations: LateAuthorization[];
+  canOffer: boolean;
+  offers: EarlyOffer[];
 }
 
 export const planStatus = { pending: 'Waiting for a supervisor', approved: 'Approved', rejected: 'Rejected' };
@@ -72,6 +91,11 @@ export const disciplines: Record<Discipline, string> = {
 export const places: Record<Exclude<Mode, 'coordination'>, string> = {
   home: 'At home', community: 'Daycare or another community place', facility: 'At a facility', telehealth: 'By video'
 };
+
+export const describeOffer = ({ weeklyVisits, minutes, mode }: EarlyOffer) => [
+  `${weeklyVisits} ${weeklyVisits === 1 ? 'visit' : 'visits'} a week offered`, minutes && `${minutes} minutes`,
+  mode && mode !== 'coordination' && places[mode].toLowerCase()
+].filter(Boolean).join(', ');
 
 export function describeService({ discipline, weeklyVisits, minutes, mode, location }: PlanService) {
   if (discipline === 'service_coordination') return `As authorized, in units of ${minutes} minutes`;

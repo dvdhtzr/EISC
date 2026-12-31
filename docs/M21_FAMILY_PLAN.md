@@ -48,6 +48,23 @@ they use. The same holds for the coordinator of the case.
 - The approval writes `plan`, `service` and `authorization`, which existed before. The web service still
   needs exact verified evidence to add a plan by itself.
 
+## Offers before the plan
+
+A therapist or agency sometimes offers visits before the plan meeting. The coordinator records that on the
+same page with **Record an offer**: who offers, the service, the visits a week, the day and how they heard it.
+
+- **An offer is a report.** It shows as *Reported, not verified*, and the page says that no visits are
+  approved and no service has started. No supervisor approves it, because it has no effect.
+- **It never becomes anything else.** The approved plan does not turn it into a service, a staffing offer or
+  a start. The coordinator asks again and records the new answer under Staffing.
+- **Only before the plan.** Once the case has a plan, new offers belong under Staffing. The earlier ones stay
+  readable.
+- An offer cannot be edited. **End offer** records that it was withdrawn or entered by mistake, and the
+  offer stays in the history.
+
+`early_offer` and `early_offer_end` hold these records, with the same protection as the plan entries, and
+both are in the reviewer export.
+
 ## Limits
 
 - One plan for each case. Changes and a second version are milestone M23.
@@ -56,9 +73,9 @@ they use. The same holds for the coordinator of the case.
 
 ## Upgrade
 
-Apply migrations up to `20270105100000_PlanEntry`, then rerun `deploy/sql/provision-runtime-role.sql`.
+Apply migrations up to `20270107100000_EarlyOffers`, then rerun `deploy/sql/provision-runtime-role.sql`.
 `Update-EiscDatabase.ps1` does both. Rebuild the web app too. Coordinators need **Family plan** before
 they can enter a plan.
 
-Acceptance: `M21_PLAN_PASS` (`--plan-only`, also part of the native matrix) and one step of the
-[browser walkthrough](M16_INTERACTIVE_ACCEPTANCE.md).
+Acceptance: `M21_PLAN_PASS` (`--plan-only`) and `M21_OFFERS_PASS` (`--offers-only`), both also part of
+the native matrix, and one step of the [browser walkthrough](M16_INTERACTIVE_ACCEPTANCE.md).
