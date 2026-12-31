@@ -43,7 +43,6 @@ try {
   await c.getByRole('link', { name: /^Open case DEMO-001/ }).first().click();
   await c.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
   await coordinator.settled();
-  await still(coordinator, 'case-workspace');
   await still(coordinator, 'service-status', panel(coordinator, 'Service status'));
   await still(coordinator, 'monthly', panel(coordinator, 'Monthly conversation'));
   await coordinator.button('Document contact').click();
@@ -75,6 +74,25 @@ try {
   await service.getByLabel('Device applicability').selectOption('ordinary');
   await service.getByLabel('Reported source reference').fill('Signed plan, page 4');
   await still(coordinator, 'timing', service.locator('form').filter({ has: c.getByLabel('Reported parent signature date') }));
+  // The plan, the family's answers and the concern are entered on other pages, so this picture gets them ready.
+  await c.route('**/api/workspace/cases/DEMO-001/coordinator', async route => {
+    const response = await route.fetch(), data = await response.json();
+    const by = status => ({ status, by: status === 'verified' ? 'DEMO-REVIEWER' : 'OSC-001', at: '2026-10-28T14:05:00Z' });
+    const answer = { serviceId: 'SVC-SPCH-001', discipline: 'speech', recipients: null, fields: null, channel: null };
+    Object.assign(data.facts, {
+      access: { plans: true, staffing: true, consents: true },
+      plan: { signedOn: '2026-10-12', effectiveFrom: '2026-10-12', effectiveTo: null, waiting: false, proof: by('verified') },
+      starts: data.facts.starts.filter(item => item.discipline !== 'occupational_therapy'),
+      concern: { text: 'Can the visits be in the afternoon?', openedOn: '2026-10-26', isOpen: true, otherOpen: 0, proof: by('reported') },
+      consents: [{ ...answer, purpose: 'telehealth', answer: 'refused', answeredOn: '2026-10-26', proof: by('reported') },
+        { ...answer, purpose: 'service_start', answer: 'given', answeredOn: '2026-10-12', recipients: ['Synthetic Speech Agency'],
+          fields: ['service_needs'], channel: 'written', proof: by('verified') }]
+    });
+    await route.fulfill({ response, json: data });
+  }, { times: 1 });
+  await coordinator.go('/cases/DEMO-001/coordinator');
+  await c.getByText('Can the visits be in the afternoon?').waitFor();
+  await still(coordinator, 'call-facts', panel(coordinator, 'Before you call'));
   await coordinator.go('/cases/DEMO-001/closing');
   await still(coordinator, 'closing', [panel(coordinator, '1. Transition plan'), panel(coordinator, '3. Close the case')]);
   await coordinator.go('/cases/DEMO-001/ai');

@@ -1211,6 +1211,27 @@ async function signedIn(run) {
     assert.equal(sql("SELECT authorization_id FROM service WHERE id='SYN-LATE-PT'"), 'SYN-PT-1');
   });
 
+  await run.check('facts before a call: verified, reported and limits', async () => {
+    const { page } = coordinator;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`);
+    await coordinator.go(`/cases/${caseId}/coordinator`);
+    const facts = page.getByRole('table', { name: 'Facts before a call' });
+    const row = text => facts.getByRole('row').filter({ hasText: text });
+    await row('Signed on 2026-10-12').getByText(/^Verified by DEMO-REVIEWER, /).waitFor();
+    // An answer by phone counts at once, but nobody verified it.
+    for (const answer of ['Refused on 2026-10-12: video visits. This counts now.', 'Withdrawn on 2026-10-20: starting the service. This counts now.'])
+      await row(answer).getByText(/^Not verified\. Reported by OSC-001, /).waitFor();
+    assert.equal(await facts.locator('[data-proof=verified]').count(), 1);
+    await coordinator.accessible('facts before a call');
+    await coordinator.screenshot('coordinator-call-facts');
+
+    // A supervisor verified the speech visit in an earlier step. The seeded visit was never verified in EISC.
+    await coordinator.go('/cases/DEMO-001/coordinator');
+    await row('Start of speech therapy').getByText(/^Verified by DEMO-REVIEWER, /).waitFor();
+    await row('Start of special instruction').getByText(/^Not verified\. Reported by /).waitFor();
+    await coordinator.accessible('facts of the seeded case');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

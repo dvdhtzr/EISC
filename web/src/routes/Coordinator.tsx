@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError } from '../auth';
+import { CallFactsPanel } from '../CallFactsPanel';
 import ContactForm from '../ContactForm';
 import ReferralExceptionForm from '../ReferralExceptionForm';
 import { PaponeReview } from '../Papone';
@@ -345,6 +346,8 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
               )}
               {!canDocument && <Notice>Case is not open for new contact documentation.</Notice>}
             </section>
+
+            {snapshot.facts && <CallFactsPanel facts={snapshot.facts} timeZone={snapshot.timeZone} />}
 
             {canDocument && showContact && (
               <Panel title={correction ? "Correct PAPONE note" : "Document contact"}>

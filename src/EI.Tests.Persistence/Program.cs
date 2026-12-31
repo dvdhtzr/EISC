@@ -176,6 +176,7 @@ internal static partial class Program
             await VerifyM21PlanAsync(admin, password);
             await VerifyM21ConsentAsync(admin, password);
             await VerifyM21EarlyOfferAsync(admin, password);
+            await VerifyM21CallFactsAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -233,6 +234,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--offers-only" }))
         {
             await VerifyM21EarlyOfferAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--facts-only" }))
+        {
+            await VerifyM21CallFactsAsync(admin, password);
             return;
         }
 
@@ -447,6 +454,7 @@ internal static partial class Program
         await VerifyM21PlanAsync(admin, password);
         await VerifyM21ConsentAsync(admin, password);
         await VerifyM21EarlyOfferAsync(admin, password);
+        await VerifyM21CallFactsAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,
