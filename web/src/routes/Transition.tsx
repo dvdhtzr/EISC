@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { ApiError, browserRequest } from '../auth';
+import type { Session } from '../auth';
+import { useCaseSaves } from '../caseSaves';
+import { noticeMethods } from '../transition';
+import type { Transition as Data } from '../transition';
+import { NoticeForm, ObjectionForm } from '../TransitionForms';
+import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
+
+type Context = { session: Session; onSessionExpired: () => void };
+
+export default function Transition() {
+  const { caseId = '' } = useParams();
+  const context = useOutletContext<Context>();
+  return context.session.roles.some(role => ['coordinator', 'supervisor'].includes(role))
+    ? <Workspace key={`${context.session.actorId}:${caseId}`} caseId={caseId} {...context} />
+    : <ErrorState message="Coordinator or supervisor access required." />;
+}
+
+function notificationText(data: Data): ReactNode {
+  const { status, allowedFrom, notifiedAt } = data.notification;
+  switch (status) {
+    case 'notified': return <><strong>The district was notified</strong> on {notifiedAt?.slice(0, 10)}.</>;
+    case 'written_objection': return <><strong>The family objected in writing.</strong> The district must not be notified. Everything else in the transition goes on.</>;
+    case 'written_opt_out': return <><strong>The family opted out in writing.</strong> The opt-out is on the Evidence page. The district must not be notified.</>;
+    case 'transition_notice_required': return <><strong>No notice on file.</strong> The district cannot be notified until the parent has had the notice for 30 full days.</>;
+    case 'objection_period_running': return <><strong>The 30 days for a written objection are running.</strong> The district can be notified from {allowedFrom}, unless the family objects in writing.</>;
+    default: return <><strong>The 30 days have passed with no objection.</strong> The district can be notified on the closing page.</>;
+  }
+}
+
+function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: string }) {
+  const root = `/api/workspace/cases/${encodeURIComponent(caseId)}/transition`;
+  const pages = `/cases/${encodeURIComponent(caseId)}`;
+  const [data, setData] = useState<Data | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
+  const { busy, error, notice, setError, save } = useCaseSaves<Data>(root, session, onSessionExpired, saved => {
+    setData(saved);
+    setOpen(null);
+  });
+
+  const load = useCallback(async () => {
+    try {
+      setData(await browserRequest<Data>(root));
+      setError('');
+    } catch (failure) {
+      const status = failure instanceof ApiError ? failure.status : 0;
+      if (status === 401) onSessionExpired();
+      else if (status === 403) setDenied(true);
+      else setError('The transition could not be loaded.');
+    }
+  }, [root, onSessionExpired, setError]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (denied || data?.hasAccess === false) return <PageHeading eyebrow={caseId} title="Transition to preschool" description="You need access to this case." />;
+  if (!data) return error ? <ErrorState message={error} retry={() => void load()} /> : <LoadingState />;
+
+  const toggle = (key: string) => setOpen(open === key ? null : key);
+  const button = (key: string, label: string) => <button type="button" className="secondary-button" aria-expanded={open === key} disabled={busy}
+    onClick={() => toggle(key)}>{label}</button>;
+  return <>
+    <p className="case-breadcrumb"><Link to="/queue">Work queue</Link>
+      {session.roles.includes('coordinator') && <> / <Link to={`${pages}/coordinator`}>Case</Link></>} / Transition to preschool</p>
+    <PageHeading eyebrow={data.caseId} title={`Transition to preschool of ${data.childName}`}
+      description="The notice to the parent, any written objection, and when the school district (CPSE) may be notified." />
+    {error && <div className="error-message" role="alert">{error}</div>}
+    {notice && <div className="notice" role="status">{notice}</div>}
+    {!data.isOpen && <p className="muted">This case is closed. Its records can be read and not added.</p>}
+
+    <section className="panel" aria-labelledby="notice-heading">
+      <h2 id="notice-heading">Notice and objection</h2>
+      <p data-notification={data.notification.status}>{notificationText(data)}</p>
+      {data.notices.length === 0 ? <p>No notice recorded.</p> : <ul>{data.notices.map(item => <li key={item.id}>
+        Notice {noticeMethods[item.method].toLowerCase()} on {item.givenOn}.{item.note && ` ${item.note}.`}</li>)}</ul>}
+      {data.objections.length > 0 && <ul>{data.objections.map(item => <li key={item.id} data-objection={item.id}>
+        Written objection received on {item.receivedOn}, signed by {item.signedBy}: {item.note}.</li>)}</ul>}
+      {data.records && <div className="action-row">
+        {button('notice', 'Record the notice to the parent')}
+        {!['notified', 'written_objection', 'written_opt_out'].includes(data.notification.status) && button('objection', 'Record a written objection')}
+      </div>}
+      {data.records && open === 'notice' && <NoticeForm earliest={data.referralDate} today={data.today} busy={busy}
+        onSubmit={content => save('/notices', content, id => ({ id, ...content }), 'The notice was recorded. The 30 days count from the day after it.')} />}
+      {data.records && open === 'objection' && <ObjectionForm earliest={data.referralDate} today={data.today} busy={busy}
+        onSubmit={content => save('/objections', content, id => ({ id, ...content }), 'The objection was recorded. The district will not be notified.')} />}
+      <p><Link to={`${pages}/closing`}>Closing this case</Link> records the district notification itself.</p>
+    </section>
+  </>;
+}

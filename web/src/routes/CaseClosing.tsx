@@ -58,6 +58,9 @@ const blockers: Record<string, string> = {
     'The transition policy does not give one clear schedule for this child. An administrator must review it.',
   transition_plan_required: 'Record the transition plan first.',
   written_opt_out: 'The family opted out in writing, so the district must not be notified.',
+  written_objection: 'The family objected in writing, so the district must not be notified.',
+  transition_notice_required: 'Record the notice given to the parent first, on the Transition to preschool page.',
+  objection_period_running: 'The family has 30 full days after the notice to object in writing. The Transition to preschool page shows when that ends.',
   opt_out_evidence_pending:
     'A written opt-out was received but not yet verified. A supervisor must review it first.',
   notification_evidence_required: 'A supervisor has not yet verified proof of the notification.',

@@ -150,7 +150,13 @@ internal static partial class Program
                 "Verified opt-out still required notification.");
             Console.WriteLine("M5_STAGE_EVIDENCE_OPT_OUT_PASS");
 
-            // Notification, approval, and only then the coordinator's closure.
+            // Notification, approval, and only then the coordinator's closure. The parent's notice is a fixture: it
+            // was given long enough ago for the district to be told.
+            await Execute(admin,$"""
+                INSERT INTO transition_notice(agency_id,id,case_id,given_on,method,note,entered_by,created_at)
+                SELECT agency_id,md5(id||'notice'),id,current_date-40,'in_person','Synthetic notice before the district is told',assigned_coordinator_id,now()
+                FROM "case" WHERE id='{caseId}';
+                """);
             await Screen("plan_transition",false,[]);
             await Screen("record_cpse_notification",false,["transition_plan_required","notification_evidence_required"]);
             await Plan(caseId);

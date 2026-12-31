@@ -82,6 +82,10 @@ public sealed partial class ScopedEventRepository
         var notification = await EvaluateNotificationAsync(
             db, identity, row, now, ct);
         var optOutVerified = notification.Reason == "written_opt_out";
+        // The notice to the parent and its 30-day period. A written objection, like a verified opt-out, means the
+        // district is never notified.
+        var gate = await TransitionNotificationGateAsync(db, caseId, ct);
+        var objected = gate == "written_objection";
 
         var common = new List<string>();
         if (row.Status != "open")
@@ -208,8 +212,13 @@ public sealed partial class ScopedEventRepository
             notificationBlockers.Add("transition_plan_required");
         if (!notification.NotificationAllowed)
             notificationBlockers.Add(notification.Reason);
-        else if (notified.Evidence.Length == 0)
-            notificationBlockers.Add("notification_evidence_required");
+        else
+        {
+            if (gate is not null)
+                notificationBlockers.Add(gate);
+            if (notified.Evidence.Length == 0)
+                notificationBlockers.Add("notification_evidence_required");
+        }
 
         // The readiness function needs the child's birth date.
         var holds = child.BirthDate is null
@@ -225,7 +234,7 @@ public sealed partial class ScopedEventRepository
         var closureBlockers = new List<string>(common);
         if (!planned)
             closureBlockers.Add("transition_plan_required");
-        if (!optOutVerified)
+        if (!optOutVerified && !objected)
         {
             if (!notification.NotificationAllowed)
                 closureBlockers.Add(notification.Reason);
@@ -234,7 +243,7 @@ public sealed partial class ScopedEventRepository
             else if (!await HasCurrentNotificationAsync(db, caseId, ct))
                 closureBlockers.Add("notification_review_required");
         }
-        if (tasks.Any(t => !(optOutVerified && t.Kind == "cpse_notification")))
+        if (tasks.Any(t => !((optOutVerified || objected) && t.Kind == "cpse_notification")))
             closureBlockers.Add("open_tasks");
         if (holds.Length != 0)
             closureBlockers.Add("readiness_holds");

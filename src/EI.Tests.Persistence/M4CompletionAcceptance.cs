@@ -348,6 +348,13 @@ internal static partial class Program
             planned.Status == HttpStatusCode.OK,
             "Handoff planning failed: " + planned.Body);
 
+        // The parent was given the notice long enough ago for the district to be told.
+        await Execute(admin, """
+            INSERT INTO transition_notice(agency_id,id,case_id,given_on,method,note,entered_by,created_at)
+            SELECT agency_id,md5(id||'notice'),id,current_date-40,'in_person','Synthetic notice before the district is told',assigned_coordinator_id,now()
+            FROM "case" WHERE id='M4-HANDOFF-CASE';
+            """);
+
         await RegisterCompletion(
             handoff,
             "M4-NOTIFICATION-EVIDENCE",

@@ -84,6 +84,8 @@ public static class CaseExportSections
             ["service_visit_missed"] = "service_visit_missed",
             ["service_visit_make_up"] = "service_visit_make_up",
             ["service_resumption"] = "service_resumption",
+            ["transition_notice"] = "transition_notice",
+            ["transition_objection"] = "transition_objection",
             ["plan"] = "plan",
             ["authorization_entry"] = "authorization_entry",
             ["authorization_entry_review"] = "authorization_entry_review",

@@ -330,6 +330,11 @@ public sealed partial class ScopedEventRepository
                     throw new InvalidOperationException(
                         "Current opt-out prevents notification.");
 
+                if (await TransitionNotificationGateAsync(
+                        db, command.CaseId, ct) is { } gate)
+                    throw new InvalidOperationException(
+                        "Notification refused: " + gate);
+
                 if (!facts.Any(f =>
                     f.Id == "recipient:cpse"))
                     throw new InvalidOperationException(
@@ -476,8 +481,12 @@ public sealed partial class ScopedEventRepository
             }
             else
             {
+                // A written objection recorded on the transition page
+                // ends the notification like a verified opt-out.
                 var verifiedOptOut =
-                    notification.Reason == "written_opt_out";
+                    notification.Reason == "written_opt_out" ||
+                    await TransitionNotificationGateAsync(
+                        db, command.CaseId, ct) == "written_objection";
 
                 var notificationRecorded =
                     await HasCurrentNotificationAsync(
