@@ -31,7 +31,8 @@ public sealed record CoordinatorCaseSnapshot(
     IntakeCompletionItem[]? IntakeCompletion = null,
     ReferralRoutingProjection? ReferralRouting = null,
     IReadOnlyDictionary<string, string>? Commitments = null,
-    string? PlanAddress = null);
+    string? PlanAddress = null,
+    string? AssignmentCheck = null);
 
 public sealed partial class ScopedEventRepository
 {
@@ -154,6 +155,9 @@ public sealed partial class ScopedEventRepository
         var planAddress = await db.Database.SqlQuery<string?>($"""
             SELECT eisc_family_plan_status({identity.ActorId},{caseId}) AS "Value"
             """).SingleAsync(ct);
+        var assignmentCheck = await db.Database.SqlQuery<string?>($"""
+            SELECT eisc_assignment_check_status({identity.ActorId},{caseId}) AS "Value"
+            """).SingleAsync(ct);
 
         var agreed = await ReadCommitmentsAsync(
             db, history.Tasks.Select(t => t.DeadlineBasis), ct);
@@ -179,7 +183,8 @@ public sealed partial class ScopedEventRepository
                 intakeActivity,
                 intakeCompletion,
                 referralRouting,
-                planAddress
+                planAddress,
+                assignmentCheck
             }),
             now);
 
@@ -198,6 +203,6 @@ public sealed partial class ScopedEventRepository
             evaluationDelay,
             priorNotes.Select(EventMapping.ToDomain).ToArray(),
             signingReviews,
-            intakeActivity, intakeCompletion, referralRouting, commitments, planAddress);
+            intakeActivity, intakeCompletion, referralRouting, commitments, planAddress, assignmentCheck);
     }
 }

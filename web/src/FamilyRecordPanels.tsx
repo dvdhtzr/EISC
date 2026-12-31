@@ -6,8 +6,13 @@ import { EmptyState, Panel } from './WorkspaceComponents';
 const kinds: { kind: FamilyKind; title: string; empty: string }[] = [
   { kind: 'address', title: 'Address', empty: 'No address recorded.' },
   { kind: 'caregiver', title: 'Caregivers', empty: 'No caregiver recorded.' },
-  { kind: 'language', title: 'Language', empty: 'No language recorded.' }
+  { kind: 'language', title: 'Language', empty: 'No language recorded.' },
+  { kind: 'insurance', title: 'Insurance', empty: 'No insurance recorded.' },
+  { kind: 'notice', title: 'Notices given to the family', empty: 'No notice recorded.' }
 ];
+
+// A family has several of these.
+const many: FamilyKind[] = ['caregiver', 'insurance', 'notice'];
 
 const changeName = { new: 'Recorded', correction: 'Corrected', end: 'Ended' };
 
@@ -29,20 +34,21 @@ export function FamilyRecordPanels({ record, busy, onEdit }: {
       {current.length === 0 && <EmptyState message={empty} />}
       {current.map(entry => <article className="commitment-row" key={entry.subject} data-family={kind}>
         <p><strong>{describeEntry(kind, entry.details)}</strong></p>
-        <p className="muted">Since {entry.validFrom}. Source: {entry.source}</p>
+        <p className="muted">{kind === 'notice' ? 'Given on' : 'Since'} {entry.validFrom}. {kind === 'notice' ? 'Documented in' : 'Source'}: {entry.source}</p>
         {record.canEdit && <div className="action-row">
-          {button('Record a change', `Record a change of ${label(entry)}`, { kind, change: 'new', entry })}
+          {kind !== 'notice' && button('Record a change', `Record a change of ${label(entry)}`, { kind, change: 'new', entry })}
           {button('Correct a mistake', `Correct a mistake in ${label(entry)}`, { kind, change: 'correction', entry })}
           {kind === 'caregiver' && button('End the role', `End the role of ${label(entry)}`, { kind, change: 'end', entry })}
+          {kind === 'insurance' && button('Record the end', `Record the end of ${label(entry)}`, { kind, change: 'end', entry })}
         </div>}
       </article>)}
-      {record.canEdit && (kind === 'caregiver' || current.length === 0) && <div className="action-row">
+      {record.canEdit && (many.includes(kind) || current.length === 0) && <div className="action-row">
         {button(`Add ${kindName[kind].toLowerCase()}`, `Add ${kindName[kind].toLowerCase()}`, { kind, change: 'new', entry: null })}</div>}
       {entries.length > 0 && <details>
         <summary>History of {title.toLowerCase()} ({entries.length})</summary>
         <ul>{entries.map(entry => <li key={entry.id}>
-          {entry.validFrom}: {entry.change === 'end' ? `${caregiverName(record, entry)} is no longer a caregiver` : describeEntry(kind, entry.details)}.
-          {' '}{changeName[entry.change]} by {entry.by}, {new Date(entry.at).toLocaleString()}. Source: {entry.source}
+          {entry.validFrom}: {entry.change === 'end' ? `${earlierName(record, entry)} ${kind === 'caregiver' ? 'is no longer a caregiver' : 'has ended'}` : describeEntry(kind, entry.details)}.
+          {' '}{changeName[entry.change]} by {entry.by}, {new Date(entry.at).toLocaleString()}. Source: {entry.source}.
           {entry.replaced && <strong> Replaced by a correction.</strong>}
         </li>)}</ul>
       </details>}
@@ -50,7 +56,10 @@ export function FamilyRecordPanels({ record, busy, onEdit }: {
   })}</>;
 }
 
-const label = (entry: FamilyEntry) => entry.details?.name ?? `the ${kindName[entry.kind].toLowerCase()}`;
+const label = (entry: FamilyEntry) => entry.details?.name
+  ?? (many.includes(entry.kind) ? describeEntry(entry.kind, entry.details) : `the ${kindName[entry.kind].toLowerCase()}`);
 
-const caregiverName = (record: FamilyRecord, ended: FamilyEntry) =>
-  record.records.find(entry => entry.subject === ended.subject && entry.details)?.details?.name ?? 'This person';
+function earlierName(record: FamilyRecord, ended: FamilyEntry) {
+  const earlier = record.records.find(entry => entry.subject === ended.subject && entry.details && !entry.replaced);
+  return earlier ? label(earlier) : 'This entry';
+}

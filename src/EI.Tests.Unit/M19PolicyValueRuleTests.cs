@@ -28,6 +28,7 @@ public sealed class M19PolicyValueRuleTests
 
     [Theory]
     [InlineData("initial_contact", """{"anchor_is_day_one":true,"calendar_days":2}""")]
+    [InlineData("assignment_check", """{"anchor_is_day_one":false,"calendar_days":2}""")]
     [InlineData("nyc_service_start", """{"calendar_days":14,"anchor_is_day_one":false}""")]
     [InlineData("referral_day_45", """{"calendar_days":45,"anchor_is_day_one":true}""")]
     [InlineData("service_coordination_rate", """{"currency":"USD","amountPerUnit":19.09}""")]

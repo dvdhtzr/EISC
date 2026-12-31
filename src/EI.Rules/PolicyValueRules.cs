@@ -12,7 +12,7 @@ public static class PolicyValueRules
 {
     private static readonly string[] DeadlineActivities =
     [
-        "initial_contact", "initial_appointment", "mde_packet", "referral_day_45",
+        "assignment_check", "initial_contact", "initial_appointment", "mde_packet", "referral_day_45",
         "nyc_service_start", "state_service_start"
     ];
 

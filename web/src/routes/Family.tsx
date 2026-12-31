@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest, downloadFile } from '../auth';
 import type { Session } from '../auth';
+import { AssignmentCheckPanel } from '../AssignmentCheck';
 import { useCaseSaves } from '../caseSaves';
 import { originalName, requestStatus } from '../documents';
 import { correctionStatus } from '../family';
@@ -82,6 +83,10 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     {editing && <FamilyRecordForm key={`${editing.kind}:${editing.change}:${editing.entry?.id ?? 'new'}`} edit={editing} today={data.today}
       busy={busy} onCancel={() => setEditing(null)}
       onSubmit={fields => save('/family/records', { ...fields }, id => ({ id, ...fields }), 'Saved. Earlier entries stay in the history.')} />}
+
+    <AssignmentCheckPanel key={data.assignment.state} record={data} check={data.assignment} busy={busy}
+      onSubmit={fields => save('/family/assignment-checks', fields, id => ({ id, ...fields }),
+        fields.outcome === 'confirmed' ? 'The assignment is checked.' : 'The problem was recorded. Your supervisor sees it in their queue.')} />
 
     <FamilyRecordPanels record={data} busy={busy} onEdit={edit => {
       clear();

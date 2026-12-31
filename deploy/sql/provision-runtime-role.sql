@@ -513,8 +513,11 @@ GRANT EXECUTE ON FUNCTION eisc_referral_entry_list(text),
     eisc_referral_entry_decide(text,text,text,text,text,text,text,text[],text),
     eisc_referral_entry_evidence(text,text)
 TO eisc_runtime;
-REVOKE ALL ON child_name_correction,child_name_correction_review,family_record FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+REVOKE ALL ON child_name_correction,child_name_correction_review,family_record,case_assignment_check FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
 GRANT EXECUTE ON FUNCTION eisc_family_read(text,text),
+    eisc_assignment_check_record(text,text,text,text,text,text),
+    eisc_assignment_check_status(text,text),
+    eisc_assignment_check_queue(text),
     eisc_family_plan_status(text,text),
     eisc_family_record(text,text,text,text,text,text,text,date,text,text),
     eisc_family_name_propose(text,text,text,text,text,text),

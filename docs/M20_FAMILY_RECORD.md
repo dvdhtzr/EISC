@@ -15,6 +15,8 @@ since when it is true and who told you. A supervisor of the case can read them.
 | **Correct a mistake** | The entry was wrong from the start | The corrected entry counts instead. The wrong one stays in the history, marked as replaced |
 | **End the role** | Somebody is no longer a caregiver | The person leaves the list and stays in the history |
 
+The [assignment check](M20_ASSIGNMENT_CHECK.md), insurance and notices are on this page too.
+
 An entry cannot start in the future, or before an earlier entry about the same subject. When
 somebody else changed the entry in the meantime, the save is refused, so nothing is overwritten.
 

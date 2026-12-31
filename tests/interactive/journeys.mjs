@@ -866,6 +866,73 @@ async function signedIn(run) {
     assert.equal(await review.getByRole('button', { name: /^(Record a change|Add )/ }).count(), 0);
   });
 
+  await run.check('assignment: no deadline, then late, a problem reported once, and checked with every fact', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`);
+    const row = review.locator(`[data-assignment-case="${caseId}"]`);
+    await supervisor.go('/queue');
+    await supervisor.sees('Nobody has approved a deadline for this check.');
+    assert.equal(await row.count(), 0);
+    sql(`INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,rule_json,version,created_by,created_at)
+      SELECT agency_id,'SYN-assignment-check','SYNTHETIC','assignment_check','SYNTHETIC-NOT-AUTHORITATIVE','fixture','2026-01-01',
+        '{"calendar_days":2,"anchor_is_day_one":false}',1,'TEST',clock_timestamp() FROM "case" WHERE id='${caseId}'`);
+    await supervisor.button('Refresh supervision queue').click();
+    await row.getByText('Late', { exact: true }).waitFor();
+    await row.getByText('2026-09-03').waitFor();
+    // This supervisor verified the referral and has no access to the case.
+    assert.equal(await row.getByRole('link').count(), 0);
+    await supervisor.accessible('late assignment check');
+
+    await coordinator.go(`/cases/${caseId}/coordinator`);
+    await page.getByRole('link', { name: 'Check this assignment' }).click();
+    await page.getByText('Still missing: address, caregiver, language.').waitFor();
+    await page.getByLabel('Result').selectOption('problem');
+    await page.getByLabel('What is wrong').fill('The family has no permanent address yet');
+    await coordinator.accessible('assignment check');
+    await page.route(`**/api/workspace/cases/${caseId}/family/assignment-checks`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record check').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record check').click();
+    await coordinator.sees('The problem was recorded.');
+    assert.equal(sql('SELECT count(*) FROM case_assignment_check'), '1');
+    await supervisor.button('Refresh supervision queue').click();
+    await row.getByText('The family has no permanent address yet').waitFor();
+    await supervisor.screenshot('supervisor-assignment-checks');
+
+    const save = async (button, fields, choices = {}) => {
+      await coordinator.button(button).click();
+      for (const [label, value] of Object.entries(choices)) await page.getByLabel(label, { exact: true }).selectOption(value);
+      for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value);
+      await coordinator.accessible(button);
+      await coordinator.button('Save').click();
+      await coordinator.sees('Saved. Earlier entries stay in the history.');
+    };
+    const known = { 'True since': '2026-08-01', 'Who told you, and how': 'Parent, by phone' };
+    await save('Add address', { 'Street and number': '3 Synthetic Street', City: 'Brooklyn', 'ZIP code': '11201', ...known });
+    await save('Add caregiver', { 'Full name': 'Avery Synthetic', ...known }, { 'Relationship to the child': 'parent', Interpreter: 'not_needed' });
+    await save('Add language', { 'Language spoken at home': 'Spanish', ...known });
+    await save('Add insurance', { 'Name of the insurance': 'Synthetic Health', 'Member number (optional)': 'SYN-1', 'Covered since': '2026-08-01',
+      'Who told you, and how': 'Parent, by phone' }, { Coverage: 'commercial' });
+    await page.getByText('Commercial insurance, Synthetic Health, number SYN-1').first().waitFor();
+    await save('Add notice', { 'Given to': 'Avery Synthetic', 'Given on': '2026-09-02', 'Where this is documented': 'Signed copy in the paper file' },
+      { Notice: 'family_rights', 'How it was given': 'in_person' });
+    await page.getByText('Family rights, to Avery Synthetic, In person').first().waitFor();
+
+    await page.getByLabel('Result').selectOption('confirmed');
+    await coordinator.button('Record check').click();
+    await coordinator.sees('The assignment is checked.');
+    await coordinator.screenshot('coordinator-assignment-check');
+    await coordinator.go(`/cases/${caseId}/coordinator`);
+    await page.getByRole('heading', { name: 'Outstanding commitments' }).waitFor();
+    assert.equal(await page.locator('[data-assignment-check]').count(), 0);
+    await supervisor.button('Refresh supervision queue').click();
+    await review.getByRole('heading', { name: 'Assignment checks' }).waitFor();
+    await row.waitFor({ state: 'detached' });
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

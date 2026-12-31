@@ -94,6 +94,10 @@ const reasons: Record<string, string> = {
   referral_identity_conflict:
     'The identity conflicts with another record, so this referral cannot be admitted. Put it on hold and find out which record is wrong.',
   name_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  assignment_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  assignment_checked: 'This assignment was already checked. Reload the page to see it.',
+  assignment_facts_changed: 'The facts changed since you opened the page. Reload the page, compare them again, then record the check.',
+  assignment_incomplete: 'Some facts are still missing. Record them first, or report a problem.',
   family_save_reused: 'This was already saved with other content. Check the page, then try again.',
   family_changed: 'Somebody changed this entry since you opened the page. Reload the page, then try again.',
   family_date_order: 'This date is before the start of an earlier entry. Check the date, or correct the earlier entry.',

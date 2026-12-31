@@ -20,6 +20,9 @@ another coordinator. After it, use [reassignment](M13_SUPERVISION_SLICE.md).
 
 What was typed cannot be edited. Put a referral with a mistake on hold and enter it again.
 
+After the admission the coordinator [checks the assignment](M20_ASSIGNMENT_CHECK.md). Its deadline
+is a fifth value. It does not stop the admission when it is missing.
+
 ## Similar records
 
 The supervisor sees known children, and referrals without a decision, that have the same EI number,

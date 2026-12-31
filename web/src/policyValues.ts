@@ -1,4 +1,4 @@
-export type Activity = 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
+export type Activity = 'assignment_check' | 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
   | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
   | 'service_coordination_rate' | 'papone_external_signing';
 
@@ -74,6 +74,7 @@ export interface Draft {
 }
 
 export const activities: { activity: Activity; title: string }[] = [
+  { activity: 'assignment_check', title: 'Assignment check deadline' },
   { activity: 'initial_contact', title: 'Initial contact deadline' },
   { activity: 'initial_appointment', title: 'Initial appointment deadline' },
   { activity: 'mde_packet', title: 'Evaluation packet deadline' },
