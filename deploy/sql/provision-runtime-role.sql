@@ -531,6 +531,17 @@ GRANT EXECUTE ON FUNCTION eisc_plan_entry_read(text,text),
     eisc_plan_entry_decide(text,text,text,text,text,text)
 TO eisc_runtime;
 
+-- M21: consent for each service, and a first authorization that arrives after the plan.
+REVOKE ALL ON consent_entry,consent_entry_review,authorization_entry,authorization_entry_review
+FROM eisc_runtime,eisc_packet_operator,eisc_coverage_operator;
+GRANT EXECUTE ON FUNCTION eisc_consent_entry_read(text,text),
+    eisc_consent_entry_add(text,text,text,text,text,text,text,date,text[],text[],text),
+    eisc_consent_entry_decide(text,text,text,text,text,text),
+    eisc_consent_entry_limit(text,text,text,text,text,text,date,text),
+    eisc_authorization_entry_add(text,text,text,text,text,text,date,date,integer),
+    eisc_authorization_entry_decide(text,text,text,text,text,text)
+TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

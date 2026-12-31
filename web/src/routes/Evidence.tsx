@@ -105,7 +105,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       const items = data.items.filter(item => group.areas.includes(item.area));
       return <Panel title={group.title} key={group.title}>
         {group.areas.includes('staffing') && !data.reviewsTiming && <p className="muted">Dates of service starts are not shown, because they
-          may reveal consent. An administrator can give you the "Consent evidence" assignment on Case assignments.</p>}
+          may reveal consent. An administrator can give you the "Consent" assignment on Case assignments.</p>}
         {items.length === 0 && <EmptyState message={group.empty} />}
         {items.map(item => {
           const key = evidenceKey(item), title = evidenceTitle(item);

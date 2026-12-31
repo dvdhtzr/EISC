@@ -10,11 +10,11 @@ described in [Evidence for stages, intake and signed notes](M19_EVIDENCE.md).
 | Evidence | Assignment |
 | --- | --- |
 | Reported start or resumption of the service | Evidence review |
-| Dates of the parent signature and written consent | Evidence review and Consent evidence |
-| Projected start date, and a later one with its reason | Evidence review and Consent evidence |
-| Device or ordinary service | Evidence review and Consent evidence |
+| Dates of the parent signature and written consent | Evidence review and Consent |
+| Projected start date, and a later one with its reason | Evidence review and Consent |
+| Device or ordinary service | Evidence review and Consent |
 
-The dates may reveal consent. Without **Consent evidence** the page says that they are hidden and
+The dates may reveal consent. Without **Consent** the page says that they are hidden and
 which assignment is missing. Administrators can now grant it on
 [Case assignments](M5_CASE_ACCESS_ADMINISTRATION.md). A supervisor is not offered a report that
 they wrote themselves, also not under another account.

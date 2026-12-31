@@ -33,6 +33,18 @@ export interface PlanEntry extends Omit<PlanContent, 'documentId'> {
   review: { finding: string; by: string; at: string; planId: string | null; planVersion: number | null } | null;
 }
 
+export interface LateAuthorization extends FirstAuthorization {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  serviceId: string;
+  discipline: Discipline;
+  document: PlanEntry['document'];
+  enteredBy: string;
+  enteredAt: string;
+  canReview: boolean;
+  review: { finding: string; by: string; at: string } | null;
+}
+
 export interface CasePlan {
   caseId: string;
   childName: string | null;
@@ -44,6 +56,10 @@ export interface CasePlan {
   canEnter: boolean;
   documents: { id: string; label: string }[];
   entries: PlanEntry[];
+  // Services without an authorization, and what was entered for them after the plan.
+  waiting: { id: string; discipline: Discipline }[];
+  authorizationDocuments: { id: string; label: string }[];
+  authorizations: LateAuthorization[];
 }
 
 export const planStatus = { pending: 'Waiting for a supervisor', approved: 'Approved', rejected: 'Rejected' };

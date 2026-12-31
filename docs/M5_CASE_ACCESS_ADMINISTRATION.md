@@ -10,7 +10,8 @@ in the database.
 | `transition` | the case's assigned coordinator | record the plan and notification, close the case |
 | `staffing` | the case's assigned coordinator | close first-visit tasks |
 | `documents_review` | an independent supervisor | verify the evidence |
-| `consents` | an independent supervisor | together with `documents_review`: [verify service-start dates](M19_DECISION_MAKERS.md), which may reveal consent (added by M19) |
+| `consents` | the case's assigned coordinator | read and [enter consents, refusals and withdrawals](M21_CONSENT.md) (added by M21) |
+| `consents` | an independent supervisor | together with `documents_review`: approve an [entered consent](M21_CONSENT.md), and [verify service-start dates](M19_DECISION_MAKERS.md), which may reveal consent (added by M19) |
 | `coordination_assignment` | an independent supervisor | see the case in the supervision queue, [cover or reassign it](M13_SUPERVISION_SLICE.md) (added by M13) |
 | `evaluation` | an evaluator who is not the coordinator's own person | see the case in the evaluation queue and work on its evaluation (added after M16) |
 | `billing` | a biller who is not the coordinator's own person | [calculate and record the case's claims](M14_BILLING_SLICE.md) (added by M14) |

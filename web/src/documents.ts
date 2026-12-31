@@ -1,5 +1,5 @@
 export type DocumentKind = 'progress_report' | 'health_form' | 'consent_form' | 'change_form'
-  | 'prescription' | 'attendance_page' | 'family_plan' | 'other';
+  | 'prescription' | 'attendance_page' | 'family_plan' | 'authorization' | 'other';
 
 export interface Review {
   id: string;
@@ -61,6 +61,7 @@ export const kindLabels: Record<DocumentKind, string> = {
   prescription: 'Prescription',
   attendance_page: 'Attendance page',
   family_plan: 'Family plan',
+  authorization: 'Service authorization',
   other: 'Other document'
 };
 

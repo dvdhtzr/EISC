@@ -173,6 +173,30 @@ internal static class DocumentEndpoints
             (HttpContext http, string caseId, string entryId, PlanDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecidePlanAsync(identity, caseId, entryId, body, ct))));
 
+        app.MapPost(Case + "/plan/authorizations", (HttpContext http, string caseId, LateAuthorization body) =>
+            Run(http, true, (identity, ct) => Json(repository.EnterAuthorizationAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/plan/authorizations/{entryId}/reviews",
+            (HttpContext http, string caseId, string entryId, PlanDecision body) =>
+                Run(http, true, (identity, ct) => Json(repository.DecideAuthorizationAsync(identity, caseId, entryId, body, ct))));
+
+        app.MapGet(Case + "/consents", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadConsentEntriesAsync(identity, caseId, ct))));
+
+        app.MapPost(Case + "/consents/entries", (HttpContext http, string caseId, SignedConsent body) =>
+            Run(http, true, (identity, ct) => Json(repository.EnterConsentAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/consents/entries/{entryId}/reviews",
+            (HttpContext http, string caseId, string entryId, PlanDecision body) =>
+                Run(http, true, (identity, ct) => Json(repository.DecideConsentAsync(identity, caseId, entryId, body, ct))));
+
+        app.MapPost(Case + "/consents/refusals", (HttpContext http, string caseId, ConsentRefusal body) =>
+            Run(http, true, (identity, ct) => Json(repository.RefuseConsentAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/consents/{consentId}/withdrawals",
+            (HttpContext http, string caseId, string consentId, ConsentWithdrawal body) =>
+                Run(http, true, (identity, ct) => Json(repository.WithdrawConsentAsync(identity, caseId, consentId, body, ct))));
+
         app.MapPost(Case + "/family/names", (HttpContext http, string caseId, NameCorrection body) =>
             Run(http, true, (identity, ct) => Json(repository.ProposeNameAsync(identity, caseId, body, ct))));
 
