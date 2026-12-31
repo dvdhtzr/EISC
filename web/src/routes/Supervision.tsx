@@ -13,7 +13,7 @@ type Case = {caseId:string;referralDate:string;primaryId:string|null;
   assignmentStatus:'assigned'|'unassigned'|'blocked';tasks:Task[]};
 type Snapshot = {knownAt:string;timeZone:string;cases:Case[]};
 type ExportCase = {caseId:string;status:string;exports:number;lastExportAt:string|null};
-type DocumentCase = {caseId:string;status:string;waiting:number;documents:number;names:number;plans:number;consents:number;packet:number;findings:number};
+type DocumentCase = {caseId:string;status:string;waiting:number;documents:number;names:number;plans:number;consents:number;packet:number;findings:number;changes:number};
 type BillingReviewCase = {caseId:string;lines:number;openLines:number};
 const labels:Record<string,string> = {
   initial_contact:'Initial family contact',initial_appointment:'Initial appointment',
@@ -114,7 +114,7 @@ export default function Supervision() {
       {checks&&<AssignmentQueue data={checks}/>}
       {documentCases.length>0&&<Panel title="Document review"><div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Document review cases">
-          <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th><th scope="col">Name corrections</th><th scope="col">Family plan</th><th scope="col">Consent</th><th scope="col">Evaluation packet</th><th scope="col">Team and findings</th><th scope="col">Evidence</th></tr></thead>
+          <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th><th scope="col">Name corrections</th><th scope="col">Family plan</th><th scope="col">Consent</th><th scope="col">Evaluation packet</th><th scope="col">Team and findings</th><th scope="col">Plan changes</th><th scope="col">Evidence</th></tr></thead>
           <tbody>{documentCases.map(c=><tr key={c.caseId}>
             <td data-label="Case"><Link to={`/cases/${encodeURIComponent(c.caseId)}/documents`}
               aria-label={`Documents of ${c.caseId}`}>{c.caseId}</Link></td>
@@ -130,6 +130,8 @@ export default function Supervision() {
               aria-label={`${c.packet} waiting, evaluation packet of ${c.caseId}`}>{c.packet} waiting</Link></td>
             <td data-label="Team and findings"><Link to={`/cases/${encodeURIComponent(c.caseId)}/findings`}
               aria-label={`${c.findings} waiting, team and findings of ${c.caseId}`}>{c.findings} waiting</Link></td>
+            <td data-label="Plan changes"><Link to={`/cases/${encodeURIComponent(c.caseId)}/changes`}
+              aria-label={`${c.changes} waiting, plan changes of ${c.caseId}`}>{c.changes} waiting</Link></td>
             <td data-label="Evidence">{c.status==='open'?<Link to={`/cases/${encodeURIComponent(c.caseId)}/evidence`}
               aria-label={`Review evidence of ${c.caseId}`}>Review evidence</Link>:'Case closed'}</td>
           </tr>)}</tbody>

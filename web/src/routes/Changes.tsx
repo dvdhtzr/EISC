@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
-import { ApiError, browserRequest } from '../auth';
+import { ApiError, browserRequest, downloadFile } from '../auth';
 import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
-import { RequestForm, StepForm } from '../ChangeForms';
+import { OfficialForm, RequestForm, StepForm } from '../ChangeForms';
 import { actions, kinds, steps, waiting } from '../changes';
-import type { ChangeRequest, PlanChanges } from '../changes';
-import { disciplines } from '../plan';
+import type { ChangeDocument, ChangeRequest, OfficialChange, PlanChanges } from '../changes';
+import { originalName } from '../documents';
+import { OriginalDecisionForm } from '../OriginalDecisionForm';
+import { disciplines, places } from '../plan';
 import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -25,7 +28,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const [data, setData] = useState<PlanChanges | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
-  const { busy, error, notice, setError, save } = useCaseSaves<PlanChanges>(root, session, onSessionExpired, saved => {
+  const { busy, error, notice, setError, run, save } = useCaseSaves<PlanChanges>(root, session, onSessionExpired, saved => {
     setData(saved);
     setOpen(null);
   });
@@ -44,6 +47,11 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
 
   useEffect(() => { void load(); }, [load]);
 
+  const openOriginal = (document: ChangeDocument) => void run(async () => {
+    await downloadFile(`/api/workspace/cases/${encodeURIComponent(caseId)}/documents/${document.id}/original`, originalName(document));
+    setData(await browserRequest<PlanChanges>(root));
+  }, `The original was downloaded as ${originalName(document)}. Open it from your downloads.`, 'The original could not be opened. Try again.');
+
   if (denied || data?.hasAccess === false) return <PageHeading eyebrow={caseId} title="Plan changes" description="You need access to the plan of this case." />;
   if (!data) return error ? <ErrorState message={error} retry={() => void load()} /> : <LoadingState />;
 
@@ -51,7 +59,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / <Link to={`${pages}/${back[0]}`}>{back[1]}</Link> / Plan changes</p>
     <PageHeading eyebrow={data.caseId} title={`Plan changes of ${data.childName}`}
-      description="Record what the family or a provider asks for, where it was sent and what was decided. The plan and its authorizations stay as they are."
+      description="Record what the family or a provider asks for, where it was sent and what was decided. The plan and its authorizations change only when an approved official change is put in effect."
       actions={data.records && data.plan && open !== 'request'
         ? <button type="button" className="primary-button" disabled={busy} onClick={() => setOpen('request')}>Record a change request</button> : undefined} />
 
@@ -78,15 +86,27 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
           onSubmit={content => save('/requests', content, id => ({ id, ...content }), 'The change request was recorded.')} />
       </section>}
 
+    {data.billingFlags.length > 0 && <section className="panel" aria-labelledby="billing-flags">
+      <h2 id="billing-flags">Claims to check again</h2>
+      <p className="muted">These claims are dated on or after the date a change took effect, and were made with the earlier authorization.</p>
+      <ul>{data.billingFlags.map(flag => <li key={flag.lineId} data-billing-flag={flag.lineId}>Claim {flag.lineId} for {flag.serviceDate}.</li>)}</ul>
+    </section>}
+
     {data.requests.length === 0 && <p>No change was asked for.</p>}
     {data.requests.map(request => <RequestPanel key={request.id} request={request} today={data.today} busy={busy} open={open} setOpen={setOpen}
-      onStep={content => save(`/requests/${request.id}/steps`, content, () => content, `${steps[content.step]}: recorded.`)} />)}
+      onStep={content => save(`/requests/${request.id}/steps`, content, () => content, `${steps[content.step]}: recorded.`)}>
+      <Official request={request} data={data} busy={busy} open={open} setOpen={setOpen} openOriginal={openOriginal}
+        onEnter={content => save(`/requests/${request.id}/official`, content, id => ({ id, ...content }), 'The official change was entered. A supervisor compares it next.')}
+        onReview={fields => save(`/requests/${request.id}/official/review`, fields, id => ({ id, ...fields }), fields.decision === 'approved'
+          ? 'The official change is approved. It is put in effect on or after its date.' : 'The official change was rejected. The coordinator can enter it again.')}
+        onEffect={() => save(`/requests/${request.id}/official/effect`, {}, () => ({}), 'The change is in effect. The plan has a new version.')} />
+    </RequestPanel>)}
   </>;
 }
 
-function RequestPanel({ request, today, busy, open, setOpen, onStep }: {
+function RequestPanel({ request, today, busy, open, setOpen, onStep, children }: {
   request: ChangeRequest; today: string; busy: boolean; open: string | null; setOpen: (value: string | null) => void;
-  onStep: Parameters<typeof StepForm>[0]['onSubmit'];
+  onStep: Parameters<typeof StepForm>[0]['onSubmit']; children: ReactNode;
 }) {
   const name = `${kinds[request.kind].toLowerCase()}, ${disciplines[request.discipline].toLowerCase()}`;
   return <section className="panel" data-change-request={request.id} aria-labelledby={`request-${request.id}`}>
@@ -102,5 +122,51 @@ function RequestPanel({ request, today, busy, open, setOpen, onStep }: {
         onClick={() => setOpen(open === `${step}:${request.id}` ? null : `${step}:${request.id}`)}>{actions[step]}: {name}</button>)}</div>}
     {request.next.map(step => open === `${step}:${request.id}` &&
       <StepForm key={step} id={request.id} step={step} earliest={request.askedOn} today={today} busy={busy} onSubmit={onStep} />)}
+    {children}
   </section>;
+}
+
+function Official({ request, data, busy, open, setOpen, openOriginal, onEnter, onReview, onEffect }: {
+  request: ChangeRequest; data: PlanChanges; busy: boolean; open: string | null; setOpen: (value: string | null) => void;
+  openOriginal: (document: ChangeDocument) => void; onEnter: Parameters<typeof OfficialForm>[0]['onSubmit'];
+  onReview: Parameters<typeof OriginalDecisionForm>[0]['onSubmit']; onEffect: () => void;
+}) {
+  const name = `${kinds[request.kind].toLowerCase()}, ${disciplines[request.discipline].toLowerCase()}`;
+  const official = request.official;
+  const key = `official:${request.id}`;
+  return <>
+    {official && <OfficialSummary request={request} official={official} busy={busy} openOriginal={openOriginal} />}
+    {official?.canReview && <OriginalDecisionForm id={official.id} busy={busy}
+      opened={official.planDocument.openedByMe && official.authorizationDocument.openedByMe}
+      approve="Approve: the plan, authorization, request and consent agree" reject="Reject: something differs" onSubmit={onReview} />}
+    {official?.canPutInEffect && <div className="action-row"><button type="button" className="primary-button" disabled={busy}
+      onClick={onEffect}>Put the change in effect: {name}</button></div>}
+    {request.canEnterOfficial && <div className="action-row"><button type="button" className="secondary-button" aria-expanded={open === key}
+      onClick={() => setOpen(open === key ? null : key)}>Enter the official change: {name}</button></div>}
+    {request.canEnterOfficial && open === key && <OfficialForm id={request.id} request={request} documents={data.documents} busy={busy}
+      service={data.services.find(item => item.id === request.serviceId)} onSubmit={onEnter} />}
+  </>;
+}
+
+function OfficialSummary({ request, official, busy, openOriginal }: {
+  request: ChangeRequest; official: OfficialChange; busy: boolean; openOriginal: (document: ChangeDocument) => void;
+}) {
+  const differs = [
+    official.effectiveOn !== request.wantedFrom && `It takes effect on ${official.effectiveOn}; the family asked from ${request.wantedFrom}.`,
+    request.weeklyVisits !== null && official.weeklyVisits !== request.weeklyVisits &&
+      `It has ${official.weeklyVisits} visits a week; the family asked for ${request.weeklyVisits}.`,
+    official.consent === 'missing' && 'The family has no signed consent for this service that counts today.'
+  ].filter((item): item is string => Boolean(item));
+  return <div data-official-change={official.id}>
+    <h3>Official change: {official.status === 'pending' ? 'waiting for a supervisor' : official.status}</h3>
+    <p>From {official.effectiveOn}: {official.frequency} ({official.weeklyVisits} a week), {official.minutes} minutes, {(places[official.mode as keyof typeof places] ?? official.mode).toLowerCase()}{official.location === official.mode ? '' : ` (${official.location})`}.
+      {' '}Authorized to {official.authorizationEndsOn}, {official.authorizationUnits} units. Entered by {official.enteredBy}.</p>
+    {differs.length > 0 ? <ul className="attention-list">{differs.map(item => <li key={item}>{item}</li>)}</ul>
+      : <p className="muted">It matches the request, and the signed consent counts.</p>}
+    <div className="action-row">{[official.planDocument, official.authorizationDocument].map(document =>
+      <button key={document.id} type="button" className="secondary-button" disabled={busy} aria-label={`Open original of ${document.label}`}
+        onClick={() => openOriginal(document)}>Open original of {document.label}</button>)}</div>
+    {official.review && <p>{official.review.decision === 'approved' ? 'Approved' : 'Rejected'} by {official.review.by}: {official.review.finding}</p>}
+    {official.effect && <p>In effect: plan version {official.effect.planVersion}, authorization version {official.effect.authorizationVersion}. Put in effect by {official.effect.by}.</p>}
+  </div>;
 }

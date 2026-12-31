@@ -253,6 +253,15 @@ internal static class DocumentEndpoints
         app.MapPost(Case + "/changes/requests/{requestId}/steps", (HttpContext http, string caseId, string requestId, PlanChangeStep body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordPlanChangeStepAsync(identity, caseId, requestId, body, ct))));
 
+        app.MapPost(Case + "/changes/requests/{requestId}/official", (HttpContext http, string caseId, string requestId, OfficialPlanChange body) =>
+            Run(http, true, (identity, ct) => Json(repository.EnterOfficialPlanChangeAsync(identity, caseId, requestId, body, ct))));
+        app.MapPost(Case + "/changes/requests/{requestId}/official/review",
+            (HttpContext http, string caseId, string requestId, OfficialPlanChangeReview body) =>
+                Run(http, true, (identity, ct) => Json(repository.ReviewOfficialPlanChangeAsync(identity, caseId, requestId, body, ct))));
+        app.MapPost(Case + "/changes/requests/{requestId}/official/effect",
+            (HttpContext http, string caseId, string requestId, PlanChangeEffect body) =>
+                Run(http, true, (identity, ct) => Json(repository.PutPlanChangeInEffectAsync(identity, caseId, requestId, ct))));
+
         app.MapGet(Case + "/consents", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadConsentEntriesAsync(identity, caseId, ct))));
 

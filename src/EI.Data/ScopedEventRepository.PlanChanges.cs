@@ -13,6 +13,19 @@ public sealed record PlanChangeRequest(string? Id, string? ServiceId, string? Ki
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PlanChangeStep(string? Step, DateOnly? OccurredOn, string? Reference, string? Note, string? RightsFollowUp);
 
+/// <summary>The official plan and authorization for an approved change.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record OfficialPlanChange(string? Id, string? PlanDocumentId, string? AuthorizationDocumentId, DateOnly? EffectiveOn, string? Frequency,
+    int? WeeklyVisits, int? Minutes, string? Mode, string? Location, DateOnly? AuthorizationEndsOn, int? AuthorizationUnits);
+
+/// <summary>A supervisor's decision on an official change.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record OfficialPlanChangeReview(string? Id, string? Decision, string? Finding);
+
+/// <summary>Putting an approved official change in effect takes no details.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PlanChangeEffect;
+
 public sealed record PlanChangeAttention(string CaseId, string? ServiceId, string Kind, DateOnly? DueOn);
 
 public sealed partial class ScopedEventRepository
@@ -35,6 +48,25 @@ public sealed partial class ScopedEventRepository
         return DocumentAsync(identity,
             $"SELECT eisc_plan_change_record({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
     }
+
+    public Task<string> EnterOfficialPlanChangeAsync(RepositoryIdentity identity, string caseId, string requestId, OfficialPlanChange change,
+        CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(change, PlanChangeJson);
+        return DocumentAsync(identity,
+            $"SELECT eisc_plan_change_enter_official({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> ReviewOfficialPlanChangeAsync(RepositoryIdentity identity, string caseId, string requestId, OfficialPlanChangeReview review,
+        CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(review, PlanChangeJson);
+        return DocumentAsync(identity,
+            $"SELECT eisc_plan_change_review_official({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> PutPlanChangeInEffectAsync(RepositoryIdentity identity, string caseId, string requestId, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_plan_change_put_in_effect({identity.ActorId},{caseId},{requestId})::text AS \"Value\"", ct);
 
     // The change requests of the coordinator's open cases that still wait for something.
     private static Task<PlanChangeAttention[]> ReadPlanChangeAttentionAsync(EiscDbContext db, RepositoryIdentity identity, CancellationToken ct) =>
