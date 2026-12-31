@@ -120,8 +120,11 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       {' '}/ Evaluation packet</p>
     <PageHeading eyebrow={packet.caseId} title={`Evaluation packet of ${packet.childName}`}
       description="An evaluator or the coordinator files each document. A supervisor opens it and decides. EISC sends nothing and decides nothing about the child."
-      actions={session.roles.some(role => role === 'evaluator' || role === 'supervisor') && <Link className="secondary-button"
-        to={`/cases/${encodeURIComponent(caseId)}/findings`}>Team and findings</Link>} />
+      actions={<>
+        {session.roles.some(role => role === 'evaluator' || role === 'supervisor') && <Link className="secondary-button"
+          to={`/cases/${encodeURIComponent(caseId)}/findings`}>Team and findings</Link>}
+        <Link className="secondary-button" to={`/cases/${encodeURIComponent(caseId)}/visits`}>Visits and reports</Link>
+      </>} />
 
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}

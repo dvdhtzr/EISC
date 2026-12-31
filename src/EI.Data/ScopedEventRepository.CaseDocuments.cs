@@ -47,7 +47,8 @@ public sealed partial class ScopedEventRepository
         "packet_file_known", "packet_current_exists", "packet_verified_elsewhere", "packet_not_replaceable", "packet_decided",
         "packet_replaced", "packet_requirement_changed", "packet_checklist_unverified", "packet_checklist_unopened",
         "finding_recorded", "finding_member_ineligible", "finding_team_incomplete", "finding_team_missing",
-        "finding_access_incomplete", "finding_document_changed"
+        "finding_access_incomplete", "finding_document_changed",
+        "visit_id_reused", "visit_evaluator_ineligible", "visit_outcome_recorded", "visit_not_started", "report_details_recorded"
     ];
 
     public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>

@@ -563,6 +563,11 @@ TO eisc_runtime;
 -- What the supervisor read in the evaluation documents. The offline commands share its rules.
 GRANT EXECUTE ON FUNCTION eisc_finding_read(text,text),eisc_finding_record(text,text,text,jsonb) TO eisc_runtime;
 
+-- Evaluation visits and the details typed in from each report. The tables stay closed.
+REVOKE ALL ON evaluation_visit,evaluation_visit_outcome,evaluation_report_detail FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_visit_read(text,text),eisc_visit_plan(text,text,jsonb),eisc_visit_record_outcome(text,text,text,text,jsonb),
+    eisc_visit_record_details(text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
