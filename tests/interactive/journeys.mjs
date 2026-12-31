@@ -1211,6 +1211,70 @@ async function signedIn(run) {
     assert.equal(sql("SELECT authorization_id FROM service WHERE id='SYN-LATE-PT'"), 'SYN-PT-1');
   });
 
+  await run.check('plan changes: a reduction asked for, saved once, approved, and the authorization stays (T10)', async () => {
+    const { page } = coordinator;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+    const speech = sql(`SELECT id FROM service WHERE case_id='${caseId}' AND discipline='speech'`);
+    const authorized = () => sql(`SELECT coalesce(string_agg(to_jsonb(a)::text,';' ORDER BY id,version),'') FROM "authorization" a
+      WHERE service_id IN (SELECT id FROM service WHERE case_id='${caseId}')`);
+    const before = authorized(), services = sql(`SELECT string_agg(frequency,';' ORDER BY id) FROM service WHERE case_id='${caseId}'`);
+    const request = page.locator('[data-change-request]');
+    const step = async (action, reference = '', note = '') => {
+      await request.getByRole('button', { name: new RegExp(`^${action}:`) }).click();
+      await request.getByLabel('Date').fill(today);
+      if (reference) await request.getByLabel(/^Reference/).fill(reference);
+      if (note) await request.getByLabel(/^Note/).fill(note);
+      await request.getByRole('button', { name: action, exact: true }).click();
+    };
+
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Plan changes', exact: true }).click();
+    await page.getByText('Current plan, version 1').waitFor();
+    await coordinator.accessible('plan changes');
+    await coordinator.button('Record a change request').click();
+    await page.getByLabel('What should change').selectOption('frequency');
+    await page.getByLabel('Service', { exact: true }).selectOption(speech);
+    await page.getByLabel('Who asked, for example the parent').fill('Parent, Avery Synthetic');
+    await page.getByLabel('Asked on').fill(today);
+    await page.getByLabel('Why they ask').fill('Two visits a week are too tiring for the child');
+    await page.getByLabel('What the child receives now').fill('Two speech visits a week at home');
+    await page.getByLabel('What they ask for').fill('One speech visit a week');
+    await page.getByLabel('Visits a week asked for').fill('1');
+    await page.getByLabel('What matters most to the family').fill('Fewer visits during the winter');
+    await page.getByLabel('Wanted from').fill(today);
+    await coordinator.accessible('change request form');
+
+    // The answer to the first save is lost. The request is recorded once.
+    await page.route(`**/api/workspace/cases/${caseId}/changes/requests`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the request').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the request').click();
+    await coordinator.sees('The change request was recorded.');
+    assert.equal(sql('SELECT count(*) FROM plan_change_request'), '1');
+
+    await coordinator.go('/queue');
+    await page.locator('[data-coordination-attention=plan_change_decision]').waitFor();
+    await page.getByRole('link', { name: /Follow the plan change request/ }).click();
+    await step('Record the submission', 'EIOD-SYN-1');
+    await coordinator.sees('Submitted for review: recorded.');
+    await step('Record the approval', 'EIOD-SYN-DEC-1');
+    await coordinator.sees('Approved: recorded.');
+    await request.getByText(/Nothing changes until the official plan and authorization are entered/).waitFor();
+    await coordinator.accessible('approved change');
+    assert.equal(authorized(), before);
+    assert.equal(sql(`SELECT string_agg(frequency,';' ORDER BY id) FROM service WHERE case_id='${caseId}'`), services);
+    await coordinator.screenshot('coordinator-plan-changes');
+
+    await supervisor.go(`${root}/changes`);
+    await supervisor.page.locator('[data-change-request]').getByText('Approved', { exact: true }).waitFor();
+    assert.equal(await supervisor.page.locator('form').count(), 0);
+    await supervisor.accessible('plan changes of the supervisor');
+  });
+
   const pdf = text => ({ name: 'packet.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.7\n${text}`) });
   const item = (person, kind) => person.page.locator(`[data-packet-item=${kind}]`);
   const file = async (kind, text, button = /^File: /) => {
@@ -1588,9 +1652,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

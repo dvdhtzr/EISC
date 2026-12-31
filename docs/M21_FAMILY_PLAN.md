@@ -67,7 +67,8 @@ both are in the reviewer export.
 
 ## Limits
 
-- One plan for each case. Changes and a second version are milestone M23.
+- One plan for each case. Change requests are recorded under [Plan changes](M23_CHANGES.md); the official
+  change and a second version follow in M23.
 - An authorization that arrives after the approval is [added on the same page](M21_CONSENT.md).
 - The page records the signed plan. It does not collect signatures or write the official form.
 

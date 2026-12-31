@@ -197,6 +197,11 @@ public sealed partial class ScopedEventRepository
             }
         }
 
+        var scoped = scopedIds.ToHashSet(StringComparer.Ordinal);
+        foreach (var change in await ReadPlanChangeAttentionAsync(db, identity, ct))
+            if (scoped.Contains(change.CaseId))
+                items.Add(new QueueAttention(change.CaseId, change.ServiceId, change.Kind, "review", change.DueOn, identity.ActorId, null, null));
+
         return items
             .OrderBy(a=>a.Priority switch
             {

@@ -31,7 +31,10 @@ const attentionLabels: Record<string,string> = {
   service_authority_review: 'Review service authorization',
   staffing_source_review: 'Review staffing source evidence',
   timing_policy_review: 'Review start-clock policy or exception',
-  timing_evidence_review: 'Review service-start timing evidence'
+  timing_evidence_review: 'Review service-start timing evidence',
+  plan_change_decision: 'Follow the plan change request',
+  plan_change_rights: 'Tell the family about the change decision and their rights',
+  plan_change_official: 'Enter the official plan change'
 };
 
 const attentionPriority: Record<QueueAttention['priority'],string> = {
@@ -232,9 +235,9 @@ export default function Queue() {
                     </tr>
                   </thead>
                   <tbody>
-                    {snapshot.attention.map(item=>(
+                    {snapshot.attention.map((item,index)=>(
                       <tr
-                        key={`${item.caseId}:${item.serviceId ?? ''}:${item.kind}`}
+                        key={`${item.caseId}:${item.serviceId ?? ''}:${item.kind}:${index}`}
                         data-case-id={item.caseId}
                         data-coordination-attention={item.kind}>
                         <td>
@@ -274,7 +277,8 @@ export default function Queue() {
                         </td>
                         <td>
                           <Link className="queue-action"
-                            to={casePath(item.caseId)}
+                            to={item.kind.startsWith('plan_change_')
+                              ? `/cases/${encodeURIComponent(item.caseId)}/changes` : casePath(item.caseId)}
                             aria-label={`Open case ${item.caseId} for ${
                               attentionLabels[item.kind] ?? humanize(item.kind)
                             }${item.serviceId ? ` (${item.serviceId})` : ''}`}>
