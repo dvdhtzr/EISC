@@ -1707,6 +1707,61 @@ async function signedIn(run) {
       .getByText(/^Verified by DEMO-REVIEWER, /).waitFor();
   });
 
+  await run.check('follow-up: a withdrawn consent asks for its follow-up the same day, a report and a review are recorded', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+    const speech = sql(`SELECT id FROM service WHERE case_id='${caseId}' AND discipline='speech'`);
+
+    // The speech consent was withdrawn in the consent step. The queue asks to follow up, for speech only.
+    await coordinator.go('/queue');
+    const item = page.locator(`[data-coordination-attention=consent_withdrawn]`);
+    await item.first().waitFor();
+    assert.equal(await item.count(), 1);
+    await page.getByRole('link', { name: `Open case ${caseId} for Follow up on the withdrawn consent (${speech})` }).click();
+    const withdrawal = page.locator('[data-withdrawal]');
+    await withdrawal.getByText('Follow up today.').waitFor();
+    await coordinator.accessible('reviews and follow-up');
+    await withdrawal.getByRole('button', { name: /^Record the follow-up:/ }).click();
+    await withdrawal.getByLabel('Done on').fill(today);
+    await withdrawal.getByLabel('The provider was told').check();
+    await withdrawal.getByLabel('Visits were stopped').check();
+    await withdrawal.getByLabel('Note on the next steps').fill('Visits wait until the family signs again');
+    await coordinator.accessible('withdrawal follow-up form');
+    await page.route(`**/api/workspace/cases/${caseId}/follow-up/withdrawals/*`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the follow-up').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the follow-up').click();
+    await coordinator.sees('The follow-up was recorded.');
+    assert.equal(sql(`SELECT count(*) FROM consent_withdrawal_follow_up WHERE case_id='${caseId}'`), '1');
+
+    // A progress report is asked for, and the yearly review is booked.
+    await coordinator.button('Ask for a progress report').click();
+    await page.getByLabel('Service', { exact: true }).selectOption({ label: 'Speech therapy' });
+    await page.getByLabel('Asked of, such as the provider agency').fill('Synthetic Speech Agency');
+    await page.getByLabel('Asked on').fill(today);
+    await page.getByLabel('What it is for').fill('For the six-month review');
+    await coordinator.button('Record the request').click();
+    await coordinator.sees('The request for a progress report was recorded.');
+    const yearly = page.locator('[data-plan-review=annual]');
+    await yearly.getByRole('button', { name: /^Book the review:/ }).click();
+    await yearly.getByLabel('Meeting date').fill(sql(`SELECT (effective_to-14)::text FROM plan WHERE case_id='${caseId}' ORDER BY version DESC LIMIT 1`));
+    await coordinator.button('Book the review').click();
+    await coordinator.sees('Yearly review: booked.');
+    await coordinator.accessible('booked review');
+    await coordinator.screenshot('coordinator-follow-up');
+    await coordinator.go('/queue');
+    assert.equal(await page.locator('[data-coordination-attention=consent_withdrawn]').count(), 0);
+
+    await supervisor.go(`${root}/follow-up`);
+    await review.locator('[data-plan-review=annual]').getByText('Booked.', { exact: false }).waitFor();
+    assert.equal(await review.locator('form').count(), 0);
+    await supervisor.accessible('reviews of the supervisor');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -1732,9 +1787,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

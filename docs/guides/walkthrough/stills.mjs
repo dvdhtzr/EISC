@@ -360,6 +360,19 @@ try {
   await coordinator.go('/cases/DEMO-001/changes');
   await still(coordinator, 'plan-changes', c.locator('[data-change-request]').first());
 
+  await c.route('**/api/workspace/cases/DEMO-001/follow-up', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', hasAccess: true, childName: 'Maya Example', isOpen: true, today: '2027-03-20', records: true, followsConsent: true,
+    plan: { id: 'IFSP-001', version: 1, effectiveFrom: '2026-10-12', effectiveTo: '2027-04-11' }, services: [{ id: 'SVC-001', discipline: 'speech' }],
+    reviews: [{ planId: 'IFSP-001', kind: 'annual', dueOn: '2027-04-11', bookedOn: '2027-04-02', heldOn: null, status: 'booked',
+      steps: [{ step: 'booked', occurredOn: '2027-04-02', note: 'At home, with the speech provider', by: 'OSC-001', at: '2027-03-15T15:00:00Z' }] }],
+    reports: [{ id: '7'.repeat(32), serviceId: 'SVC-001', discipline: 'speech', askedOf: 'Synthetic Speech Agency', askedOn: '2027-03-10',
+      reason: 'for the yearly review', enteredBy: 'OSC-001', status: 'asked', receivedOn: null, receivedNote: null }],
+    withdrawals: [{ consentId: 'CONSENT-2', serviceId: 'SVC-001', discipline: 'speech', purpose: 'telehealth', withdrawnOn: '2027-03-20',
+      recordedOn: '2027-03-20', followUp: null }]
+  } }), { times: 1 });
+  await coordinator.go('/cases/DEMO-001/follow-up');
+  await still(coordinator, 'follow-up', c.locator('section.panel').first());
+
   await c.route('**/api/workspace/cases/DEMO-001/consents', route => route.fulfill({ json: {
     caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true, canEnter: true,
     services: [], documents: [], entries: [], consents: [{

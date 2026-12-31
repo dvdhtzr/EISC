@@ -245,6 +245,19 @@ internal static class DocumentEndpoints
             (HttpContext http, string caseId, string entryId, PlanDecision body) =>
                 Run(http, true, (identity, ct) => Json(repository.DecideAuthorizationAsync(identity, caseId, entryId, body, ct))));
 
+        // Reviews of the plan, progress reports and what was done after a withdrawn consent.
+        app.MapGet(Case + "/follow-up", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadPlanFollowUpAsync(identity, caseId, ct))));
+        app.MapPost(Case + "/follow-up/reviews", (HttpContext http, string caseId, PlanReviewStep body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordPlanReviewAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/follow-up/reports", (HttpContext http, string caseId, ProgressReportRequest body) =>
+            Run(http, true, (identity, ct) => Json(repository.AskProgressReportAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/follow-up/reports/{reportId}/receipt", (HttpContext http, string caseId, string reportId, ProgressReportReceipt body) =>
+            Run(http, true, (identity, ct) => Json(repository.ReceiveProgressReportAsync(identity, caseId, reportId, body, ct))));
+        app.MapPost(Case + "/follow-up/withdrawals/{consentId}",
+            (HttpContext http, string caseId, string consentId, ConsentWithdrawalFollowUp body) =>
+                Run(http, true, (identity, ct) => Json(repository.FollowUpWithdrawalAsync(identity, caseId, consentId, body, ct))));
+
         // Changes to the plan. The coordinator of the case records them, and a supervisor reads them.
         app.MapGet(Case + "/changes", (HttpContext http, string caseId) =>
             Run(http, false, (identity, ct) => Json(repository.ReadPlanChangesAsync(identity, caseId, ct))));

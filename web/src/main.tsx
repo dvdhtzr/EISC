@@ -13,6 +13,7 @@ import Findings from './routes/Findings';
 import Visits from './routes/Visits';
 import Submission from './routes/Submission';
 import Changes from './routes/Changes';
+import FollowUp from './routes/FollowUp';
 import Packet from './routes/Packet';
 import Consents from './routes/Consents';
 import Family from './routes/Family';
@@ -52,6 +53,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/visits" element={<Visits />} />
           <Route path="cases/:caseId/submission" element={<Submission />} />
           <Route path="cases/:caseId/changes" element={<Changes />} />
+          <Route path="cases/:caseId/follow-up" element={<FollowUp />} />
           <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/family" element={<Family />} />
           <Route path="cases/:caseId/plan" element={<Plan />} />

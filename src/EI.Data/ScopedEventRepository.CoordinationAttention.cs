@@ -201,6 +201,9 @@ public sealed partial class ScopedEventRepository
         foreach (var change in await ReadPlanChangeAttentionAsync(db, identity, ct))
             if (scoped.Contains(change.CaseId))
                 items.Add(new QueueAttention(change.CaseId, change.ServiceId, change.Kind, "review", change.DueOn, identity.ActorId, null, null));
+        foreach (var follow in await ReadFollowUpAttentionAsync(db, identity, ct))
+            if (scoped.Contains(follow.CaseId))
+                items.Add(new QueueAttention(follow.CaseId, follow.ServiceId, follow.Kind, follow.Priority, follow.DueOn, identity.ActorId, null, null));
 
         return items
             .OrderBy(a=>a.Priority switch
