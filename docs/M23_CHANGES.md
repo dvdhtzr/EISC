@@ -42,7 +42,7 @@ is asked again as a new one.
 After an approval, the coordinator files the official plan and authorization on the documents page, and a
 supervisor verifies them. The coordinator then enters, from those documents, the date it takes effect, the
 frequency as written, visits a week, minutes, where or how, the place, and the authorization's end date and
-units. Supplemental evaluations have no official change here (part 4 of M23).
+units. Supplemental evaluations have no official change; they have their own authorization (below).
 
 A supervisor who did not enter it opens both originals and compares them, side by side, with the request
 and the family's signed consent to start the service. The page lists what differs: another date than the
@@ -92,3 +92,22 @@ Apply migrations up to `20270114100000_OfficialPlanChanges`, then rerun `deploy/
 
 Acceptance: `M23_CHANGES_PASS` (`--changes-only`) and `M23_OFFICIAL_CHANGE_PASS` (`--official-only`), both
 part of the native matrix, and two steps of the [browser walkthrough](M16_INTERACTIVE_ACCEPTANCE.md).
+
+## Supplemental evaluations
+
+A request for a supplemental evaluation gets its own authorization instead of an official change (part 4 of
+M23, guide case EI-12). On the plan changes page, the coordinator records when the justification was reported,
+then enters the authorization from a verified letter: its number and date. A supervisor who did not enter it
+opens the letter and approves or rejects it; after a rejection the coordinator can enter it again.
+
+The evaluation is due 30 days after the date of the approved authorization, and from nothing else. Until then
+the page says there is no due date: the request, a prescription or a reported justification start no clock.
+Once approved, **Complete the supplemental evaluation** is in the coordinator's queue with that due date, until
+the appointment (not before the authorization) and the completed evaluation (not in the future) are recorded.
+Supplemental authorizations waiting for a supervisor count under **Plan changes** in the document review list.
+
+`supplemental_authorization`, `supplemental_authorization_review` and `supplemental_evaluation_event` keep
+their history, are closed to the web application's database login and are in the reviewer export. The web
+application can call only `eisc_supplemental_enter`, `_review` and `_event`. Apply migrations up to
+`20270116100000_SupplementalEvaluations` and rerun the provision script (`Update-EiscDatabase.ps1` does both).
+Acceptance: `M23_SUPPLEMENTAL_PASS` (`--supplemental-only`, also in the native matrix) and one walkthrough step.

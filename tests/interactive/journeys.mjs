@@ -1762,6 +1762,73 @@ async function signedIn(run) {
     await supervisor.accessible('reviews of the supervisor');
   });
 
+  await run.check('supplemental evaluation: no due date until its own authorization is approved, then 30 days from that date (EI-12)', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+    const due = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/changes`);
+    await coordinator.button('Record a change request').click();
+    await page.getByLabel('What should change').selectOption('supplemental_evaluation');
+    await page.getByLabel('Evaluation of').selectOption('occupational_therapy');
+    await page.getByLabel('Who asked, for example the parent').fill('Pediatrician, by prescription');
+    await page.getByLabel('Asked on').fill(today);
+    await page.getByLabel('Why they ask').fill('Concern about fine motor skills');
+    await page.getByLabel('What the child receives now').fill('Speech visits at home');
+    await page.getByLabel('What they ask for').fill('A supplemental occupational therapy evaluation');
+    await page.getByLabel('What matters most to the family').fill('Help with feeding and grasping');
+    await page.getByLabel('Wanted from').fill(today);
+    await coordinator.button('Record the request').click();
+    await coordinator.sees('The change request was recorded.');
+    const evaluation = page.locator('[data-supplemental]');
+    await evaluation.getByText('No due date yet.').waitFor();
+
+    // The justification is reported. It starts no clock.
+    await evaluation.getByRole('button', { name: /^Record that the justification was reported:/ }).click();
+    await evaluation.getByLabel('Reported on').fill(today);
+    await evaluation.getByLabel('Who reported it, and where it is').fill('The service lead says it is in EI-Hub');
+    await coordinator.button('Record that the justification was reported').click();
+    await coordinator.sees('Justification reported: recorded.');
+    await evaluation.getByText('No due date yet.').waitFor();
+    await coordinator.go('/queue');
+    assert.equal(await page.getByRole('link', { name: /Complete the supplemental evaluation/ }).count(), 0);
+
+    // Its own authorization, from the verified letter; the answer to the first save is lost.
+    await fileVerified(root, 'authorization', 'Synthetic OT evaluation authorization');
+    await coordinator.go(`${root}/changes`);
+    await evaluation.getByRole('button', { name: /^Enter the authorization:/ }).click();
+    await evaluation.getByLabel('Authorization letter, verified').selectOption({ label: 'Synthetic OT evaluation authorization' });
+    await evaluation.getByLabel('Authorization number').fill('SUPP-OT-1');
+    await evaluation.getByLabel('Date of the authorization').fill(today);
+    await coordinator.accessible('supplemental authorization form');
+    await page.route(`**/api/workspace/cases/${caseId}/changes/requests/*/supplemental/authorization`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Enter the authorization').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Enter the authorization').click();
+    await coordinator.sees('The authorization was entered. A supervisor compares it with the letter next.');
+    assert.equal(sql('SELECT count(*) FROM supplemental_authorization'), '1');
+    await evaluation.getByText('No due date yet.').waitFor();
+
+    await supervisor.go(`${root}/changes`);
+    const pending = review.locator('[data-supplemental]');
+    await Promise.all([review.waitForEvent('download'),
+      pending.getByRole('button', { name: 'Open original of Synthetic OT evaluation authorization' }).click()]);
+    await pending.getByLabel('Your decision').selectOption('approved');
+    await pending.getByLabel('What you checked').fill('The letter authorizes the OT evaluation today');
+    await supervisor.accessible('supplemental authorization decision');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('The authorization is approved. The 30 days of the evaluation start from its date.');
+
+    await coordinator.go('/queue');
+    await page.getByRole('link', { name: /Complete the supplemental evaluation/ }).click();
+    await page.locator('[data-supplemental]').getByText(`Due ${due}.`).waitFor();
+    await coordinator.accessible('supplemental evaluation authorized');
+    await coordinator.screenshot('coordinator-supplemental-evaluation');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

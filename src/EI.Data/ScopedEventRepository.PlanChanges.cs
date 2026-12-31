@@ -22,6 +22,10 @@ public sealed record OfficialPlanChange(string? Id, string? PlanDocumentId, stri
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record OfficialPlanChangeReview(string? Id, string? Decision, string? Finding);
 
+public sealed record SupplementalAuthorization(string? Id, string? DocumentId, string? Number, DateOnly? AuthorizedOn);
+
+public sealed record SupplementalEvaluationEvent(string? Id, string? Kind, DateOnly? OccurredOn, string? Detail);
+
 /// <summary>Putting an approved official change in effect takes no details.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PlanChangeEffect;
@@ -63,6 +67,27 @@ public sealed partial class ScopedEventRepository
         var body = JsonSerializer.Serialize(review, PlanChangeJson);
         return DocumentAsync(identity,
             $"SELECT eisc_plan_change_review_official({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> EnterSupplementalAuthorizationAsync(RepositoryIdentity identity, string caseId, string requestId,
+        SupplementalAuthorization authorization, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(authorization, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_supplemental_enter({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> ReviewSupplementalAuthorizationAsync(RepositoryIdentity identity, string caseId, string requestId,
+        OfficialPlanChangeReview review, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(review, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_supplemental_review({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> RecordSupplementalEvaluationAsync(RepositoryIdentity identity, string caseId, string requestId,
+        SupplementalEvaluationEvent evaluationEvent, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(evaluationEvent, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_supplemental_event({identity.ActorId},{caseId},{requestId},{body}::jsonb)::text AS \"Value\"", ct);
     }
 
     public Task<string> PutPlanChangeInEffectAsync(RepositoryIdentity identity, string caseId, string requestId, CancellationToken ct = default) =>
