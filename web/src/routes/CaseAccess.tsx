@@ -5,7 +5,7 @@ import { ApiError, browserRequest, roleLabel } from '../auth';
 import type { Session } from '../auth';
 import { ErrorState, PageHeading, Panel } from '../WorkspaceComponents';
 
-type Scope = 'transition' | 'staffing' | 'documents_review' | 'consents' | 'coordination_assignment'
+type Scope = 'plans' | 'transition' | 'staffing' | 'documents_review' | 'consents' | 'coordination_assignment'
   | 'evaluation' | 'billing' | 'billing_review' | 'audit_export';
 
 interface Access {
@@ -20,6 +20,8 @@ interface Access {
 }
 
 const scopes: { scope: Scope; title: string; purpose: string }[] = [
+  { scope: 'plans', title: 'Family plan',
+    purpose: 'Lets the case\'s coordinator read the plan and enter the one that the family signed.' },
   { scope: 'transition', title: 'Transition and closing',
     purpose: 'Lets the case\'s coordinator record the transition plan and district notification, and close the case.' },
   { scope: 'staffing', title: 'Staffing',
@@ -132,7 +134,7 @@ function AccessWorkspace({ session, onSessionExpired }: {
       <p>Status: {access.status}. Coordinator: {access.coordinatorId}.</p>
       {scopes.map(({ scope, title, purpose }) => {
         const current = access.assignments.filter(item => item.scope === scope);
-        const review = !['transition', 'staffing'].includes(scope);
+        const review = !['plans', 'transition', 'staffing'].includes(scope);
         const [role, eligible] = scope === 'billing' ? ['biller', access.billers] as const
           : scope === 'evaluation' ? ['evaluator', access.evaluators] as const
           : ['supervisor', access.reviewers] as const;

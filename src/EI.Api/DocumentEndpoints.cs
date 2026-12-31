@@ -163,6 +163,16 @@ internal static class DocumentEndpoints
         app.MapGet("/api/workspace/supervision/assignment-checks", (Delegate)((HttpContext http) =>
             Run(http, false, (identity, ct) => Json(repository.ReadAssignmentChecksAsync(identity, ct)))));
 
+        app.MapGet(Case + "/plan", (HttpContext http, string caseId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadPlanEntriesAsync(identity, caseId, ct))));
+
+        app.MapPost(Case + "/plan/entries", (HttpContext http, string caseId, SignedPlan body) =>
+            Run(http, true, (identity, ct) => Json(repository.EnterPlanAsync(identity, caseId, body, ct))));
+
+        app.MapPost(Case + "/plan/entries/{entryId}/reviews",
+            (HttpContext http, string caseId, string entryId, PlanDecision body) =>
+                Run(http, true, (identity, ct) => Json(repository.DecidePlanAsync(identity, caseId, entryId, body, ct))));
+
         app.MapPost(Case + "/family/names", (HttpContext http, string caseId, NameCorrection body) =>
             Run(http, true, (identity, ct) => Json(repository.ProposeNameAsync(identity, caseId, body, ct))));
 

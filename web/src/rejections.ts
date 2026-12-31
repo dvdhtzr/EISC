@@ -94,6 +94,12 @@ const reasons: Record<string, string> = {
   referral_identity_conflict:
     'The identity conflicts with another record, so this referral cannot be admitted. Put it on hold and find out which record is wrong.',
   name_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  plan_save_reused: 'This was already saved with other content. Check the page, then try again.',
+  plan_exists: 'This case already has a signed plan.',
+  plan_pending: 'A plan is already waiting for a supervisor.',
+  plan_document_unverified: 'A supervisor must verify this document as the family plan first.',
+  plan_authorization_used: 'One of the authorization numbers is already used. Check it on the authorization.',
+  plan_decided: 'This plan was already decided. Reload the page to see it.',
   assignment_save_reused: 'This was already saved with other content. Check the page, then try again.',
   assignment_checked: 'This assignment was already checked. Reload the page to see it.',
   assignment_facts_changed: 'The facts changed since you opened the page. Reload the page, compare them again, then record the check.',

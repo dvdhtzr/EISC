@@ -933,6 +933,90 @@ async function signedIn(run) {
     await row.waitFor({ state: 'detached' });
   });
 
+  await run.check('plan: entered from the signed form, saved once, approved by another person, and only speech is staffed', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const services = () => sql(`SELECT coalesce(string_agg(discipline||' '||frequency||' '||duration_minutes||' '||mode||' '||coalesce(authorization_id,'-'),'; ' ORDER BY discipline),'')
+      FROM service WHERE case_id='${caseId}'`);
+    await coordinator.go(`${root}/plan`);
+    await coordinator.sees('You need access to the plan of this case.');
+    await coordinator.accessible('plan without access');
+
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill(caseId);
+    await admin.button('Open case').click();
+    for (const scope of ['plans', 'staffing'])
+      await admin.page.locator(`[data-access-scope=${scope}]`).getByRole('button', { name: 'Grant to OSC-001' }).click();
+    const evidence = admin.page.locator('[data-access-scope=documents_review]');
+    await evidence.getByLabel('Supervisor').selectOption('DEMO-REVIEWER');
+    await admin.button('Grant access', evidence).click();
+    await admin.sees('Access granted to DEMO-REVIEWER.');
+
+    await coordinator.go(`${root}/documents`);
+    await coordinator.button('File a document').click();
+    await page.getByLabel('What you think it is').selectOption('family_plan');
+    await page.getByLabel('File', { exact: true }).setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nSynthetic plan') });
+    await page.getByLabel('Short description').fill('Synthetic signed plan');
+    await page.getByLabel('Received on').fill(await page.getByLabel('Received on').getAttribute('max'));
+    await coordinator.button('File document').click();
+    await coordinator.sees('The document was filed.');
+    await supervisor.go(`${root}/documents`);
+    await Promise.all([review.waitForEvent('download'), review.getByRole('button', { name: 'Open original of Synthetic signed plan' }).click()]);
+    await review.getByLabel('What this document really is').selectOption('family_plan');
+    await review.getByLabel('What you checked').fill('This is the signed family plan');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('Synthetic signed plan: your decision was recorded.');
+
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Family plan', exact: true }).click();
+    await coordinator.button('Enter the signed plan').click();
+    await page.getByLabel('Signed plan', { exact: true }).selectOption({ label: 'Synthetic signed plan' });
+    await page.getByLabel('Signed on').fill('2026-10-12');
+    await page.getByLabel('Effective from').fill('2026-10-12');
+    await page.getByLabel('Outcome 1', { exact: true }).fill('Rowan asks for a snack with a word');
+    const service = number => page.getByRole('group', { name: `Service ${number}`, exact: true });
+    const fill = async (number, choices, fields) => {
+      for (const [label, value] of Object.entries(choices)) await service(number).getByLabel(label, { exact: true }).selectOption(value);
+      for (const [label, value] of Object.entries(fields)) await service(number).getByLabel(label, { exact: true }).fill(value);
+    };
+    await fill(1, { Service: 'speech', 'The family\'s answer': 'accepted', Where: 'home' }, { 'Visits a week': '2', 'Minutes a visit': '30' });
+    await service(1).getByLabel('The authorization is known').check();
+    await fill(1, {}, { 'Authorization number': 'SYN-SPEECH-1', 'Authorized from': '2026-10-12', 'Authorized to': '2027-10-11', 'Authorized units': '40' });
+    await coordinator.button('Add service').click();
+    await fill(2, { Service: 'occupational_therapy', 'The family\'s answer': 'declined', Where: 'community' },
+      { 'Visits a week': '1', 'Minutes a visit': '45', 'Name of the place': 'Synthetic daycare' });
+    await coordinator.accessible('plan form');
+    await coordinator.screenshot('coordinator-plan-form');
+    await page.route(`**/api/workspace/cases/${caseId}/plan/entries`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Send for approval').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Send for approval').click();
+    await coordinator.sees('The plan was sent.');
+    assert.equal(sql('SELECT count(*) FROM plan_entry'), '1');
+    assert.equal(services(), '');
+
+    await supervisor.go('/queue');
+    await review.getByRole('link', { name: `1 waiting, family plan of ${caseId}` }).click();
+    // Opened under Documents already, so the decision is possible.
+    await review.getByLabel('Your decision').selectOption('approved');
+    await review.getByLabel('What you checked').fill('Outcomes, services and dates match the original');
+    await supervisor.accessible('plan decision');
+    await supervisor.screenshot('supervisor-plan');
+    await supervisor.button('Record decision').click();
+    await supervisor.sees('The plan is approved.');
+    assert.equal(services(), 'speech 2x weekly 30 home SYN-SPEECH-1');
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByText('SYN-SPEECH-1').first().waitFor();
+    assert.equal(await page.getByText(/occupational/i).count(), 0);
+    await coordinator.accessible('case with an entered plan');
+    await coordinator.go(`${root}/plan`);
+    await page.getByRole('cell', { name: 'Declined' }).waitFor();
+    assert.equal(await coordinator.button('Enter the signed plan').count(), 0);
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');
@@ -958,9 +1042,9 @@ async function signedIn(run) {
     const pages = [
       [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
-        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/ai']],
+        '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/evidence', '/policy-values']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

@@ -254,6 +254,24 @@ try {
   await correction.getByLabel('What you checked').fill('The record shows this name');
   await still(supervisor, 'name-correction', correction);
 
+  // The demo case has its plan already, so the page gets the answer of a new case.
+  await v.route('**/api/workspace/cases/DEMO-001/plan', route => route.fulfill({ json: {
+    caseId: 'DEMO-001', childName: 'Maya Example', isOpen: true, today: '2026-10-26', referralDate: '2026-09-01', hasAccess: true,
+    hasPlan: false, canEnter: false, documents: [], entries: [{
+      id: '1'.repeat(32), status: 'pending', signedOn: '2026-10-12', effectiveFrom: '2026-10-12', effectiveTo: null,
+      outcomes: ['Maya asks for a snack by pointing or with a word'], enteredBy: 'OSC-001', enteredAt: '2026-10-26T13:00:00Z', canReview: true, review: null,
+      document: { id: '2'.repeat(32), label: 'Signed plan', mediaType: 'application/pdf', openedByMe: true },
+      services: [
+        { discipline: 'speech', accepted: true, weeklyVisits: 2, minutes: 30, mode: 'home', location: null,
+          authorization: { number: 'AUTH-1', startsOn: '2026-10-12', endsOn: '2027-01-31', units: 40 } },
+        { discipline: 'occupational_therapy', accepted: false, weeklyVisits: 1, minutes: 45, mode: 'home', location: null, authorization: null }]
+    }] } }), { times: 1 });
+  await supervisor.go('/cases/DEMO-001/plan');
+  const plan = v.locator('[data-plan-entry]');
+  await plan.getByLabel('Your decision').selectOption('approved');
+  await plan.getByLabel('What you checked').fill('Outcomes, services and dates match the original');
+  await still(supervisor, 'family-plan', plan);
+
   const b = biller.page;
   await biller.go('/queue');
   await still(biller, 'billing-queue');
