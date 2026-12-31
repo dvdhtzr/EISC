@@ -34,7 +34,8 @@ propose the change again.
 - Recorded amounts and task deadlines do not change. Referral and evaluation packet
   deadlines use the values that were known when the case was opened.
   A value approved later does not give an older case a deadline.
-- Transition and service-start dates are calculated when a page is opened, so a new version
+- Transition dates, service-start dates and the deadline of an open
+  [assignment check](M20_ASSIGNMENT_CHECK.md) are calculated when a page is opened, so a new version
   changes them for open cases too.
 - A billing day that is not calculated yet uses the newest version for that day.
 - A billing line keeps the version it was calculated with. If a newer version covers its

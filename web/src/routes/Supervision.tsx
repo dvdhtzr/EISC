@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
+import { AssignmentQueue } from '../AssignmentQueue';
+import type { AssignmentQueueData } from '../AssignmentQueue';
 import { deadlineLabel } from '../queue';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
@@ -27,6 +29,8 @@ export default function Supervision() {
   const [attentionOnly,setAttentionOnly]=useState(true);
   const [billing,setBilling]=useState<BillingReviewCase[]>([]);
   const [documentCases,setDocumentCases]=useState<DocumentCase[]>([]);
+  const [checks,setChecks]=useState<AssignmentQueueData|null>(null);
+  const [checksFailed,setChecksFailed]=useState(false);
   const [exportCases,setExportCases]=useState<ExportCase[]>([]);
   useEffect(()=>{
     const controller=new AbortController();
@@ -39,6 +43,10 @@ export default function Supervision() {
         if (failure instanceof ApiError && failure.status===401) onSessionExpired();
         else setError('Unable to load authorized supervision work.');
       });
+    setChecks(null);setChecksFailed(false);
+    browserRequest<AssignmentQueueData>('/api/workspace/supervision/assignment-checks',{signal:controller.signal})
+      .then(value=>{if (!controller.signal.aborted) setChecks(value);})
+      .catch(()=>{if (!controller.signal.aborted) {setChecks(null);setChecksFailed(true);}});
     browserRequest<{cases:BillingReviewCase[]}>('/api/workspace/billing/reviews',{signal:controller.signal})
       .then(value=>{if (!controller.signal.aborted) setBilling(value.cases);})
       .catch(()=>{if (!controller.signal.aborted) setBilling([]);});
@@ -102,6 +110,8 @@ export default function Supervision() {
           </tbody>)}
         </table>
       </div></Panel>}
+      {checksFailed&&<ErrorState message="The assignment checks could not be loaded." retry={refresh}/>}
+      {checks&&<AssignmentQueue data={checks}/>}
       {documentCases.length>0&&<Panel title="Document review"><div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Document review cases">
           <thead><tr><th scope="col">Case</th><th scope="col">Waiting for a decision</th><th scope="col">All documents</th><th scope="col">Name corrections</th><th scope="col">Evidence</th></tr></thead>

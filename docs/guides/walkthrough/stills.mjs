@@ -226,6 +226,9 @@ try {
   await still(supervisor, 'referral', referral);
 
   await coordinator.go('/cases/DEMO-001/family');
+  await c.getByLabel('Result').selectOption('problem');
+  await c.getByLabel('What is wrong').fill('The family has no permanent address yet');
+  await still(coordinator, 'assignment-check', c.locator('section.panel', { has: c.locator('[data-assignment-check]') }));
   for (const [button, street, from] of [['Add address', '1 Synthetic Street', '2026-01-01'],
     ['Record a change of the address', '2 Synthetic Street', '2026-12-01']]) {
     await c.getByRole('button', { name: button }).click();

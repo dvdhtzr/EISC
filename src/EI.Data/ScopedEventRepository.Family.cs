@@ -12,12 +12,16 @@ public sealed record NameCorrection(string? Id, string? Name, string? DocumentId
 public sealed record NameDecision(string? Id, string? Decision, string? Finding);
 
 /// <summary>
-/// One entry about the address, the language or a caregiver. Subject names a known caregiver, and
+/// One entry about the address, the language, a caregiver, an insurance or a notice. Subject names a known one, and
 /// Expects the entry that the page showed as current.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record FamilyEntry(string? Id, string? Kind, string? Subject, string? Change, string? Expects, DateOnly? ValidFrom,
     string? Source, Dictionary<string, string?>? Details);
+
+/// <summary>The coordinator confirms the facts of a new assignment, or says what is wrong. State names the facts shown.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record AssignmentCheckEntry(string? Id, string? Outcome, string? State, string? Note);
 
 public sealed partial class ScopedEventRepository
 {
@@ -39,6 +43,20 @@ public sealed partial class ScopedEventRepository
                 {expects},{from},{entry.Source ?? ""},{details})::text AS "Value"
             """, ct);
     }
+
+    public Task<string> CheckAssignmentAsync(RepositoryIdentity identity, string caseId, AssignmentCheckEntry check,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return DocumentAsync(identity, $"""
+            SELECT eisc_assignment_check_record({identity.ActorId},{caseId},{check.Id ?? ""},{check.Outcome ?? ""},
+                {check.State ?? ""},{check.Note ?? ""})::text AS "Value"
+            """, ct);
+    }
+
+    /// <summary>Late assignment checks and reported problems, for a supervisor.</summary>
+    public Task<string> ReadAssignmentChecksAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_assignment_check_queue({identity.ActorId})::text AS \"Value\"", ct);
 
     public Task<string> ProposeNameAsync(RepositoryIdentity identity, string caseId, NameCorrection correction,
         CancellationToken ct = default)
