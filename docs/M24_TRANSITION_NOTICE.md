@@ -23,7 +23,7 @@ cannot be notified. A later notice starts the 30 days again.
 
 A written objection blocks the notification and nothing else. The transition plan and closing the case go on, and
 closing no longer waits for a notification, as with a verified opt-out (T07). An objection cannot be recorded once
-the district was notified. A family that changes its mind is a matter for a later part; for now the objection stays.
+the district was notified. EISC has no step to withdraw an objection: once recorded, it stays.
 
 The rule is checked on every path that records the notification: the closing page, the older workflow requests,
 and the database itself, which refuses the record whoever writes it. The closing page lists the reason as a
