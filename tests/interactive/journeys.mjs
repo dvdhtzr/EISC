@@ -1286,8 +1286,15 @@ async function signedIn(run) {
     await evaluator.accessible('packet with a new version');
     await evaluator.screenshot('evaluator-packet');
     assert.equal(sql("SELECT count(*)||' '||count(r.intake_id) FROM mde_packet_intake p LEFT JOIN mde_packet_review r ON r.intake_id=p.id"), '4 3');
-    await coordinator.go(`${root}/packet`);
-    await coordinator.alert('Evaluator or supervisor access required.');
+
+    // The coordinator files on the same page and does not see the evaluation itself.
+    await coordinator.go(`${root}/coordinator`);
+    await coordinator.page.getByRole('link', { name: 'Evaluation packet', exact: true }).click();
+    await item(coordinator, 'mde_eihub_summary').getByRole('button', { name: /^File: / }).click();
+    await item(coordinator, 'mde_eihub_summary').getByLabel(/: file$/).setInputFiles(pdf('Synthetic EI-Hub summary'));
+    await item(coordinator, 'mde_eihub_summary').getByRole('button', { name: 'File document' }).click();
+    await coordinator.sees('EI-Hub summary report: filed. A supervisor must verify it.');
+    await coordinator.accessible('packet of the coordinator');
   });
 
   await run.check('facts before a call: verified, reported and limits', async () => {

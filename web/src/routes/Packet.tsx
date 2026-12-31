@@ -18,9 +18,9 @@ const versionStatus = { waiting: 'Waiting for a supervisor', verified: 'Verified
 export default function Packet() {
   const { caseId = '' } = useParams();
   const context = useOutletContext<Context>();
-  return context.session.roles.some(role => role === 'evaluator' || role === 'supervisor')
+  return context.session.roles.some(role => ['evaluator', 'coordinator', 'supervisor'].includes(role))
     ? <Workspace key={`${context.session.actorId}:${caseId}`} caseId={caseId} {...context} />
-    : <ErrorState message="Evaluator or supervisor access required." />;
+    : <ErrorState message="Evaluator, coordinator or supervisor access required." />;
 }
 
 function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: string }) {
@@ -114,10 +114,12 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
 
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link>
-      {packet.files && <> / <Link to={`/cases/${encodeURIComponent(caseId)}/evaluation`}>Evaluation</Link></>}
+      {packet.files && <> / {session.roles.includes('evaluator')
+        ? <Link to={`/cases/${encodeURIComponent(caseId)}/evaluation`}>Evaluation</Link>
+        : <Link to={`/cases/${encodeURIComponent(caseId)}/coordinator`}>Case</Link>}</>}
       {' '}/ Evaluation packet</p>
     <PageHeading eyebrow={packet.caseId} title={`Evaluation packet of ${packet.childName}`}
-      description="An evaluator files each document. A supervisor opens it and decides. EISC sends nothing and decides nothing about the child." />
+      description="An evaluator or the coordinator files each document. A supervisor opens it and decides. EISC sends nothing and decides nothing about the child." />
 
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}

@@ -29,17 +29,16 @@ internal static class DocumentEndpoints
         async Task<CallContext?> Authenticate(HttpContext http, string? csrf, bool mutation, ToolPurpose first)
         {
             var token = http.Request.Cookies[BrowserRequestBoundary.SessionCookie];
-            try
+            // Evaluators and coordinators enter, supervisors review. The first role that the person holds is used.
+            foreach (var purpose in new[] { first, ToolPurpose.Coordination }.Distinct())
             {
-                return await authenticator.TryAuthenticateAsync(
-                    token, csrf, mutation, first, http.RequestAborted);
+                try
+                {
+                    return await authenticator.TryAuthenticateAsync(token, csrf, mutation, purpose, http.RequestAborted);
+                }
+                catch (UnauthorizedAccessException) { /* Not this role. */ }
             }
-            catch (UnauthorizedAccessException)
-            {
-                // Not a coordinator or evaluator. Supervisors review.
-                return await authenticator.TryAuthenticateAsync(
-                    token, csrf, mutation, ToolPurpose.Audit, http.RequestAborted);
-            }
+            return await authenticator.TryAuthenticateAsync(token, csrf, mutation, ToolPurpose.Audit, http.RequestAborted);
         }
 
         async Task<IResult> Run(HttpContext http, bool mutation,
