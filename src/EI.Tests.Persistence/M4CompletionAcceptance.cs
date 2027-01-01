@@ -355,7 +355,7 @@ internal static partial class Program
             FROM "case" WHERE id='M4-HANDOFF-CASE';
             -- The closing reason and the official exit, as the closing page needs them.
             INSERT INTO case_closing_fact(agency_id,id,case_id,kind,occurred_on,source,reason,requested_on,reference,entered_by,created_at)
-            SELECT c.agency_id,md5(c.id||k.kind),c.id,current_date-1,'Synthetic fixture',CASE WHEN k.kind='reason' THEN 'transition_to_preschool' END,
+            SELECT c.agency_id,md5(c.id||k.kind),c.id,k.kind,current_date-1,'Synthetic fixture',CASE WHEN k.kind='reason' THEN 'transition_to_preschool' END,
                 CASE WHEN k.kind='reason' THEN current_date END,CASE WHEN k.kind='official_exit' THEN 'STATE-EXIT' END,c.assigned_coordinator_id,now()
             FROM "case" c,(VALUES ('reason'),('official_exit')) k(kind) WHERE c.id='M4-HANDOFF-CASE';
             """);
