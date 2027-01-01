@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
+import { ClosingFacts } from '../ClosingFacts';
 import { workspacePath } from '../coordinator';
 import { casePath, formatDeadline, humanize, taskLabel } from '../queue';
 import {
@@ -69,7 +70,10 @@ const blockers: Record<string, string> = {
     'The notification record was corrected after it was used. A supervisor must review it.',
   open_tasks: 'Tasks are still open on this case. They are listed below.',
   readiness_holds: 'The transition record is incomplete. The missing items are listed below.',
-  closure_evidence_required: 'A supervisor has not yet verified the approval to close.'
+  closure_evidence_required: 'A supervisor has not yet verified the approval to close.',
+  closing_reason_required: 'Record the closing reason below.',
+  closure_form_signature_required: 'The family withdrew, so record the signed closure form below.',
+  official_exit_required: 'Record the official exit from the state record below.'
 };
 
 const titles: Record<Operation, string> = {
@@ -207,6 +211,8 @@ function ClosingWorkspace({ caseId }: { caseId: string }) {
               <ul>{snapshot.readinessHolds.map(hold =>
                 <li key={hold}>{humanize(hold.replace(/_hold$/, ''))}</li>)}</ul>
             </>}
+            <ClosingFacts caseId={caseId} session={session} onSessionExpired={onSessionExpired}
+              onSaved={() => setReload(value => value + 1)} />
             <ConfirmStep key={`closure-${reload}`} step={step('close_ei')} busy={busy}
               timeZone={snapshot.timeZone}
               label="I understand that closing cannot be undone here, and that no new work can be recorded on a closed case."

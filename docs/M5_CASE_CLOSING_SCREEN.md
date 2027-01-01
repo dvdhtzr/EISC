@@ -41,3 +41,6 @@ and no approval to close is seeded, so DEMO-001 stays open.
 Acceptance: `M5_CASE_CLOSING_BROWSER_PASS` (`--demo-mode-only`) closes DEMO-001
 through the browser requests. `M5_ADMITTED_CASE_CLOSED_END_TO_END_PASS`
 (`--referral-clock-only`) checks that the screen agrees with each completion.
+
+Since M24 part 4, closing the case also needs the closing reason, a signed closure form when the family withdrew, and
+the official exit from the state record. They are recorded under Close the case ([details](M24_CLOSING_FACTS.md)).

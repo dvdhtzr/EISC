@@ -15,6 +15,10 @@ export interface Transition {
   steps: TransitionStep[];
   permissions: { id: string; covers: PermissionCovers; signedOn: string; signedBy: string; note: string | null }[];
   transfers: Transfer[];
+  closing: {
+    facts: ClosingFact[]; reason: ClosingReason | null; requestedOn: string | null; officialExit: { on: string; reference: string } | null;
+    foundIneligible: boolean; gate: string | null; continues: boolean; eiEndsOn: string | null;
+  };
   summary: { conferenceInvited: boolean; conferenceHeld: boolean; referralSigned: boolean; referralDeclined: boolean;
     decision: { eligible: boolean; on: string } | null; preschoolStartOn: string | null };
 }
@@ -66,4 +70,28 @@ export interface Transfer {
 export const permissionCovers: Record<PermissionCovers, string> = {
   forms: 'The transition forms',
   evaluation_reports: 'The evaluation reports'
+};
+
+export type ClosingFactKind = 'reason' | 'form_signed' | 'form_sent' | 'official_exit';
+export type ClosingReason = 'transition_to_preschool' | 'age_three' | 'withdrawal' | 'moved_away' | 'not_eligible' | 'unable_to_contact';
+
+export interface ClosingFact {
+  id: string; kind: ClosingFactKind; occurredOn: string; source: string; reason: ClosingReason | null; requestedOn: string | null;
+  reference: string | null; note: string | null;
+}
+
+export const closingFactKinds: Record<ClosingFactKind, string> = {
+  reason: 'Closing reason',
+  form_signed: 'Closure form signed',
+  form_sent: 'Closure form sent',
+  official_exit: 'Official exit in the state record'
+};
+
+export const closingReasons: Record<ClosingReason, string> = {
+  transition_to_preschool: 'Moved to preschool special education',
+  age_three: 'Reached age three',
+  withdrawal: 'The family withdrew',
+  moved_away: 'The family moved away',
+  not_eligible: 'Found not eligible',
+  unable_to_contact: 'The family could not be reached'
 };

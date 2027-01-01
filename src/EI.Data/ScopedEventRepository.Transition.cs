@@ -33,8 +33,19 @@ public sealed record TransitionTransfer(string? Id, DateOnly? SentOn, string? Ch
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TransitionReceipt(string? Id, string? TransferId, DateOnly? ReceivedOn, string? Reference, IReadOnlyList<string>? Documents);
 
+/// <summary>One fact of closing the case: the reason, the signed form, its transmission, or the official exit.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ClosingFact(string? Id, string? Kind, DateOnly? OccurredOn, string? Source, string? Reason, DateOnly? RequestedOn,
+    string? Reference, string? Note);
+
 public sealed partial class ScopedEventRepository
 {
+    public Task<string> RecordClosingFactAsync(RepositoryIdentity identity, string caseId, ClosingFact fact, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(fact, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_closing_fact({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
     public Task<string> RecordTransitionPermissionAsync(RepositoryIdentity identity, string caseId, TransitionPermission permission, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(permission, PlanChangeJson);
@@ -76,6 +87,10 @@ public sealed partial class ScopedEventRepository
 
     // Why the school district cannot be notified today, or null when it can: no notice, the 30-day period for a
     // written objection, or an objection.
+    // What the closing facts still lack before the case can be closed, or null.
+    private static Task<string?> ClosingGateAsync(EiscDbContext db, string caseId, CancellationToken ct) =>
+        db.Database.SqlQuery<string?>($"SELECT eisc_closing_gate({caseId}) AS \"Value\"").SingleAsync(ct);
+
     private static Task<string?> TransitionNotificationGateAsync(EiscDbContext db, string caseId, CancellationToken ct) =>
         db.Database.SqlQuery<string?>($"SELECT eisc_transition_notification_gate({caseId}) AS \"Value\"").SingleAsync(ct);
 }

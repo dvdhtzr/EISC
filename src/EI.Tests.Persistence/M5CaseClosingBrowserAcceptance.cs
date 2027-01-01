@@ -78,7 +78,7 @@ internal static partial class Program
 
         steps = await Steps();
         Check(steps["plan_transition"].Recorded &&
-            steps["close_ei"].Blockers.SequenceEqual(["closure_evidence_required"]),
+            steps["close_ei"].Blockers.SequenceEqual(["closure_evidence_required", "closing_reason_required"]),
             "Recorded closing steps were not shown.");
 
         await Execute(admin, """
@@ -97,6 +97,11 @@ internal static partial class Program
                 'DEMO-REVIEWER','DEMO-REVIEWER',clock_timestamp()),
                 ('AGY-A','NOTICE-EVIDENCE','DEMO-001','verified_cpse_notification','CLOSING-BLOB','CLOSING-NOTICE',
                 'DEMO-REVIEWER','DEMO-REVIEWER',clock_timestamp());
+            -- The closing reason and the official exit, as the closing page needs them.
+            INSERT INTO case_closing_fact(agency_id,id,case_id,kind,occurred_on,source,reason,requested_on,reference,entered_by,created_at)
+            SELECT c.agency_id,md5(c.id||k.kind),c.id,k.kind,current_date-1,'Synthetic fixture',CASE WHEN k.kind='reason' THEN 'transition_to_preschool' END,
+                CASE WHEN k.kind='reason' THEN current_date END,CASE WHEN k.kind='official_exit' THEN 'STATE-EXIT' END,c.assigned_coordinator_id,now()
+            FROM "case" c,(VALUES ('reason'),('official_exit')) k(kind) WHERE c.id='DEMO-001';
             """);
 
         // The family opted out, and evidence of one step never proves another.

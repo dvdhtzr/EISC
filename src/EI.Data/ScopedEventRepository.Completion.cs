@@ -515,6 +515,10 @@ public sealed partial class ScopedEventRepository
                     throw new InvalidOperationException(
                         "R3.7 transition readiness holds prevent closure.");
 
+                if (await ClosingGateAsync(db, command.CaseId, ct) is { } closingGate)
+                    throw new InvalidOperationException(
+                        "The closing facts are incomplete: " + closingGate);
+
                 if (!facts.Any(f =>
                     f.Id == "closure_approved"))
                     throw new InvalidOperationException(

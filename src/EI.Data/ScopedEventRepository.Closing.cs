@@ -249,6 +249,9 @@ public sealed partial class ScopedEventRepository
             closureBlockers.Add("readiness_holds");
         if (closed.Evidence.Length == 0)
             closureBlockers.Add("closure_evidence_required");
+        // The closing reason, a signed form for a withdrawal, and the official exit, from the closing facts.
+        if (await ClosingGateAsync(db, caseId, ct) is { } closingGate)
+            closureBlockers.Add(closingGate);
 
         ClosingStep Step(string operation, DateTimeOffset? recordedAt,
             List<string> blockers, ClosingEvidence[] evidence) =>
