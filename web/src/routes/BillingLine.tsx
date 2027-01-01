@@ -7,6 +7,7 @@ import type { BillingDetail } from '../billing';
 import BillingSummary from '../BillingSummary';
 import BillingActions from '../BillingActions';
 import FilingRelief from '../FilingRelief';
+import LineMoney from '../LineMoney';
 import PayerOutcome from '../PayerOutcome';
 import { PageHeading } from '../WorkspaceComponents';
 
@@ -55,6 +56,7 @@ function BillingPanel({ lineId, context }: { lineId: string; context: Context })
     {data && <BillingSummary data={data}>
       <FilingRelief key={`${data.line.lineId}:${data.line.revision}`} data={data} csrf={context.session.csrfToken}
         onSaved={refresh} onSessionExpired={context.onSessionExpired} />
+      <LineMoney value={data.money} deposits={data.deposits} />
       <PayerOutcome key={data.line.lineId} data={data} csrf={context.session.csrfToken}
         onSaved={refresh} onSessionExpired={context.onSessionExpired} />
       <BillingActions data={data} csrf={context.session.csrfToken}

@@ -181,7 +181,9 @@ public sealed partial class ScopedRevenueRepository
                         reviewerId=references.GetValueOrDefault(check.Id)?.reviewerId,at=check.CreatedAt }
                     : new { kind,result=(string?)null }),
                 filing=await Filing(s,line),
-                outcomes=await Outcomes(s,line)
+                outcomes=await Outcomes(s,line),
+                money=LineMoney(line,evidence),
+                deposits=await Deposits(s,line)
             };
         },ct);
 

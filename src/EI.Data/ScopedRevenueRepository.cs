@@ -1179,6 +1179,38 @@ public sealed partial class ScopedRevenueRepository
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
+    // The deposits that hold the line's remittances.
+    private static async Task<JsonElement> Deposits(Session s, RevenueLine line)
+    {
+        var json = (string)(await s.Scalar(
+            "SELECT eisc_billing_line_deposits(@line)::text", ("line", line.Id)))!;
+        return JsonDocument.Parse(json).RootElement.Clone();
+    }
+
+    // What the line was expected to bring, what the payer allowed and paid, and what is still outstanding.
+    // Allowed is known only when a supervisor entered it with a posted remittance.
+    private static object LineMoney(RevenueLine line, IEnumerable<Evidence> evidence)
+    {
+        var view = View(line);
+        var expected = view.SubmittedAmount ?? view.Amount;
+        var posted = line.Payments.Select(p => p.EvidenceId).ToHashSet(StringComparer.Ordinal);
+        var allowed = evidence
+            .Where(e => e.Kind == "payment" && posted.Contains(e.Id) &&
+                e.Payload.TryGetProperty("allowed", out var a) && a.ValueKind == JsonValueKind.Number)
+            .Select(e => e.Payload.GetProperty("allowed").GetDecimal())
+            .ToArray();
+        return new
+        {
+            expected,
+            allowed = allowed.Length == 0 ? (decimal?)null : allowed.Sum(),
+            paid = line.NetPaidAmount,
+            reversed = line.ReversedAmount,
+            outstanding = line.Submission is null ? null
+                : line.Resolution is not null ? 0m : expected - line.NetPaidAmount,
+            adjustment = line.Resolution?.Disposition
+        };
+    }
+
     // The payer's decisions on the line and what they allow next.
     private static async Task<JsonElement> Outcomes(Session s, RevenueLine line)
     {

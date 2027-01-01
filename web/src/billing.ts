@@ -1,3 +1,4 @@
+import type { LineDeposit, LineMoney } from './deposits';
 import type { LineAuthority } from './billingAuthority';
 import type { OutcomeView } from './payerOutcomes';
 import type { FilingClock, ReleaseCheck } from './releaseChecks';
@@ -54,6 +55,8 @@ export interface BillingDetail {
   checks: ReleaseCheck[];
   filing: FilingClock;
   outcomes: OutcomeView;
+  money: LineMoney;
+  deposits: LineDeposit[];
 }
 
 export type TransferStatus = 'Prepared' | 'Sent' | 'Received' | 'Rejected' | 'ReconciliationRequired';
