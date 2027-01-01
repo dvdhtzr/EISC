@@ -2110,6 +2110,64 @@ async function signedIn(run) {
     await coordinator.screenshot('coordinator-supplemental-evaluation');
   });
 
+  await run.check('evaluation claims: one claim saved once, the other not yet completed, and each hold names who acts', async () => {
+    const { page } = biller;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const today = new Date().toLocaleDateString('en-CA');
+
+    // The supplemental evaluation is booked and done.
+    await coordinator.go(`${root}/changes`);
+    const evaluation = coordinator.page.locator('[data-supplemental]');
+    for (const [label, date, detail, text, done] of [
+      ['Record the appointment', 'Appointment on', 'Who evaluates, and where', 'Synthetic evaluator at home', 'Appointment'],
+      ['Record that the evaluation was done', 'Done on', 'What happens next', 'The report goes to the team', 'Evaluation done']]) {
+      await evaluation.getByRole('button', { name: new RegExp(`^${label}:`) }).click();
+      await evaluation.getByLabel(date).fill(today);
+      await evaluation.getByLabel(detail).fill(text);
+      await coordinator.button(label).click();
+      await coordinator.sees(`${done}: recorded.`);
+    }
+
+    await biller.expecting(refused(403, '/claims'), () => biller.go(`${root}/claims`));
+    await biller.sees('You need billing access to this case.');
+    await admin.go('/admin/assignments');
+    await admin.page.getByLabel('Exact case ID').fill(caseId);
+    await admin.button('Open case').click();
+    const access = admin.page.locator('[data-access-scope=billing]');
+    await access.getByLabel('Biller').selectOption('DEMO-BILLER');
+    await admin.button('Grant access', access).click();
+    await admin.sees('Access granted to DEMO-BILLER.');
+
+    // The core evaluation has no completed visit, so it cannot be claimed yet.
+    await biller.go(`${root}/claims`);
+    await page.locator('[data-evaluation=core]').getByText('Not completed yet.').waitFor();
+    await biller.accessible('evaluation claims');
+    const supplemental = page.locator('[data-evaluation]:not([data-evaluation=core])');
+    await supplemental.getByRole('button', { name: /^Open a claim: supplemental evaluation/ }).click();
+    await supplemental.getByLabel('Evaluator who did it').selectOption('M16-EVAL');
+    await biller.accessible('evaluation claim form');
+    // The answer to the first save is lost. The claim is opened once.
+    await page.route(`**/api/workspace/cases/${caseId}/claims/evaluations`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => biller.button('Open the claim').click());
+    await biller.alert('The outcome is uncertain.');
+    await biller.button('Open the claim').click();
+    await biller.sees('The claim was opened.');
+    assert.equal(sql('SELECT count(*) FROM evaluation_claim'), '1');
+    await supplemental.getByText('Claimed. The claim is listed below.').waitFor();
+    assert.equal(await supplemental.getByRole('button', { name: /^Open a claim/ }).count(), 0);
+
+    // No rate is approved for today and the evaluator is not enrolled: each hold says who acts.
+    const claim = page.locator('[data-claim]');
+    await claim.getByText('No amount until a rate is approved.').waitFor();
+    await claim.getByText('No evaluation rate is approved for the day of service. Who acts: a supervisor.').waitFor();
+    await claim.getByText('An evaluator is not enrolled to render services on the day of service. Who acts: an administrator.').waitFor();
+    await biller.accessible('evaluation claim with holds');
+    await biller.screenshot('biller-evaluation-claims');
+  });
+
   await run.check('service visits: a draft is not filed, and resuming makes no missed visit up (EI-09, EI-11)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
@@ -2413,7 +2471,7 @@ async function signedIn(run) {
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
         '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values', '/billing-authority']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
-      [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
+      [biller, ['/queue', '/billing/lines/DEMO-LINE-001', '/cases/DEMO-001/claims']]
     ];
     await Promise.all(pages.map(async ([person, paths]) => {
       for (const path of paths) {

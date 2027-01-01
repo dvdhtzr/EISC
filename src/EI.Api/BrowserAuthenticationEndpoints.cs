@@ -173,6 +173,7 @@ internal static class BrowserAuthenticationEndpoints
         BillingAuthorityEndpoints.Install(app,browserContexts,recovery);
         FilingReliefEndpoints.Install(app,browserContexts,recovery);
         DepositEndpoints.Install(app,browserContexts,recovery);
+        ClaimEndpoints.Install(app,browserContexts,recovery);
 
         DocumentEndpoints.Install(app,browserContexts,recovery,blobs);
 

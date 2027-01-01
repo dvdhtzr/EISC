@@ -101,7 +101,9 @@ export default function BillingQueue() {
                     {line.previousLineId}</Link></small>}
                   {line.correctionLineId && <small>Corrected by <Link to={lineLink(line.correctionLineId)}>
                     {line.correctionLineId}</Link></small>}</td>
-                <td data-label="Case" className="nowrap">{line.caseId}<small>{line.serviceId}</small></td>
+                <td data-label="Case" className="nowrap">{line.caseId}<small>{line.serviceId}</small>
+                  <small><Link to={`/cases/${encodeURIComponent(line.caseId)}/claims`}
+                    aria-label={`Claims of ${line.caseId}`}>Claims</Link></small></td>
                 <td data-label="Service day" className="nowrap">{line.serviceDate}</td>
                 <td data-label="State" className="nowrap">{stateLabel(line.state)}</td>
                 <td data-label="Next step">{line.nextStep === 'none'
