@@ -1945,6 +1945,42 @@ async function signedIn(run) {
     await supervisor.accessible('transition read by the supervisor');
   });
 
+  await run.check('transition: a declined referral and finished assessments decide nothing (EI-17, EI-18)', async () => {
+    const { page } = coordinator, review = supervisor.page;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/transition`);
+    const record = async (kind, fill) => {
+      await coordinator.button('Record a transition step').click();
+      await page.getByLabel('What happened').selectOption(kind);
+      await page.getByLabel('On', { exact: true }).fill(day(0));
+      await fill();
+      await coordinator.accessible(`transition step ${kind}`);
+      await coordinator.button('Record the step').click();
+      await coordinator.sees('The step was recorded.');
+    };
+    await record('referral_declined', async () => {
+      await page.getByLabel('Who said so, or which paper').fill('Parent, by phone');
+      await page.getByLabel('What it says').fill('No preschool evaluation now; keep the visits');
+    });
+    await page.getByText('The parent declined the preschool referral. EI services go on.').waitFor();
+    await record('evaluation_update', async () => {
+      await page.getByLabel('Assessments reported finished').selectOption('yes');
+      await page.getByLabel('Still missing, if anything').fill('Health form');
+      await page.getByLabel('The parent took part').selectOption('no');
+      await page.getByLabel('Who said so, or which paper').fill('Preschool evaluation coordinator');
+      await page.getByLabel('What it says').fill('The agency follows up on the form itself');
+    });
+    await page.getByText('Still missing: Health form.', { exact: false }).waitFor();
+    await page.getByText('No committee decision recorded.').waitFor();
+    assert.equal(sql(`SELECT count(*) FROM transition_step WHERE case_id='${caseId}'`), '2');
+    await coordinator.screenshot('coordinator-transition-steps');
+
+    await supervisor.go(`${root}/transition`);
+    await review.getByText('Still missing: Health form.', { exact: false }).waitFor();
+    assert.equal(await review.getByRole('button', { name: 'Record a transition step' }).count(), 0);
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

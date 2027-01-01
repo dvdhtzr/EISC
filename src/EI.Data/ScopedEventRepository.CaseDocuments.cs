@@ -58,7 +58,8 @@ public sealed partial class ScopedEventRepository
         "supplemental_authorization_reused", "supplemental_authorization_open",
         "start_status_reused", "start_status_recorded", "start_status_no_draft", "start_status_no_first_visit", "leave_reused",
         "missed_visit_reused", "missed_visit_recorded", "make_up_recorded", "resumption_reused",
-        "transition_notice_reused", "transition_objection_reused", "transition_already_notified"
+        "transition_notice_reused", "transition_objection_reused", "transition_already_notified",
+        "transition_step_reused", "transition_needs_eligibility", "transition_needs_placement"
     ];
 
     public Task<string> ReadDocumentsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
