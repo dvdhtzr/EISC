@@ -19,7 +19,7 @@ public sealed record BillingReviewBody(
     bool CredentialsVerified = false, bool DuplicateClear = false, bool TimingClear = false,
     bool SignatureVerified = false, string? Check = null, string? Result = null,
     string? ExternalId = null, decimal? Amount = null, DateTimeOffset? OccurredAt = null,
-    string? Disposition = null);
+    string? Disposition = null, decimal? Allowed = null);
 
 public sealed record BillingReviewCommand(
     string CaseId, string RequestId, int ExpectedRevision, BillingReviewBody Body);
@@ -509,11 +509,16 @@ public sealed partial class ScopedRevenueRepository
                 });
 
             case "payment":
+                var paid = Money(false);
+                // The amount the payer allowed, when the advice shows it, is at least what it paid.
+                if (body.Allowed is { } allowed && (allowed < paid || allowed > 99999999m ||
+                        decimal.Round(allowed, 2) != allowed))
+                    throw new ArgumentException("The allowed amount is invalid.");
                 return Entry(new
                 {
                     lineId = line.Id, submissionId = line.Submission!.Request.SubmissionId,
                     remittanceId = await Unused("remittanceId", "payment"),
-                    amount = Money(false), verified = true
+                    amount = paid, allowed = body.Allowed, verified = true
                 }, at: Occurred(line.Submission.Request.EffectiveAt));
 
             case "reversal":

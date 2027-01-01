@@ -166,6 +166,8 @@ function Workspace() {
               <NavLink to="/policy-values">Policy values</NavLink>}
             {(session.roles.includes('admin') || session.roles.includes('supervisor')) &&
               <NavLink to="/billing-authority">Who can bill</NavLink>}
+            {session.roles.includes('biller') &&
+              <NavLink to="/billing/deposits">Deposits</NavLink>}
             {session.roles.includes('coordinator') &&
               <NavLink to="/coverage">Temporary coverage</NavLink>}
             {session.roles.includes('coordinator') &&

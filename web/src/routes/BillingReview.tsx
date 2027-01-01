@@ -204,6 +204,7 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
   const [note, setNote] = useState('');
   const [externalId, setExternalId] = useState('');
   const [amount, setAmount] = useState('');
+  const [allowed, setAllowed] = useState('');
   const [at, setAt] = useState('');
   const [disposition, setDisposition] = useState('');
   const [eventId, setEventId] = useState(item.corrections[0]?.corrected ?? '');
@@ -237,6 +238,7 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
       ...(kind === 'correction' ? { eventId, signatureVerified: true } : {}),
       ...(['submission', 'payment', 'reversal'].includes(kind) ? { externalId: externalId.trim() } : {}),
       ...(['payment', 'reversal'].includes(kind) ? { amount: Number(amount) } : {}),
+      ...(kind === 'payment' && allowed ? { allowed: Number(allowed) } : {}),
       ...(['payment', 'reversal', 'correction'].includes(kind) && occurred ? { occurredAt: occurred.toISOString() } : {}),
       ...(kind === 'adjustment' ? { disposition } : {})
     });
@@ -267,6 +269,10 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
       {kind === 'payment' ? 'Amount paid' : 'Amount taken back'}
       <input required type="number" inputMode="decimal" min={kind === 'payment' ? '0' : '0.01'} step="0.01" value={amount}
         onChange={e => setAmount(e.target.value)} /></label>}
+    {kind === 'payment' && <label>
+      Amount allowed (optional, as the advice shows it)
+      <input type="number" inputMode="decimal" min={amount || '0'} step="0.01" value={allowed}
+        onChange={e => setAllowed(e.target.value)} /></label>}
     {['payment', 'reversal', 'correction'].includes(kind) && <label>
       {kind === 'payment' ? 'Paid on (leave empty for now)' : kind === 'reversal'
         ? 'Taken back on (leave empty for now)' : 'Signed on'}

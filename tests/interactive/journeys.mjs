@@ -450,6 +450,7 @@ async function signedIn(run) {
       await supervisor.button('Confirm remittance', line).click();
       await line.getByLabel('Remittance reference').fill('M16-REMITTANCE');
       await line.getByLabel('Amount paid').fill('38.18');
+      await line.getByLabel(/^Amount allowed/).fill('38.18');
       await line.getByLabel('Source reference').fill('Synthetic remittance advice');
       await supervisor.accessible('billing review');
       await line.locator('button[type=submit]').click();
@@ -472,6 +473,46 @@ async function signedIn(run) {
     await act('Reconcile');
     await page.reload();
     await biller.sees(/^Reconciled$/);
+  });
+
+  await run.check('deposits: a deposit $5 below its remittance, lost answer saved once, stays unmatched', async () => {
+    const { page } = biller;
+    const count = table => sql(`SELECT count(*) FROM ${table}`);
+    const route = sql(`SELECT authority->>'route' FROM billing_submission_authority
+      WHERE line_id='DEMO-LINE-001' ORDER BY revision DESC LIMIT 1`);
+    await page.getByRole('link', { name: 'Deposits' }).click();
+    await biller.sees('Confirmed remittances without a deposit');
+    await biller.accessible('deposits');
+    await biller.button('Add a deposit').click();
+    await page.getByLabel('Deposited on').fill('2026-11-20');
+    await page.getByLabel('Amount').fill('33.18');
+    await page.getByLabel('Route').selectOption(route);
+    await page.getByLabel('Bank reference').fill('SYN-BANK-DEMO-1');
+    await biller.accessible('deposit form');
+    await page.route('**/api/workspace/billing/deposits', async request => {
+      if (request.request().method() !== 'POST') return request.continue();
+      await request.fetch();
+      await request.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => biller.button('Record the deposit').click());
+    await biller.alert('The outcome is uncertain. Choose Record the deposit again.');
+    await biller.button('Record the deposit').click();
+    await biller.sees('Deposit SYN-BANK-DEMO-1 is recorded and still unmatched by $33.18.');
+    assert.equal(count('billing_deposit'), '1');
+
+    await biller.button('Match remittances to SYN-BANK-DEMO-1').click();
+    await page.getByLabel(/\$38\.18, M16-REMITTANCE/).check();
+    await biller.accessible('match form');
+    await biller.button('Match the remittances').click();
+    await biller.sees('Deposit SYN-BANK-DEMO-1 is recorded and still unmatched by $5.00.');
+    await biller.sees('Unmatched: $5.00 below its remittances');
+    assert.equal(count('billing_deposit_match'), '1');
+    await biller.screenshot('biller-deposits');
+
+    await page.getByRole('link', { name: 'DEMO-LINE-001', exact: true }).click();
+    await biller.sees('Allowed by the payer');
+    await biller.sees('$38.18 in deposit SYN-BANK-DEMO-1 of 2026-11-20, still unmatched.');
+    await biller.accessible('line money');
   });
 
   await run.check('reviewer export: refused, granted, prepared, opened and downloaded', async () => {

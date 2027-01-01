@@ -129,6 +129,7 @@ internal static class BrowserApplicationHost
             "/admin/assignments",
             "/policy-values",
             "/billing-authority",
+            "/billing/deposits",
             "/referrals",
             "/admin/accounts",
             "/cases/{caseId}/coordinator",

@@ -46,6 +46,24 @@ public sealed partial class ScopedEventRepository
             $"SELECT eisc_billing_payer_outcome_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"",
             ct, PayerOutcomeConflicts);
 
+    private static readonly string[] DepositConflicts =
+    [
+        "deposit_reused", "deposit_reference_used", "deposit_match_reused", "deposit_matched",
+        "deposit_route_differs", "deposit_remittance_matched"
+    ];
+
+    /// <summary>The deposits, and the confirmed remittances of the biller's cases that no deposit holds.</summary>
+    public Task<string> ReadDepositsAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
+        BillingAuthorityAsync(identity, $"SELECT eisc_billing_deposit_list({identity.ActorId})::text AS \"Value\"", ct,
+            DepositConflicts);
+
+    /// <summary>A bank deposit, or the remittances it holds. Only a biller records them.</summary>
+    public Task<string> RecordDepositAsync(RepositoryIdentity identity, JsonElement body,
+        CancellationToken ct = default) =>
+        BillingAuthorityAsync(identity,
+            $"SELECT eisc_billing_deposit_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"",
+            ct, DepositConflicts);
+
     // The database functions check the actor and its role, and audit each record.
     private async Task<string> BillingAuthorityAsync(RepositoryIdentity identity, FormattableString query,
         CancellationToken ct, string[]? conflicts = null)

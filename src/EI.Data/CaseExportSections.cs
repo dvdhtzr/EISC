@@ -135,6 +135,7 @@ public static class CaseExportSections
             ["billing_submission_authority"] = "billing_submission_authority",
             ["billing_filing_relief"] = "billing_filing_relief",
             ["billing_payer_outcome"] = "billing_payer_outcome",
+            ["billing_deposit_match"] = "billing_deposit_match",
             ["billing_units"] = "revenue_unit_consumption",
             ["earlier_billing_line"] = "billing_line",
             ["billing_policy"] = "policy_rule",
@@ -152,6 +153,7 @@ public static class CaseExportSections
         new OrderedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["browser_mutation_pending"] = "Unfinished browser saves, which are not records yet.",
+            ["billing_deposit"] = "A deposit can hold remittances of several cases. Each match of the case includes its deposit.",
             ["event_request"] = "Repeat protection for contacts. The contacts are included.",
             ["task_close_event_claim"] = "Repeat protection for closed tasks. The closings are included.",
             ["workflow_job"] = "Background processing. Its results are included as records.",
