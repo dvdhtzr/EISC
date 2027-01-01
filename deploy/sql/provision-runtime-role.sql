@@ -588,7 +588,8 @@ GRANT EXECUTE ON FUNCTION eisc_supplemental_enter(text,text,text,jsonb),eisc_sup
     eisc_supplemental_event(text,text,text,jsonb) TO eisc_runtime;
 REVOKE ALL ON service_start_status,provider_leave,service_visit_missed,service_visit_make_up,service_resumption FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_service_visits_read(text,text),eisc_service_visits_start(text,text,jsonb),eisc_service_visits_leave(text,text,jsonb),
-    eisc_service_visits_missed(text,text,jsonb),eisc_service_visits_make_up(text,text,text,jsonb),eisc_service_visits_resumed(text,text,jsonb) TO eisc_runtime;
+    eisc_service_visits_missed(text,text,jsonb),eisc_service_visits_make_up(text,text,text,jsonb),eisc_service_visits_resumed(text,text,jsonb),
+    eisc_service_visits_delivered(text,text,jsonb),eisc_service_visits_caregiver_log(text,text,text,jsonb),eisc_service_visits_void(text,text,text,jsonb) TO eisc_runtime;
 REVOKE ALL ON transition_notice,transition_objection FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_transition_read(text,text),eisc_transition_notice(text,text,jsonb),eisc_transition_objection(text,text,jsonb),
     eisc_transition_notification_gate(text) TO eisc_runtime;

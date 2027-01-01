@@ -8,7 +8,8 @@ public sealed partial class ScopedEventRepository
 {
     private static readonly string[] BillingAuthorityConflicts =
     [
-        "billing_authority_reused", "billing_authority_ended", "billing_authority_end_outside", "billing_entity_overlaps"
+        "billing_authority_reused", "billing_authority_ended", "billing_authority_end_outside", "billing_entity_overlaps",
+        "provider_number_overlaps"
     ];
 
     /// <summary>Who may bill for the agency. Administrators and supervisors read it.</summary>

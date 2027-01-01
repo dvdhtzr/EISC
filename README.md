@@ -100,6 +100,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Bank deposits matched to remittances, and each line's money: [`docs/M25_DEPOSITS.md`](docs/M25_DEPOSITS.md).
 - One activity about several siblings, split between them: [`docs/M25_SIBLING_TIME.md`](docs/M25_SIBLING_TIME.md).
 - Rates for evaluations and visits, and the modifier by ZIP code: [`docs/M26_CLAIM_RATES.md`](docs/M26_CLAIM_RATES.md).
+- Delivered visits from signed session notes, and therapy providers: [`docs/M26_DELIVERED_VISITS.md`](docs/M26_DELIVERED_VISITS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

@@ -6,11 +6,12 @@ import { rejectionReason } from '../rejections';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 import { Submit } from '../TransitionForms';
 import { authorityKinds, basisLabels, period, routeLabels } from '../billingAuthority';
+import { disciplineLabels } from '../policyValues';
 import type { AuthorityBasis, AuthorityKind, AuthorityRecord, BillingAuthorityPage, PayerRoute } from '../billingAuthority';
 
 type Context = { session: Session; onSessionExpired: () => void };
 type Content = {
-  kind: AuthorityKind; name: string | null; providerNumber: string | null; route: PayerRoute | null;
+  kind: AuthorityKind; name: string | null; providerNumber: string | null; discipline: string | null; route: PayerRoute | null;
   accountId: string | null; endsId: string | null; startsOn: string | null; endsOn: string | null;
   reference: string; basis: AuthorityBasis; note: string | null;
 };
@@ -30,6 +31,7 @@ function details(record: AuthorityRecord, people: Map<string, string>): string {
     case 'entity': return `${record.name}, provider number ${record.providerNumber}`;
     case 'enrollment': return record.route ? routeLabels[record.route] : '';
     case 'rendering': return people.get(record.accountId ?? '') ?? record.accountId ?? '';
+    case 'provider': return `${record.name}, ${disciplineLabels[record.discipline ?? ''] ?? record.discipline}, provider number ${record.providerNumber}`;
     default: return '';
   }
 }
@@ -48,6 +50,7 @@ function RecordForm({ page, busy, onSubmit }: { page: BillingAuthorityPage; busy
   const [kind, setKind] = useState<Exclude<AuthorityKind, 'end'> | ''>('');
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('');
+  const [discipline, setDiscipline] = useState('');
   const [route, setRoute] = useState<PayerRoute | ''>('');
   const [account, setAccount] = useState('');
   const [starts, setStarts] = useState('');
@@ -55,11 +58,13 @@ function RecordForm({ page, busy, onSubmit }: { page: BillingAuthorityPage; busy
   const [reference, setReference] = useState('');
   const [basis, setBasis] = useState<AuthorityBasis | ''>('');
   const [note, setNote] = useState('');
+  const named = kind === 'entity' || kind === 'provider';
   return <form className="operational-form" onSubmit={event => {
     event.preventDefault();
     if (!kind || !basis) return;
     onSubmit({
-      kind, name: kind === 'entity' ? name.trim() : null, providerNumber: kind === 'entity' ? provider.trim() : null,
+      kind, name: named ? name.trim() : null, providerNumber: named ? provider.trim() : null,
+      discipline: kind === 'provider' ? discipline : null,
       route: kind === 'enrollment' && route ? route : null, accountId: kind === 'rendering' ? account : null,
       endsId: null, startsOn: starts, endsOn: ends || null, reference: reference.trim(), basis, note: note.trim() || null
     });
@@ -70,8 +75,15 @@ function RecordForm({ page, busy, onSubmit }: { page: BillingAuthorityPage; busy
       <option value="">Choose</option>
       {Object.entries(authorityKinds).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
     </select>
-    {kind === 'entity' && <>
-      <label htmlFor="authority-name">Name of the billing entity</label>
+    {kind === 'provider' && <>
+      <label htmlFor="authority-discipline">Service they give</label>
+      <select id="authority-discipline" required value={discipline} disabled={busy} onChange={e => setDiscipline(e.target.value)}>
+        <option value="">Choose</option>
+        {Object.entries(disciplineLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </select>
+    </>}
+    {named && <>
+      <label htmlFor="authority-name">{kind === 'entity' ? 'Name of the billing entity' : 'Name of the provider'}</label>
       <input id="authority-name" required minLength={2} maxLength={200} autoComplete="off" value={name} disabled={busy}
         onChange={e => setName(e.target.value)} />
       <label htmlFor="authority-provider">Provider number</label>
@@ -113,7 +125,7 @@ function EndForm({ record, busy, onSubmit }: { record: AuthorityRecord; busy: bo
   return <form className="operational-form" onSubmit={event => {
     event.preventDefault();
     if (!basis) return;
-    onSubmit({ kind: 'end', name: null, providerNumber: null, route: null, accountId: null, endsId: record.id,
+    onSubmit({ kind: 'end', name: null, providerNumber: null, discipline: null, route: null, accountId: null, endsId: record.id,
       startsOn: null, endsOn: last, reference: reference.trim(), basis, note: null });
   }}>
     <label htmlFor="end-last">Last day it covers</label>
@@ -186,7 +198,7 @@ function AuthorityWorkspace({ session, onSessionExpired }: Context) {
       ? <button type="button" className="primary-button" onClick={() => { setAdding(true); setEnding(null); }}>Add a record</button>
       : undefined} />
     <p>The agency's billing entity, its provider agreement, its enrollment for each payer route, and each
-      coordinator's enrollment. A billing line is held when one of them does not cover its day. A login alone
+      coordinator's enrollment, and the therapy providers whose visits are recorded from their session notes. A billing line is held when one of them does not cover its day. A login alone
       gives no right to bill. Records are never changed: to stop one, record its end.</p>
     {error && <p role="alert" className="error-message">{error}</p>}
     {notice && <p role="status">{notice}</p>}
