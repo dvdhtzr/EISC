@@ -123,8 +123,10 @@ internal static partial class Program
                     AND (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='case_closing_fact'::regclass)
                     AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname ~ '^eisc_(closing_(fact|gate|gate_on|found_ineligible)|transition_view(_transfer)?)$'
                         AND (has_function_privilege('public',p.oid,'EXECUTE') OR has_function_privilege('eisc_runtime',p.oid,'EXECUTE')<>p.prosecdef))
-                    AND (SELECT count(*) FROM audit_event WHERE action='closing_fact')=(SELECT count(*) FROM case_closing_fact)
-                """), "Unexpected closing fact privileges or audit history.");
+                """), "Unexpected closing fact privileges.");
+            // Each saved fact of these cases wrote its audit event. Other suites add fixtures directly.
+            Check(await True(admin, $"SELECT (SELECT count(*) FROM audit_event WHERE action='closing_fact' AND target_id IN ('{withdrawn}','{ineligible}'))"
+                + $"=(SELECT count(*) FROM case_closing_fact WHERE case_id IN ('{withdrawn}','{ineligible}'))"), "A closing fact has no audit event.");
             await Console.Out.WriteLineAsync("M24_CLOSING_FACTS_PASS");
         }
         finally { if (Directory.Exists(blobs)) Directory.Delete(blobs, true); }
