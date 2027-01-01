@@ -1133,8 +1133,36 @@ public sealed partial class ScopedRevenueRepository
             credentials,
             duplicates,
             timing,
-            s.Now);
+            s.Now,
+            await AuthorityHolds(s, line));
     }
+
+    // The activities that count, or would count once confirmed, name the people
+    // who did the work. Excluded work and verified duplicates do not.
+    private static string[] WorkEvents(RevenueLine line) =>
+        line.Calculation.Trace
+            .Where(t => t.Disposition is not ("excluded_activity" or "verified_duplicate"))
+            .Select(t => t.EventId)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    private static async Task<JsonElement> Authority(Session s, RevenueLine line)
+    {
+        var json = (string)(await s.Scalar(
+            "SELECT eisc_billing_line_authority(@case,@day,@events)::text",
+            ("case", line.Scope.CaseId),
+            ("day", line.Calculation.LocalDay),
+            ("events", WorkEvents(line))))!;
+
+        return JsonDocument.Parse(json).RootElement.Clone();
+    }
+
+    private static async Task<string[]> AuthorityHolds(Session s, RevenueLine line) =>
+        (await Authority(s, line)).GetProperty("holds")
+            .EnumerateArray()
+            .Select(h => h.GetString()!)
+            .ToArray();
 
     private static RevenueView View(RevenueLine line) =>
         new(
@@ -1418,6 +1446,14 @@ public sealed partial class ScopedRevenueRepository
                 ("units", line.Submission!.Units),
                 ("now", s.Now),
                 ("actor", s.Identity.ActorId));
+
+            // What was submitted keeps the entity, route and people it was submitted with.
+            await s.Execute(
+                "SELECT eisc_billing_submission_authority(@actor,@line,@revision,@events)",
+                ("actor", s.Identity.ActorId),
+                ("line", line.Id),
+                ("revision", line.Revision),
+                ("events", WorkEvents(line)));
         }
 
         if (step.Operation == "post_payment")

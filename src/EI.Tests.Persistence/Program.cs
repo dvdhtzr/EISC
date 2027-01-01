@@ -190,6 +190,7 @@ internal static partial class Program
             await VerifyM24TransitionStepsAsync(admin, password);
             await VerifyM24TransitionTransferAsync(admin, password);
             await VerifyM24ClosingFactsAsync(admin, password);
+            await VerifyM25BillingAuthorityAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -289,6 +290,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--closing-facts-only" }))
         {
             await VerifyM24ClosingFactsAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--billing-authority-only" }))
+        {
+            await VerifyM25BillingAuthorityAsync(admin, password);
             return;
         }
 
@@ -559,6 +566,7 @@ internal static partial class Program
         await VerifyM24TransitionStepsAsync(admin, password);
         await VerifyM24TransitionTransferAsync(admin, password);
         await VerifyM24ClosingFactsAsync(admin, password);
+        await VerifyM25BillingAuthorityAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,

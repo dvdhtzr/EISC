@@ -41,8 +41,9 @@ Both follow the rules of the [family record](M20_FAMILY_RECORD.md): each entry h
 source, corrections keep the wrong entry, and a second coordinator cannot overwrite the first.
 
 - **Insurance:** Medicaid, Child Health Plus, commercial insurance, none, or that the family did not
-  want to say. A family can have several. It is recorded for information only. No billing rule
-  reads it.
+  want to say. A family can have several. Since M25 it sets the payer route of billing lines:
+  Medicaid coverage on the day of service takes the Medicaid route, and any other entry municipal
+  escrow. Without an entry, billing lines are held ([who can bill](M25_BILLING_AUTHORITY.md)).
 - **Notices:** what was given (family rights, use of insurance, confidentiality or another one), to
   whom, when, how, and where that is documented. EISC does not write or send notices, and does not
   decide which ones the law requires.

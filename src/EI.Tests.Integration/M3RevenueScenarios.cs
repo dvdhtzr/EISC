@@ -244,6 +244,25 @@ public sealed partial class M3RevenueScenarios
     }
 
     [Fact]
+    public void Missing_billing_authority_holds_and_names_each_gap()
+    {
+        var line = NewLine();
+        var review = Review(line) with
+        {
+            AuthorityHolds = ["billing_enrollment_required", "rendering_enrollment_required"]
+        };
+
+        var held = line.Validate(review);
+
+        Assert.Equal(RevenueState.Held, held.State);
+        Assert.Equal(
+            ["billing_enrollment_required", "rendering_enrollment_required"],
+            held.HoldReasons);
+        Assert.Equal(RevenueState.Held, line.Validate(review).Release(review).State);
+        Assert.Equal(RevenueState.Validated, line.Validate(review with { AuthorityHolds = [] }).State);
+    }
+
+    [Fact]
     public void Wrong_authorization_version_holds()
     {
         var line = NewLine();

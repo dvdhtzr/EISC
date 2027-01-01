@@ -290,6 +290,21 @@ BEGIN
         ('AGY-A','DEMO-002','CHD-DEMO-002',(known_at - interval '20 days')::date,
          'DEMO-COORD-A','open','DEMO-SEED',known_at);
 
+    -- M25: both coordinators may bill, and DEMO-002's coverage takes the escrow route.
+    INSERT INTO billing_authority
+        (agency_id,id,kind,account_id,starts_on,reference,basis,entered_by,created_at)
+    SELECT 'AGY-A','5eed00000000000000000000000000' || code,'rendering','DEMO-COORD-' || letter,
+           '2026-01-01','Synthetic coordinator enrollment','invented','DEMO-SEED',known_at
+    FROM (VALUES ('A','0a'),('B','0b')) AS people(letter,code);
+
+    INSERT INTO family_record
+        (agency_id,id,case_id,kind,subject,change,valid_from,details,
+         source,recorded_by,created_at)
+    VALUES
+        ('AGY-A','5eed0000000000000000000000000102','DEMO-002','insurance',
+         '5eed0000000000000000000000000102','new','2026-09-01',
+         '{"coverage":"commercial","insurer":"Synthetic Health Plan"}','Synthetic seed','DEMO-COORD-A',known_at);
+
     INSERT INTO assignment
         (agency_id,id,case_id,agency_user_id,role,scope,"start",
          approver_id,created_by,created_at)

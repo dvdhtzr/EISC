@@ -151,7 +151,7 @@ internal static partial class Program
                     AND NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname LIKE 'eisc\_family\_%'
                         AND (has_function_privilege('public',p.oid,'EXECUTE') OR has_function_privilege('eisc_packet_operator',p.oid,'EXECUTE')
                           OR has_function_privilege('eisc_runtime',p.oid,'EXECUTE')<>p.prosecdef))
-                    AND (SELECT count(*) FROM audit_event WHERE target_kind='family_record')=(SELECT count(*) FROM family_record)
+                    AND (SELECT count(*) FROM audit_event WHERE target_kind='family_record')=(SELECT count(*) FROM family_record WHERE id NOT LIKE '5eed%')
                 FROM pg_class c WHERE c.oid='family_record'::regclass
                 """), "Unexpected privileges or audit history.");
             foreach (var change in new[] { "UPDATE family_record SET created_at=created_at", "DELETE FROM family_record", "TRUNCATE family_record CASCADE" })

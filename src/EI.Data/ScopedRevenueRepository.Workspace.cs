@@ -170,7 +170,8 @@ public sealed partial class ScopedRevenueRepository
                 references,history,auditExport=export,
                 trace=calculation.Trace,
                 sourceEntries,
-                calculationHolds=calculation.Holds
+                calculationHolds=calculation.Holds,
+                authority=await Authority(s,line)
             };
         },ct);
 

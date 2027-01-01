@@ -30,7 +30,7 @@ internal static partial class Program
         static string NewId() => Guid.NewGuid().ToString("N");
         const string proposals = PolicyPath + "/proposals";
         static string Decision(string id) => $"{proposals}/{id}/decision";
-        object Deadline(string id, string rule, int days, string from = "2027-01-01", string? to = null,
+        object Deadline(string id, string rule, int days, string from = "2037-01-01", string? to = null,
             string activity = "initial_contact", string basis = "invented") => new
         {
             id, ruleId = rule, activity, source = "Synthetic procedure", section = "Section 1",
@@ -51,7 +51,7 @@ internal static partial class Program
         {
             Deadline(NewId(), "M19-CONTACT", 0), Deadline("not-an-id", "M19-CONTACT", 2),
             Deadline(NewId(), "bad id", 2), Deadline(NewId(), "M19-CONTACT", 2, activity: "unknown"),
-            Deadline(NewId(), "M19-CONTACT", 2, "2027-02-01", "2027-01-01"),
+            Deadline(NewId(), "M19-CONTACT", 2, "2037-02-01", "2037-01-01"),
             Deadline(NewId(), "M19-CONTACT", 2, basis: "guessed")
         })
             await Expect(HttpStatusCode.BadRequest, proposer, proposals, invalid, "An invalid proposal was accepted");
@@ -101,7 +101,7 @@ internal static partial class Program
         object Signing(string id, string ruleId, string system) => new
         {
             id, ruleId, activity = "papone_external_signing", source = "Synthetic procedure", section = "Signing",
-            effectiveFrom = "2027-01-01", basis = "agency_approved", value = new { approved = true, system }
+            effectiveFrom = "2037-01-01", basis = "agency_approved", value = new { approved = true, system }
         };
         string one = NewId(), two = NewId();
         await Expect(HttpStatusCode.OK, proposer, proposals, Signing(one, "M19-SIGN-A", "Synthetic A"), "Not proposed");
@@ -111,8 +111,8 @@ internal static partial class Program
 
         // A version based on a value that changed meanwhile must be proposed again.
         string v2 = NewId(), stale = NewId();
-        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(v2, "M19-CONTACT", 3, "2027-03-01"), "Not proposed");
-        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(stale, "M19-CONTACT", 4, "2027-03-01"), "Not proposed");
+        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(v2, "M19-CONTACT", 3, "2037-03-01"), "Not proposed");
+        await Expect(HttpStatusCode.OK, proposer, proposals, Deadline(stale, "M19-CONTACT", 4, "2037-03-01"), "Not proposed");
         await Expect(HttpStatusCode.OK, approver, Decision(v2), Approve(), "Not approved");
         await Conflict("policy_value_changed", approver, Decision(stale), Approve());
         // Only the proposer withdraws, and only another supervisor declines.

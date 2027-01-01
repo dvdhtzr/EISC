@@ -21,6 +21,7 @@ import Consents from './routes/Consents';
 import Family from './routes/Family';
 import Plan from './routes/Plan';
 import PolicyValues from './routes/PolicyValues';
+import BillingAuthority from './routes/BillingAuthority';
 import Referrals from './routes/Referrals';
 import CaseAccess from './routes/CaseAccess';
 import CaseSupervision from './routes/CaseSupervision';
@@ -47,6 +48,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="admin/emergency" element={<EmergencyAccess administration />} />
           <Route path="admin/accounts" element={<Accounts />} />
           <Route path="policy-values" element={<PolicyValues />} />
+          <Route path="billing-authority" element={<BillingAuthority />} />
           <Route path="admin/assignments" element={<CaseAccess />} />
           <Route path="cases/:caseId/coordinator" element={<Coordinator />} />
           <Route path="cases/:caseId/documents" element={<Documents />} />

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { dispositionLabel, evidenceLabel, lineLink, money, stateLabel, stepLabel } from './billing';
 import type { BillingDetail } from './billing';
+import { authorityHolds, basisLabels, routeLabels } from './billingAuthority';
 import { Panel } from './WorkspaceComponents';
 
 const operations: Record<string, string> = {
@@ -28,7 +29,7 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
     .map(t => source.get(t.eventId)?.recordedMinutes ?? null);
   const excludedMinutes = excluded.includes(null) ? null
     : excluded.reduce<number>((sum, minutes) => sum + (minutes ?? 0), 0);
-  const holds = [...l.holdReasons.map(words),
+  const holds = [...l.holdReasons.filter(h => !(h in authorityHolds)).map(words),
     ...data.calculationHolds.map(h => `${h.eventId === '$day' ? 'Day' : h.eventId}: ${words(h.reason)}`)];
 
   return <>
@@ -43,6 +44,8 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
           {data.correctionLineId}</Link></p>}
       </div>
       {holds.length > 0 && <p className="attention-item">On hold: {holds.join('; ')}</p>}
+      {l.holdReasons.filter(h => h in authorityHolds).map(h =>
+        <p key={h} className="attention-item">{authorityHolds[h]}</p>)}
       <div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Amounts">
           <thead><tr>
@@ -74,6 +77,24 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
       {data.resolution && <p>Closed {time(data.resolution.knownAt)}:{' '}
         {dispositionLabel(data.resolution.disposition).toLowerCase()}. {data.resolution.reason}
         {' '}({reference(data.resolution.evidenceId)})</p>}
+    </Panel>
+
+    <Panel title="Who may bill this day">
+      <div className="fact-line">
+        <p>Payer route: <strong>{data.authority.route ? routeLabels[data.authority.route] : 'Unknown'}</strong></p>
+        <p>Billing entity: {data.authority.entity
+          ? `${data.authority.entity.name} (${data.authority.entity.providerNumber}), ${basisLabels[data.authority.entity.basis].toLowerCase()}`
+          : 'None'}</p>
+        <p>Agreement: {data.authority.agreement?.reference ?? 'None'}</p>
+        <p>Enrollment: {data.authority.enrollment?.reference ?? 'None'}</p>
+      </div>
+      {data.authority.people.length > 0 && <ul>{data.authority.people.map(p => <li key={p.accountId}>
+        {p.name}: {p.enrolled ? 'enrolled on this day' : 'not enrolled on this day'}</li>)}</ul>}
+      {data.authority.holds.filter(h => !l.holdReasons.includes(h)).map(h =>
+        <p key={h} className="muted">{authorityHolds[h] ?? words(h)}</p>)}
+      {data.authority.submitted?.map(s => <p key={`${s.lineId}-${s.revision}`}>Submitted with{' '}
+        {s.authority.route ? routeLabels[s.authority.route].toLowerCase() : 'no route'} and{' '}
+        {s.authority.entity?.name ?? 'no billing entity'} on {time(s.at)} ({s.lineId}).</p>)}
     </Panel>
 
     {children}

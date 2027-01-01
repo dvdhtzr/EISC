@@ -1,3 +1,5 @@
+import type { LineAuthority } from './billingAuthority';
+
 export interface RevenueLine {
   lineId: string; caseId: string; serviceId: string;
   revision: number; state: string; serviceDate: string;
@@ -46,6 +48,7 @@ export interface BillingDetail {
   references: Record<string, { reference: string | null; note: string | null; reviewerId: string }>;
   history: { revision: number; operation: string; state: string; at: string; actorId: string }[];
   auditExport: { id: string; at: string; actorId: string; includesLastChange: boolean } | null;
+  authority: LineAuthority;
 }
 
 export type TransferStatus = 'Prepared' | 'Sent' | 'Received' | 'Rejected' | 'ReconciliationRequired';
