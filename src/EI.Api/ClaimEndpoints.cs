@@ -3,7 +3,7 @@ using EI.Data;
 
 namespace EI.Api;
 
-// Claims of one case: the biller of the case opens one claim for each evaluation, and withdraws one opened by mistake.
+// Claims of one case: the biller of the case opens one claim for each evaluation and each delivered visit, and withdraws one opened by mistake.
 internal static class ClaimEndpoints
 {
     private const string Base = "/api/workspace/cases/{caseId}/claims";
@@ -40,5 +40,12 @@ internal static class ClaimEndpoints
         app.MapPost(Base + "/evaluations/{claimId}/withdrawal",
             (HttpContext http, string caseId, string claimId, ClaimWithdrawal body) =>
                 Run(http, true, (identity, ct) => repository.WithdrawEvaluationClaimAsync(identity, caseId, claimId, body, ct)));
+
+        app.MapPost(Base + "/visits", (HttpContext http, string caseId, VisitClaim body) =>
+            Run(http, true, (identity, ct) => repository.OpenVisitClaimAsync(identity, caseId, body, ct)));
+
+        app.MapPost(Base + "/visits/{claimId}/withdrawal",
+            (HttpContext http, string caseId, string claimId, ClaimWithdrawal body) =>
+                Run(http, true, (identity, ct) => repository.WithdrawVisitClaimAsync(identity, caseId, claimId, body, ct)));
     }
 }

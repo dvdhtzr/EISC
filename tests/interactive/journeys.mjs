@@ -2263,6 +2263,27 @@ async function signedIn(run) {
     await review.locator(`[data-visit-service="${speech}"]`).getByText('Draft only, not filed.').waitFor();
     assert.equal(await review.locator('form').count(), 0);
     await supervisor.accessible('service visits of the supervisor');
+
+    // The biller claims the visit from the session note. The parent's report cannot be claimed.
+    await biller.go(`${root}/claims`);
+    const claims = biller.page;
+    await claims.locator('[data-visit]').getByText("A parent's report is not billable.", { exact: false }).waitFor();
+    await biller.accessible('delivered visits to claim');
+    const billable = claims.locator('[data-visit]').filter({ has: claims.getByRole('button', { name: /^Open a claim: speech/i }) });
+    await claims.route(`**/api/workspace/cases/${caseId}/claims/visits`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => billable.getByRole('button', { name: /^Open a claim/ }).click());
+    await biller.alert('The outcome is uncertain.');
+    await billable.getByRole('button', { name: /^Open a claim/ }).click();
+    await biller.sees('The claim was opened.');
+    assert.equal(sql(`SELECT count(*) FROM visit_claim`), '1');
+    const visitClaim = claims.locator('[data-visit-claim]');
+    await visitClaim.getByText('authorized minutes, at home', { exact: false }).waitFor();
+    await visitClaim.getByText('Who acts:', { exact: false }).first().waitFor();
+    await biller.accessible('visit claim with holds');
+    await biller.screenshot('biller-visit-claims');
   });
 
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {

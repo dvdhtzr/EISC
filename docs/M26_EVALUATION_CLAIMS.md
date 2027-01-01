@@ -2,7 +2,7 @@
 
 The biller of a case opens one claim for each evaluation, however many visits it took. This is the third of five
 parts of M26 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md), and follows page 14 of the design.
-Visit claims come in part 4. Approval, release and submission of these claims come in part 5, so nothing here is
+Visit claims are in [part 4](M26_VISIT_CLAIMS.md). Approval, release and submission of these claims come in part 5, so nothing here is
 approved or submitted yet. EISC sends nothing.
 
 ## Which evaluations

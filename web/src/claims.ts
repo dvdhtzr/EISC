@@ -41,6 +41,49 @@ export interface ClaimableEvaluation {
   claimId: string | null;
 }
 
+// What a claim for one delivered visit is worth and what holds it.
+export interface VisitClaimFacts {
+  serviceOn: string;
+  discipline: Discipline;
+  mode: string;
+  minutes: number;
+  authorizedMinutes: number;
+  authorizedMode: string;
+  zip: string | null;
+  provider: { id: string; name: string; providerNumber: string; enrolled: boolean };
+  authorization: { id: string; version: number; startsOn: string; endsOn: string; units: number; position: number } | null;
+  caregiverLogRequired: boolean;
+  rate: { id: string; version: number } | null;
+  baseAmount: number | null;
+  modifier: { id: string; version: number; percent: number; applies: boolean } | null;
+  amount: number | null;
+  holds: ClaimHold[];
+}
+
+export interface VisitClaim {
+  id: string;
+  visitId: string;
+  openedBy: string;
+  openedAt: string;
+  facts: VisitClaimFacts;
+  withdrawal: { reason: string; by: string; at: string } | null;
+}
+
+export interface ClaimableVisit {
+  id: string;
+  serviceId: string;
+  discipline: Discipline;
+  source: 'session_note' | 'parent';
+  visitedOn: string;
+  startsAt: string | null;
+  minutes: number | null;
+  mode: string | null;
+  reportedBy: string | null;
+  provider: string | null;
+  withdrawn: boolean;
+  claimId: string | null;
+}
+
 export interface Claims {
   caseId: string;
   childName: string;
@@ -49,6 +92,8 @@ export interface Claims {
   evaluators: ClaimEvaluator[];
   evaluations: ClaimableEvaluation[];
   claims: EvaluationClaim[];
+  visits: ClaimableVisit[];
+  visitClaims: VisitClaim[];
 }
 
 export const ownerLabels: Record<HoldOwner, string> = {
@@ -64,7 +109,18 @@ const holdLabels: Record<string, string> = {
   billing_entity_required: 'No billing entity is recorded for the day of service.',
   billing_agreement_required: 'No billing agreement is recorded for the day of service.',
   billing_enrollment_required: 'The agency is not enrolled with the payer route of the child.',
-  payer_route_unknown: "The child's insurance is not recorded for the day of service."
+  payer_route_unknown: "The child's insurance is not recorded for the day of service.",
+  delivered_visit_withdrawn: 'The visit was withdrawn after the claim was opened.',
+  authorization_required: 'The service has no authorization.',
+  visit_outside_authorization: 'The visit is outside the period of the authorization.',
+  authorization_units_used: 'The authorization has no unit left for this visit.',
+  visit_shorter_than_authorized: 'The visit is shorter than the authorized minutes.',
+  visit_place_differs: 'The visit was delivered another way than the plan authorizes.',
+  session_note_not_verified: 'The session note is not verified yet.',
+  caregiver_log_required: 'The visit rate needs a caregiver log, and none is recorded.',
+  caregiver_log_not_verified: 'The caregiver log is not verified yet.',
+  visit_rate_required: 'No visit rate is approved for this service on the day of the visit.',
+  provider_not_enrolled: 'The provider is not on the provider records for the day of the visit.'
 };
 
 export const holdLabel = (hold: ClaimHold) =>
