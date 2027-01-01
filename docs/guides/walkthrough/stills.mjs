@@ -389,7 +389,7 @@ try {
     caseId: 'DEMO-001', hasAccess: true, childName: 'Maya Example', isOpen: true, today: '2027-03-12', records: true, referralDate: '2026-09-01',
     notification: { status: 'objection_period_running', allowedFrom: '2027-04-02', notifiedAt: null },
     notices: [{ id: 'b'.repeat(32), givenOn: '2027-03-02', method: 'in_person', note: 'Explained at the home visit' }],
-    objections: [], steps: [],
+    objections: [], steps: [], permissions: [], transfers: [],
     summary: { conferenceInvited: false, conferenceHeld: false, referralSigned: false, referralDeclined: false, decision: null, preschoolStartOn: null }
   } }), { times: 1 });
   await coordinator.go('/cases/DEMO-001/transition');

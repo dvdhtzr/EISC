@@ -17,8 +17,42 @@ public sealed record TransitionObjection(string? Id, DateOnly? ReceivedOn, strin
 public sealed record TransitionStep(string? Id, string? Kind, DateOnly? OccurredOn, string? Source, string? Note, bool? Eligible,
     string? Choice, bool? AssessmentsDone, string? Missing, bool? ParentJoined, string? Place);
 
+/// <summary>The parent's permission to send the transition forms or, separately, the evaluation reports.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TransitionPermission(string? Id, string? Covers, DateOnly? SignedOn, string? SignedBy, string? Note);
+
+/// <summary>One document on a transfer's list.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TransferredDocument(string? Name, string? Category);
+
+/// <summary>One transfer to the district, with its exact list.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TransitionTransfer(string? Id, DateOnly? SentOn, string? Channel, IReadOnlyList<TransferredDocument>? Documents, string? Note);
+
+/// <summary>A receipt for one transfer, with the documents it lists.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TransitionReceipt(string? Id, string? TransferId, DateOnly? ReceivedOn, string? Reference, IReadOnlyList<string>? Documents);
+
 public sealed partial class ScopedEventRepository
 {
+    public Task<string> RecordTransitionPermissionAsync(RepositoryIdentity identity, string caseId, TransitionPermission permission, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(permission, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_transition_permission({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> RecordTransitionTransferAsync(RepositoryIdentity identity, string caseId, TransitionTransfer transfer, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(transfer, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_transition_transfer({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> RecordTransitionReceiptAsync(RepositoryIdentity identity, string caseId, TransitionReceipt receipt, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(receipt, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_transition_receipt({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
     public Task<string> RecordTransitionStepAsync(RepositoryIdentity identity, string caseId, TransitionStep step, CancellationToken ct = default)
     {
         var body = JsonSerializer.Serialize(step, PlanChangeJson);

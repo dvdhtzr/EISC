@@ -4,9 +4,10 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
-import { familyChoices, noticeMethods, stepKinds } from '../transition';
+import { familyChoices, noticeMethods, permissionCovers, stepKinds } from '../transition';
 import type { Transition as Data, TransitionStep } from '../transition';
 import { NoticeForm, ObjectionForm, StepForm } from '../TransitionForms';
+import { PermissionForm, ReceiptForm, TransferForm } from '../TransferForms';
 import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -75,7 +76,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link>
       {session.roles.includes('coordinator') && <> / <Link to={`${pages}/coordinator`}>Case</Link></>} / Transition to preschool</p>
     <PageHeading eyebrow={data.caseId} title={`Transition to preschool of ${data.childName}`}
-      description="The notice to the parent, any written objection, when the school district (CPSE) may be notified, and each step to the preschool start." />
+      description="The notice to the parent, any written objection, when the school district (CPSE) may be notified, each step to the preschool start, and the documents sent to the district." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
     {!data.isOpen && <p className="muted">This case is closed. Its records can be read and not added.</p>}
@@ -112,6 +113,32 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       {data.records && <div className="action-row">{button('step', 'Record a transition step')}</div>}
       {data.records && open === 'step' && <StepForm earliest={data.referralDate} today={data.today} busy={busy}
         onSubmit={content => save('/steps', content, id => ({ id, ...content }), 'The step was recorded.')} />}
+    </section>
+
+    <section className="panel" aria-labelledby="transfer-heading">
+      <h2 id="transfer-heading">Documents sent to the district</h2>
+      <p>A document counts as delivered only when a receipt lists it. EISC sends nothing itself.</p>
+      {data.permissions.length === 0 ? <p>No permission to send documents is on file.</p>
+        : <ul>{data.permissions.map(p => <li key={p.id}>{permissionCovers[p.covers]}: signed by {p.signedBy} on {p.signedOn}.{p.note ? ` ${p.note}` : ''}</li>)}</ul>}
+      {data.transfers.map(transfer => <div key={transfer.id} data-transfer={transfer.id}>
+        <h3>Sent on {transfer.sentOn} by {transfer.channel}</h3>
+        <ul>{transfer.documents.map(document => <li key={document.name}>
+          {document.name}{document.category === 'evaluation_report' ? ' (evaluation report)' : ''}: <strong>{document.delivered ? 'delivered' : 'no receipt yet'}</strong>
+        </li>)}</ul>
+        {transfer.receipts.map(receipt => <p key={receipt.id}>Receipt {receipt.reference} on {receipt.receivedOn} lists {receipt.documents.length} of {transfer.documents.length}.</p>)}
+        {data.records && transfer.documents.some(document => !document.delivered) && <div className="action-row">
+          {button(`receipt-${transfer.id}`, `Record a receipt for the transfer of ${transfer.sentOn}`)}</div>}
+        {data.records && open === `receipt-${transfer.id}` && <ReceiptForm transfer={transfer} today={data.today} busy={busy}
+          onSubmit={content => save('/receipts', content, id => ({ id, ...content }), 'The receipt was recorded.')} />}
+      </div>)}
+      {data.records && <div className="action-row">
+        {button('permission', 'Record a permission')}
+        {button('transfer', 'Record a transfer')}
+      </div>}
+      {data.records && open === 'permission' && <PermissionForm earliest={data.referralDate} today={data.today} busy={busy}
+        onSubmit={content => save('/permissions', content, id => ({ id, ...content }), 'The permission was recorded.')} />}
+      {data.records && open === 'transfer' && <TransferForm earliest={data.referralDate} today={data.today} busy={busy}
+        onSubmit={content => save('/transfers', content, id => ({ id, ...content }), 'The transfer was recorded.')} />}
     </section>
   </>;
 }
