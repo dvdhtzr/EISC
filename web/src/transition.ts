@@ -13,6 +13,8 @@ export interface Transition {
   notices: { id: string; givenOn: string; method: NoticeMethod; note: string | null }[];
   objections: { id: string; receivedOn: string; signedBy: string; note: string }[];
   steps: TransitionStep[];
+  permissions: { id: string; covers: PermissionCovers; signedOn: string; signedBy: string; note: string | null }[];
+  transfers: Transfer[];
   summary: { conferenceInvited: boolean; conferenceHeld: boolean; referralSigned: boolean; referralDeclined: boolean;
     decision: { eligible: boolean; on: string } | null; preschoolStartOn: string | null };
 }
@@ -50,4 +52,18 @@ export const noticeMethods: Record<NoticeMethod, string> = {
   in_person: 'Given in person',
   mail: 'Sent by mail',
   email: 'Sent by email'
+};
+
+export type PermissionCovers = 'forms' | 'evaluation_reports';
+export type DocumentCategory = 'form' | 'evaluation_report';
+
+export interface Transfer {
+  id: string; sentOn: string; channel: string; note: string | null;
+  documents: { name: string; category: DocumentCategory; delivered: boolean }[];
+  receipts: { id: string; receivedOn: string; reference: string; documents: string[] }[];
+}
+
+export const permissionCovers: Record<PermissionCovers, string> = {
+  forms: 'The transition forms',
+  evaluation_reports: 'The evaluation reports'
 };

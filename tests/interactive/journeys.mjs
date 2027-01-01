@@ -1981,6 +1981,44 @@ async function signedIn(run) {
     assert.equal(await review.getByRole('button', { name: 'Record a transition step' }).count(), 0);
   });
 
+  await run.check('transition: only a receipt delivers a document, and reports need their own permission (EI-16)', async () => {
+    const { page } = coordinator;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = new Date().toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/transition`);
+    await coordinator.button('Record a permission').click();
+    await page.getByLabel('The parent allowed sending').selectOption('forms');
+    await page.getByLabel('Signed on').fill(day);
+    await page.getByLabel('Signed by').fill('Parent');
+    await coordinator.accessible('transfer permission');
+    await coordinator.button('Record the permission').click();
+    await coordinator.sees('The permission was recorded.');
+
+    await coordinator.button('Record a transfer').click();
+    await page.getByLabel('Sent on').fill(day);
+    await page.getByLabel('How it was sent').fill('District transfer system');
+    await page.getByLabel('Forms sent, one per line').fill('IFSP\nTransition plan');
+    await page.getByLabel('Evaluation reports sent, one per line').fill('Evaluation report');
+    await coordinator.accessible('transfer');
+    await coordinator.expecting(refused(409, '/transition/transfers'), () => coordinator.button('Record the transfer').click());
+    await coordinator.sees('Record the parent’s separate permission to send the evaluation reports first');
+    await page.getByLabel('Evaluation reports sent, one per line').fill('');
+    await coordinator.button('Record the transfer').click();
+    await coordinator.sees('The transfer was recorded.');
+
+    await coordinator.button(`Record a receipt for the transfer of ${day}`).click();
+    await page.getByLabel('Received on').fill(day);
+    await page.getByLabel('Receipt reference').fill('RCPT-1');
+    await page.getByLabel('IFSP').check();
+    await coordinator.accessible('transfer receipt');
+    await coordinator.button('Record the receipt').click();
+    await coordinator.sees('The receipt was recorded.');
+    await page.getByText('Receipt RCPT-1 on', { exact: false }).waitFor();
+    await page.getByText('no receipt yet').first().waitFor();
+    assert.equal(sql(`SELECT count(*) FROM transition_receipt WHERE case_id='${caseId}'`), '1');
+    await coordinator.screenshot('coordinator-transition-transfer');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

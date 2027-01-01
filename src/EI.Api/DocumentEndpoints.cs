@@ -264,6 +264,12 @@ internal static class DocumentEndpoints
             Run(http, true, (identity, ct) => Json(repository.RecordTransitionNoticeAsync(identity, caseId, body, ct))));
         app.MapPost(Case + "/transition/objections", (HttpContext http, string caseId, TransitionObjection body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordTransitionObjectionAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/transition/permissions", (HttpContext http, string caseId, TransitionPermission body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordTransitionPermissionAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/transition/transfers", (HttpContext http, string caseId, TransitionTransfer body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordTransitionTransferAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/transition/receipts", (HttpContext http, string caseId, TransitionReceipt body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordTransitionReceiptAsync(identity, caseId, body, ct))));
         app.MapPost(Case + "/transition/steps", (HttpContext http, string caseId, TransitionStep body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordTransitionStepAsync(identity, caseId, body, ct))));
         app.MapGet(Case + "/follow-up", (HttpContext http, string caseId) =>

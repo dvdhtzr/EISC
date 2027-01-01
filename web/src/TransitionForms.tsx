@@ -5,7 +5,7 @@ import type { FamilyChoice, NoticeMethod, StepKind } from './transition';
 export interface NoticeContent { givenOn: string; method: NoticeMethod; note: string | null }
 export interface ObjectionContent { receivedOn: string; signedBy: string; note: string }
 
-function DateField({ id, label, value, set, busy, min, max }: {
+export function DateField({ id, label, value, set, busy, min, max }: {
   id: string; label: string; value: string; set: (value: string) => void; busy: boolean; min: string; max: string;
 }) {
   return <>
@@ -14,7 +14,7 @@ function DateField({ id, label, value, set, busy, min, max }: {
   </>;
 }
 
-function Submit({ label, busy }: { label: string; busy: boolean }) {
+export function Submit({ label, busy }: { label: string; busy: boolean }) {
   return <div className="action-row"><button type="submit" className="primary-button" disabled={busy}>{label}</button></div>;
 }
 
