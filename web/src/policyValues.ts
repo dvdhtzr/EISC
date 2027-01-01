@@ -115,6 +115,11 @@ const emptyBirths = { birth_start: '', birth_end: '', eligibility_start: '', eli
 export const newBirths = (): BirthBand => ({ ...emptyBirths });
 export const newUnits = (): UnitBand => ({ minimumMinutes: '', maximumMinutes: '', units: '' });
 
+// The value a new proposal starts from, when no version is approved yet.
+export const startingValues: Partial<Record<Activity, Record<string, unknown>>> = {
+  claim_filing_limit: { calendar_days: 90, relief_days: 30 }
+};
+
 export function toDraft(value: Record<string, unknown> = {}): Draft {
   const text = (name: string) => value[name] === undefined ? '' : String(value[name]);
   return {

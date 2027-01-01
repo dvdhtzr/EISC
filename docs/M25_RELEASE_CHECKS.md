@@ -29,7 +29,7 @@ not billed elsewhere and that the times do not conflict.
 
 The limit is a policy value, **Claim filing limit**, proposed and approved like the others under
 [policy values](M19_POLICY_VALUES.md). It has two numbers: the days after the service day, such as 90, and the
-days after a written acknowledgment of relief, such as 30. With 90 days, a service on October 26 has January 24 as
+days after a written acknowledgment of relief, such as 30. A new proposal starts at 90 and 30 days. With 90 days, a service on October 26 has January 24 as
 its limit.
 
 Each line shows its limit and the days left. When no value is approved for the day, the line says so and nothing is

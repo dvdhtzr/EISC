@@ -326,6 +326,14 @@ async function signedIn(run) {
     await biller.sees('Before release');
     await biller.sees('No filing limit is approved for this day.');
 
+    // A new filing limit starts at 90 days, and 30 after relief.
+    await admin.go('/policy-values');
+    await admin.page.getByRole('button', { name: 'Propose a value for Claim filing limit' }).click();
+    assert.equal(await admin.page.getByLabel('Days after the service day').inputValue(), '90');
+    assert.equal(await admin.page.getByLabel('Days after the acknowledgment of relief').inputValue(), '30');
+    await admin.accessible('filing limit form');
+    await admin.button('Cancel').click();
+
     // An invented limit of 30 days, so that the day of DEMO-LINE-004 is past it.
     sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
       INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,effective_to,
