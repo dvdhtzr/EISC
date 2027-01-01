@@ -33,6 +33,19 @@ public sealed partial class ScopedEventRepository
             $"SELECT eisc_billing_filing_relief_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"",
             ct, FilingReliefConflicts);
 
+    private static readonly string[] PayerOutcomeConflicts =
+    [
+        "payer_outcome_reused", "payer_outcome_not_received", "payer_outcome_corrected",
+        "payer_outcome_nothing_to_correct", "payer_outcome_needs_correction"
+    ];
+
+    /// <summary>The payer's decision on the latest received delivery of a line, or its correction.</summary>
+    public Task<string> RecordPayerOutcomeAsync(RepositoryIdentity identity, JsonElement body,
+        CancellationToken ct = default) =>
+        BillingAuthorityAsync(identity,
+            $"SELECT eisc_billing_payer_outcome_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"",
+            ct, PayerOutcomeConflicts);
+
     // The database functions check the actor and its role, and audit each record.
     private async Task<string> BillingAuthorityAsync(RepositoryIdentity identity, FormattableString query,
         CancellationToken ct, string[]? conflicts = null)

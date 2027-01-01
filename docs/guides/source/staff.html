@@ -119,9 +119,9 @@
 <div class="note"><h3>Deadlines never move</h3><p>Neither coverage nor reassignment changes a due date or the referral date.</p></div>
 <div class="note warn"><h3>If a case is missing from your queue</h3><p>Ask an administrator to grant you [[Coverage and reassignment]] on it. For billing decisions you need [[Billing review]], and to verify documents [[Evidence review]].</p></div>
 === SUPERVISOR | docs/M14_BILLING_SLICE.md
-<h1>Review what will be billed</h1><p class="lead">A biller can only move a claim forward on decisions that you made. Compare each one with the source before you confirm it.</p>
+<h1>Review what will be billed</h1><p class="lead">A biller moves a claim forward only on your decisions. Compare each one with its source first.</p>
 <h2>Confirm the time of an activity</h2>
-<ol><li>In the supervision queue, open the case under [[Billing review]].</li><li>Under [[Billable activity]], choose [[Confirm time]].</li><li>Enter the document you checked, such as a call log. Confirm that the minutes match and that all of them were for this child.</li></ol>
+<ol><li>In the supervision queue, open the case under [[Billing review]].</li><li>Under [[Billable activity]], choose [[Confirm time]].</li><li>Enter the document you checked, such as a call log. Confirm the minutes, all for this child.</li></ol>
 <figure><img src="images/confirm-time.jpg" alt="Confirming a call"><figcaption>EISC stores the name of the document you checked, not a copy of it.</figcaption></figure>
 <h2>Decide on a billing line</h2>
 <table><tr><th style="width:190px">Your decision</th><th>What you confirm</th></tr>
@@ -131,8 +131,9 @@
 <tr><td>Confirm remittance</td><td>The amount that the payer’s advice shows.</td></tr>
 <tr><td>Confirm reversal</td><td>Money that the payer took back.</td></tr>
 <tr><td>Confirm signed correction</td><td>It is signed, by someone allowed to sign it.</td></tr>
-<tr><td>Decide on the difference</td><td>Accept it, or state that it was settled with the payer. Give a reason.</td></tr></table>
-<div class="note warn"><h3>Independence</h3><p>You cannot confirm an activity that you recorded, or decide on a line that you worked on. A second account does not help: EISC checks the person, not only the account.</p></div>
+<tr><td>Decide on the difference</td><td>Accept it, or say it was settled with the payer, with a reason.</td></tr>
+<tr><td>Review the route</td><td>A Medicaid denial moves the day to municipal escrow.</td></tr></table>
+<div class="note warn"><h3>Independence</h3><p>You cannot confirm your own activity or decide on a line you worked on. EISC checks the person, not only the account.</p></div>
 === BILLER | docs/M14_BILLING_SLICE.md
 <h1>Move a claim forward</h1><p class="lead">The billing queue shows what each day is worth, where it stands and who has to act next.</p>
 <figure class="crop"><div style="height:292px"><img src="images/billing-queue.jpg" alt="Billing queue"></div><figcaption>The “Next step” column says whether the supervisor, the payer or you must act.</figcaption></figure>
@@ -141,14 +142,14 @@
 <div class="note"><h3>The worked example</h3><p>Two calls of 9 and 7 minutes make 16 counted minutes. The sample rule turns them into 2 units, or $38.18. Voicemail, written updates and filing are recorded, but do not count. The rule and the rate in the demo are invented.</p></div>
 === BILLER
 <h1>Payments, differences and corrections</h1><p class="lead">A payment that does not match stays visible until somebody explains it. The original record never changes.</p>
-<figure class="crop"><div style="height:322px"><img src="images/billing-difference.jpg" alt="A line with a payment difference"></div><figcaption>The payer paid one unit instead of two. The line stays in review with a difference of $19.09.</figcaption></figure>
+<figure class="crop"><div style="height:300px"><img src="images/billing-difference.jpg" alt="A line with a payment difference"></div><figcaption>The payer paid one unit instead of two. The line stays in review with a difference of $19.09.</figcaption></figure>
 <table><tr><th style="width:190px">Situation</th><th>What you do</th></tr>
 <tr><td>Payment arrived</td><td>Ask the supervisor to confirm the remittance. Then choose [[Post payment]] and [[Reconcile]].</td></tr>
 <tr><td>Paid less or more</td><td>Reconcile as usual. After the supervisor decides on the difference, choose [[Close review]].</td></tr>
 <tr><td>Payer took money back</td><td>After the supervisor confirms it, choose [[Record reversal]].</td></tr>
 <tr><td>A call was corrected</td><td>After the supervisor confirms the signed correction, choose [[Record signed correction]]. A linked review line shows the difference.</td></tr>
-<tr><td>Claim was rejected</td><td>Record the rejection. Only then can you record a second delivery.</td></tr>
-<tr><td>Nobody knows if it arrived</td><td>Find out first. EISC does not allow another delivery, so that no claim is sent twice.</td></tr>
+<tr><td>Payer decided</td><td>Record it under [[Payer decisions]], with its codes. Correct a denial before delivering again.</td></tr>
+<tr><td>Nobody knows if it arrived</td><td>Find out first. EISC allows no other delivery, so no claim is sent twice.</td></tr>
 <tr><td>Filing limit passed</td><td>Record the reason, the notice and its acknowledgment under [[Relief from the filing limit]].</td></tr></table>
 <div class="note warn"><h3>Not covered</h3><p>EISC does not submit a corrected claim again or split time shared by several children. Those days stay on hold.</p></div>
 === ADMINISTRATOR | docs/M10_ACCOUNT_ADMINISTRATION.md

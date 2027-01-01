@@ -16,7 +16,8 @@ public sealed record RevenueTransferRequest(
     string AttemptId,
     string? Destination,
     string? Detail,
-    DateTimeOffset KnownAt);
+    DateTimeOffset KnownAt,
+    bool AfterCorrection = false);
 
 public sealed record RevenueReversalRequest(
     RevenueScope Scope,
@@ -65,7 +66,8 @@ public sealed partial record RevenueLine
     /// <summary>
     /// Records one attempt to deliver the claim by hand, or its outcome. A new
     /// attempt needs a rejected predecessor, so that an uncertain attempt can
-    /// never become a second claim.
+    /// never become a second claim. A received attempt is followed by a new one
+    /// only after the correction of the payer's rejection or denial.
     /// </summary>
     public RevenueLine RecordTransfer(RevenueTransferRequest request)
     {
@@ -79,7 +81,8 @@ public sealed partial record RevenueLine
         if (request.Action == RevenueTransferAction.Send)
         {
             if (last is not null &&
-                last.Status != RevenueTransferStatus.Rejected)
+                last.Status != RevenueTransferStatus.Rejected &&
+                !(request.AfterCorrection && last.Status == RevenueTransferStatus.Received))
                 throw new InvalidOperationException(
                     "The previous attempt must be rejected first.");
 

@@ -180,7 +180,8 @@ public sealed partial class ScopedRevenueRepository
                         note=references.GetValueOrDefault(check.Id)?.Note,
                         reviewerId=references.GetValueOrDefault(check.Id)?.reviewerId,at=check.CreatedAt }
                     : new { kind,result=(string?)null }),
-                filing=await Filing(s,line)
+                filing=await Filing(s,line),
+                outcomes=await Outcomes(s,line)
             };
         },ct);
 

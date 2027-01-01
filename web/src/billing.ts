@@ -1,4 +1,5 @@
 import type { LineAuthority } from './billingAuthority';
+import type { OutcomeView } from './payerOutcomes';
 import type { FilingClock, ReleaseCheck } from './releaseChecks';
 
 export interface RevenueLine {
@@ -52,6 +53,7 @@ export interface BillingDetail {
   authority: LineAuthority;
   checks: ReleaseCheck[];
   filing: FilingClock;
+  outcomes: OutcomeView;
 }
 
 export type TransferStatus = 'Prepared' | 'Sent' | 'Received' | 'Rejected' | 'ReconciliationRequired';
@@ -104,7 +106,7 @@ export const stepLabel = (step: string) => steps[step] ?? step;
 
 const evidenceKinds: Record<string, string> = {
   interval: 'Activity time confirmed', allocation: 'Single-child allocation confirmed',
-  duplicate_resolution: 'Duplicate resolved', eligibility: 'Eligibility approved', release_check: 'Release check',
+  duplicate_resolution: 'Duplicate resolved', eligibility: 'Eligibility approved', release_check: 'Release check', route_review: 'Route review',
   submission: 'Submission approved', payment: 'Remittance confirmed',
   reversal: 'Reversal confirmed', adjustment: 'Difference decided',
   correction: 'Signed correction confirmed', opening_balance: 'Opening balance'

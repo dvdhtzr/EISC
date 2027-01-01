@@ -363,6 +363,58 @@ async function signedIn(run) {
     await biller.screenshot('biller-filing-relief');
   });
 
+  await run.check('payer outcomes: a denial with its codes, lost answer saved once, route review and correction', async () => {
+    const { page } = biller;
+    const count = () => sql('SELECT count(*) FROM billing_payer_outcome');
+    await biller.go('/billing/lines/DEMO-LINE-002');
+    await biller.sees('No decision of the payer is recorded.');
+    await page.getByLabel(/^Decision on delivery/).selectOption('denied');
+    await page.getByLabel('Decided on').fill('2026-11-05');
+    await page.getByLabel("Reference of the payer's notice").fill('Synthetic denial notice 002');
+    await page.getByLabel('Code 1').fill('N30');
+    await page.getByLabel('Wording 1').fill('Patient ineligible for this service.');
+    await page.getByLabel('Who must supply what is missing').selectOption('coordinator');
+    await page.getByLabel('What is missing', { exact: true }).fill('Coverage for the service day');
+    await biller.accessible('payer decision');
+    await page.route('**/api/workspace/billing/payer-outcomes', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => biller.button('Record the decision').click());
+    await biller.alert('The outcome is uncertain.');
+    await biller.button('Record the decision').click();
+    await biller.sees('Denied was recorded.');
+    assert.equal(count(), '1');
+    await biller.sees('N30: Patient ineligible for this service.');
+    await biller.sees('The claim is not delivered again until the correction is recorded.');
+
+    // A supervisor moves the day to municipal escrow, naming the denial.
+    await supervisor.go('/queue');
+    await supervisor.page.getByRole('link', { name: 'Review billing of DEMO-001' }).click();
+    await supervisor.settled();
+    const row = supervisor.page.locator('tbody[data-line-id=DEMO-LINE-002]');
+    await row.getByText('Payer: denied N30').waitFor();
+    await supervisor.button('Review the route', row).click();
+    await row.getByLabel('Source reference').fill('Synthetic denial notice 002');
+    await row.getByLabel('Reason').fill('Synthetic: the child has no Medicaid coverage on this day');
+    await row.getByLabel('The Medicaid denial moves this day to municipal escrow.').check();
+    await supervisor.accessible('route review');
+    await row.locator('button[type=submit]').click();
+    await supervisor.acknowledge();
+
+    await page.reload();
+    await biller.settled();
+    await biller.sees('A supervisor moved this day to municipal escrow after the denial');
+    await page.getByLabel('What was corrected').fill('Sent to municipal escrow after the route review');
+    await page.getByLabel('Corrected on').fill('2026-11-06');
+    await page.getByLabel('Reference of the correction').fill('Synthetic escrow file 002');
+    await biller.accessible('correction');
+    await biller.button('Record the correction').click();
+    await biller.sees('The correction is recorded. The claim can be delivered again.');
+    assert.equal(count(), '2');
+    await biller.screenshot('biller-payer-outcomes');
+  });
+
   await run.check('billing: submit, deliver, refuse an outdated decision, pay and reconcile', async () => {
     const { page } = biller;
     await biller.go('/queue');

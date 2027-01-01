@@ -49,14 +49,24 @@ public sealed partial class ScopedRevenueRepository
             };
             var send = action == RevenueTransferAction.Send;
 
+            // After the payer rejected or denied a received delivery, it is sent again only once the correction
+            // is recorded.
+            var resend = send && line.Transfers.Count != 0
+                ? (await Outcomes(s, line)).GetProperty("resend") : default;
+            if (resend.ValueKind == System.Text.Json.JsonValueKind.String && resend.GetString() == "blocked")
+                throw new OperationConflictException("payer_outcome_uncorrected",
+                    "The payer's rejection or denial has no recorded correction.");
+            var corrected = resend.ValueKind == System.Text.Json.JsonValueKind.String &&
+                resend.GetString() == "corrected";
+
             var request = new RevenueTransferRequest(
                 line.Scope, action,
                 Limited(transfer.AttemptId, 200),
                 send ? Limited(transfer.Destination, 200) : null,
                 send ? null : Limited(transfer.Detail, DetailLimit),
-                s.Now);
+                s.Now, corrected);
 
-            if (send && line.Transfers.Count != 0 &&
+            if (send && !corrected && line.Transfers.Count != 0 &&
                 line.Transfers[^1].Status != RevenueTransferStatus.Rejected)
                 throw new OperationConflictException("billing_attempt_unresolved",
                     "The previous attempt has no rejection.");

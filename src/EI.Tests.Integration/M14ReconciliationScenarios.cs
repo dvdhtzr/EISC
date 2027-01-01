@@ -28,6 +28,25 @@ public sealed partial class M3RevenueScenarios
     private static RevenueResolution Resolution(RevenueLine line, string disposition = "difference_accepted") =>
         new(line.Scope, line.Revision, disposition, "Synthetic decision", "DECISION-EVIDENCE", true, Later);
 
+    // A received delivery is followed by a new one only after the correction of the payer's rejection or denial.
+    [Fact]
+    public void A_received_delivery_is_repeated_only_after_a_correction()
+    {
+        var line = Submitted();
+        line = line.RecordTransfer(Transfer(line, RevenueTransferAction.Send));
+        var uncertain = line.RecordTransfer(Transfer(line, RevenueTransferAction.Uncertain, minute: 1));
+        Assert.Throws<InvalidOperationException>(() => uncertain.RecordTransfer(
+            Transfer(line, RevenueTransferAction.Send, "ATTEMPT-2", 2) with { AfterCorrection = true }));
+
+        var received = line.RecordTransfer(Transfer(line, RevenueTransferAction.Received, minute: 1));
+        Assert.Throws<InvalidOperationException>(() =>
+            received.RecordTransfer(Transfer(line, RevenueTransferAction.Send, "ATTEMPT-2", 2)));
+        var again = received.RecordTransfer(
+            Transfer(line, RevenueTransferAction.Send, "ATTEMPT-2", 2) with { AfterCorrection = true });
+        Assert.Equal([RevenueTransferStatus.Received, RevenueTransferStatus.Sent], again.Transfers.Select(t => t.Status));
+        Assert.Equal(line.State, again.State);
+    }
+
     [Fact]
     public void A_delivery_changes_neither_the_state_nor_the_amounts()
     {

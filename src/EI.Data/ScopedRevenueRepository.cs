@@ -1179,6 +1179,14 @@ public sealed partial class ScopedRevenueRepository
         return JsonDocument.Parse(json).RootElement.Clone();
     }
 
+    // The payer's decisions on the line and what they allow next.
+    private static async Task<JsonElement> Outcomes(Session s, RevenueLine line)
+    {
+        var json = (string)(await s.Scalar(
+            "SELECT eisc_billing_line_outcomes(@line)::text", ("line", line.Id)))!;
+        return JsonDocument.Parse(json).RootElement.Clone();
+    }
+
     private static async Task<string[]> FilingHolds(Session s, RevenueLine line) =>
         (await Filing(s, line)).GetProperty("holds")
             .EnumerateArray()
