@@ -15,6 +15,7 @@ import Submission from './routes/Submission';
 import Changes from './routes/Changes';
 import FollowUp from './routes/FollowUp';
 import ServiceVisits from './routes/ServiceVisits';
+import Claims from './routes/Claims';
 import Transition from './routes/Transition';
 import Packet from './routes/Packet';
 import Consents from './routes/Consents';
@@ -71,6 +72,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/exports" element={<CaseExports />} />
           <Route path="cases/:caseId/evaluation" element={<Evaluation />} />
           <Route path="cases/:caseId/billing-review" element={<BillingReview />} />
+          <Route path="cases/:caseId/claims" element={<Claims />} />
           <Route path="billing/lines/:lineId" element={<BillingLine />} />
           <Route path="cases/:caseId/ai" element={<DraftingReview />} />
           <Route path="cases/:caseId/ai/drafts/:draftId" element={<DraftingReview />} />

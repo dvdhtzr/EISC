@@ -617,6 +617,11 @@ REVOKE ALL ON billing_deposit,billing_deposit_match FROM eisc_runtime,eisc_packe
 GRANT EXECUTE ON FUNCTION eisc_billing_deposit_list(text),eisc_billing_deposit_record(text,jsonb),
     eisc_billing_line_deposits(text) TO eisc_runtime;
 
+-- M26 part 3: evaluation claims, opened and withdrawn by the biller of the case.
+REVOKE ALL ON evaluation_claim,evaluation_claim_void FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_claims_read(text,text),eisc_claims_evaluation(text,text,jsonb),
+    eisc_claims_evaluation_void(text,text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.
