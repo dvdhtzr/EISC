@@ -1,6 +1,7 @@
 export type Activity = 'assignment_check' | 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
   | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
-  | 'service_coordination_rate' | 'claim_filing_limit' | 'papone_external_signing';
+  | 'service_coordination_rate' | 'evaluation_rate' | 'direct_service_rate' | 'rate_modifier' | 'claim_filing_limit'
+  | 'papone_external_signing';
 
 export type Basis = 'invented' | 'agency_approved';
 
@@ -56,6 +57,7 @@ export interface BirthBand {
   birth_start: string; birth_end: string; eligibility_start: string; eligibility_end: string;
 }
 export interface UnitBand { minimumMinutes: string; maximumMinutes: string; units: string }
+export interface VisitRate { discipline: string; mode: string; amount: string; caregiverLog: boolean }
 
 // What the form holds. Each kind of value uses only its own fields.
 export interface Draft {
@@ -70,6 +72,13 @@ export interface Draft {
   midnight: boolean;
   units: UnitBand[];
   amount: string;
+  coreAmount: string;
+  supplementalAmount: string;
+  visits: VisitRate[];
+  percent: string;
+  zipCodes: string;
+  modifierActivities: string[];
+  modifierModes: string[];
   system: string;
   approved: boolean;
 }
@@ -85,6 +94,9 @@ export const activities: { activity: Activity; title: string }[] = [
   { activity: 'transition', title: 'Transition dates' },
   { activity: 'service_coordination_billing', title: 'Service coordination billing rules' },
   { activity: 'service_coordination_rate', title: 'Service coordination rate' },
+  { activity: 'evaluation_rate', title: 'Evaluation rates' },
+  { activity: 'direct_service_rate', title: 'Visit rates' },
+  { activity: 'rate_modifier', title: 'Rate modifier by ZIP code' },
   { activity: 'claim_filing_limit', title: 'Claim filing limit' },
   { activity: 'papone_external_signing', title: 'Approved signing system' }
 ];
@@ -106,6 +118,31 @@ export const channelLabels: Record<string, string> = {
   in_person: 'In person'
 };
 
+export const disciplineLabels: Record<string, string> = {
+  speech: 'Speech',
+  special_instruction: 'Special instruction',
+  physical_therapy: 'Physical therapy',
+  occupational_therapy: 'Occupational therapy'
+};
+
+export const modeLabels: Record<string, string> = {
+  home: 'At home',
+  community: 'In the community',
+  facility: 'At a facility',
+  telehealth: 'Telehealth'
+};
+
+// The modifier is for delivery in person only. It never covers service coordination.
+export const modifierModeLabels: Record<string, string> = {
+  home: 'At home', community: 'In the community', facility: 'At a facility'
+};
+
+export const modifierActivityLabels: Record<string, string> = {
+  core_evaluation: 'Core evaluation',
+  supplemental_evaluation: 'Supplemental evaluation',
+  ...disciplineLabels
+};
+
 export const basisLabels: Record<Basis, string> = {
   invented: 'Invented for testing',
   agency_approved: 'Agency-approved'
@@ -114,14 +151,17 @@ export const basisLabels: Record<Basis, string> = {
 const emptyBirths = { birth_start: '', birth_end: '', eligibility_start: '', eligibility_end: '' };
 export const newBirths = (): BirthBand => ({ ...emptyBirths });
 export const newUnits = (): UnitBand => ({ minimumMinutes: '', maximumMinutes: '', units: '' });
+export const newVisitRate = (): VisitRate => ({ discipline: '', mode: '', amount: '', caregiverLog: false });
 
 // The value a new proposal starts from, when no version is approved yet.
 export const startingValues: Partial<Record<Activity, Record<string, unknown>>> = {
-  claim_filing_limit: { calendar_days: 90, relief_days: 30 }
+  claim_filing_limit: { calendar_days: 90, relief_days: 30 },
+  rate_modifier: { percent: 4 }
 };
 
 export function toDraft(value: Record<string, unknown> = {}): Draft {
   const text = (name: string) => value[name] === undefined ? '' : String(value[name]);
+  const money = (name: string) => value[name] === undefined ? '' : Number(value[name]).toFixed(2);
   return {
     days: text('calendar_days'),
     reliefDays: text('relief_days'),
@@ -136,7 +176,17 @@ export function toDraft(value: Record<string, unknown> = {}): Draft {
       minimumMinutes: String(band.minimumMinutes), maximumMinutes: String(band.maximumMinutes),
       units: String(band.units)
     })) ?? [newUnits()],
-    amount: value.amountPerUnit === undefined ? '' : Number(value.amountPerUnit).toFixed(2),
+    amount: money('amountPerUnit'),
+    coreAmount: money('coreAmount'),
+    supplementalAmount: money('supplementalAmount'),
+    visits: (value.visits as Record<string, unknown>[] | undefined)?.map(rate => ({
+      discipline: String(rate.discipline), mode: String(rate.mode), amount: Number(rate.amountPerVisit).toFixed(2),
+      caregiverLog: rate.caregiverLogRequired === true
+    })) ?? [newVisitRate()],
+    percent: text('percent'),
+    zipCodes: (value.zipCodes as string[] | undefined)?.join(', ') ?? '',
+    modifierActivities: (value.activities as string[] | undefined) ?? [],
+    modifierModes: (value.modes as string[] | undefined) ?? [],
     system: text('system'),
     approved: value.approved !== false
   };
@@ -163,6 +213,20 @@ export function toValue(activity: Activity, draft: Draft): Record<string, unknow
       };
     case 'service_coordination_rate':
       return { currency: 'USD', amountPerUnit: Number(draft.amount) };
+    case 'evaluation_rate':
+      return { currency: 'USD', coreAmount: Number(draft.coreAmount), supplementalAmount: Number(draft.supplementalAmount) };
+    case 'direct_service_rate':
+      return {
+        currency: 'USD', visits: draft.visits.map(rate => ({
+          discipline: rate.discipline, mode: rate.mode, amountPerVisit: Number(rate.amount),
+          caregiverLogRequired: rate.caregiverLog
+        }))
+      };
+    case 'rate_modifier':
+      return {
+        percent: Number(draft.percent), zipCodes: zipList(draft.zipCodes),
+        activities: draft.modifierActivities, modes: draft.modifierModes
+      };
     case 'papone_external_signing':
       return { approved: draft.approved, system: draft.system.trim() };
     case 'referral_day_45':
@@ -195,6 +259,18 @@ export function describe(activity: Activity, value: Record<string, unknown>): st
       ];
     case 'service_coordination_rate':
       return [`$${draft.amount} for each unit.`];
+    case 'evaluation_rate':
+      return [`Core evaluation: $${draft.coreAmount}.`, `Supplemental evaluation: $${draft.supplementalAmount}.`];
+    case 'direct_service_rate':
+      return draft.visits.map(rate => `${disciplineLabels[rate.discipline] ?? rate.discipline}, `
+        + `${(modeLabels[rate.mode] ?? rate.mode).toLowerCase()}: $${rate.amount} a visit`
+        + `${rate.caregiverLog ? ', with a caregiver log' : ''}.`);
+    case 'rate_modifier':
+      return [
+        `${draft.percent}% more for ZIP codes ${draft.zipCodes}.`,
+        `For: ${draft.modifierActivities.map(a => modifierActivityLabels[a] ?? a).join(', ')}.`,
+        `Delivered: ${draft.modifierModes.map(m => (modifierModeLabels[m] ?? m).toLowerCase()).join(', ')}.`
+      ];
     case 'papone_external_signing':
       return [`${draft.system}: ${draft.approved ? 'approved' : 'not approved'}.`];
     case 'claim_filing_limit':
@@ -203,3 +279,6 @@ export function describe(activity: Activity, value: Record<string, unknown>): st
       return [`${draft.days} calendar days. The starting date ${draft.inclusive ? 'is day 1' : 'is not counted'}.`];
   }
 }
+
+// ZIP codes as typed, separated by commas or spaces.
+export const zipList = (text: string) => text.split(/[\s,]+/).filter(zip => zip !== '');

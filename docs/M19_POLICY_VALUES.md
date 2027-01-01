@@ -4,6 +4,8 @@
 systems that EISC works with. It is for administrators and supervisors. This is the first
 of four parts of M19 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md).
 
+Since M26 it also holds the [rates of evaluations and visits, and the rate modifier](M26_CLAIM_RATES.md).
+
 ## Proposing and approving
 
 1. An administrator or supervisor chooses **Propose a change** or **Propose a value**, and
