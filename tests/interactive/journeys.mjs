@@ -688,6 +688,18 @@ async function signedIn(run) {
     await admin.sees('Ended early');
     await admin.accessible('ended enrollment');
     await admin.screenshot('admin-who-can-bill');
+    // A therapy provider, whose visits coordinators record from the signed session notes.
+    await admin.button('Add a record').click();
+    await page.getByLabel('What to record').selectOption('provider');
+    await page.getByLabel('Service they give').selectOption('speech');
+    await page.getByLabel('Name of the provider').fill('Synthetic Speech Therapist');
+    await page.getByLabel('Provider number').fill('SLP-0001');
+    await page.getByLabel('From').fill('2026-01-01');
+    await page.getByLabel('Reference, such as the agreement or enrollment number').fill('Synthetic provider roster');
+    await page.getByLabel('Basis').selectOption('invented');
+    await admin.accessible('provider form');
+    await admin.button('Record').click();
+    await admin.sees('Synthetic Speech Therapist, Speech, provider number SLP-0001');
     await coordinator.go('/billing-authority');
     await coordinator.alert('Administrator or supervisor access required.');
     await biller.go('/billing/lines/DEMO-LINE-001');
@@ -2156,6 +2168,38 @@ async function signedIn(run) {
     await panel.getByText('2 missed, 1 made up. 1 still to make up.').waitFor();
     await coordinator.accessible('make-up visit recorded');
     await coordinator.screenshot('coordinator-service-visits');
+
+    // A delivered visit from the provider's signed session note, and a parent's report that is never billed.
+    await fileVerified(root, 'session_note', 'Synthetic speech session note');
+    await coordinator.go(`${root}/service-visits`);
+    await panel.getByRole('button', { name: /^Record a delivered visit:/ }).click();
+    await panel.getByLabel('Recorded from').selectOption('session_note');
+    await panel.getByLabel('Day of the visit').fill(day(-1));
+    await panel.getByLabel('Provider', { exact: true }).selectOption({ label: 'Synthetic Speech Therapist, SLP-0001' });
+    await panel.getByLabel('Started at').fill('10:00');
+    await panel.getByLabel('Minutes, as the note says').fill('30');
+    await panel.getByLabel('Delivered', { exact: true }).selectOption('home');
+    await panel.getByLabel('Session note, filed under Documents').selectOption(sql(`SELECT id FROM case_document_upload WHERE case_id='${caseId}' AND label='Synthetic speech session note'`));
+    await coordinator.accessible('delivered visit form');
+    await page.route(`**/api/workspace/cases/${caseId}/service-visits/delivered`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the visit').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the visit').click();
+    await coordinator.sees('The visit was recorded.');
+    assert.equal(sql(`SELECT count(*) FROM service_visit_delivery WHERE service_id='${speech}'`), '1');
+    await panel.getByText('Session note: verified.', { exact: false }).waitFor();
+    await panel.getByRole('button', { name: /^Record a delivered visit:/ }).click();
+    await panel.getByLabel('Recorded from').selectOption('parent');
+    await panel.getByLabel('Day of the visit').fill(day(0));
+    await panel.getByLabel('Who reported it').last().fill('Parent, by phone');
+    await panel.getByLabel('What they said').last().fill('The therapist came this morning');
+    await coordinator.button('Record the visit').click();
+    await coordinator.sees("The parent's report was recorded. It is not billed.");
+    await panel.getByText("A parent's report. It is not billed.").waitFor();
+    await coordinator.accessible('delivered visits');
 
     await supervisor.go(`${root}/service-visits`);
     await review.locator(`[data-visit-service="${speech}"]`).getByText('Draft only, not filed.').waitFor();

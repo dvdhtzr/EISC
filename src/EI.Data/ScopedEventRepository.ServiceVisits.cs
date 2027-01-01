@@ -23,6 +23,19 @@ public sealed record MakeUpVisit(DateOnly? HeldOn, string? Reference);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ServiceResumption(string? Id, string? ServiceId, DateOnly? ResumedOn, string? ReportedBy, string? Note);
 
+/// <summary>A delivered visit, from the provider's session note or as a parent reported it.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DeliveredVisit(string? Id, string? ServiceId, string? Source, DateOnly? VisitedOn, string? ProviderId,
+    string? StartTime, int? Minutes, string? Mode, string? SessionNoteId, string? Progress, string? ReportedBy, string? Note);
+
+/// <summary>The caregiver log of a delivered visit.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VisitCaregiverLog(string? DocumentId);
+
+/// <summary>Why a delivered visit recorded by mistake is withdrawn.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VisitWithdrawal(string? Reason);
+
 public sealed partial class ScopedEventRepository
 {
     public Task<string> ReadServiceVisitsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
@@ -50,6 +63,26 @@ public sealed partial class ScopedEventRepository
     {
         var body = JsonSerializer.Serialize(visit, PlanChangeJson);
         return DocumentAsync(identity, $"SELECT eisc_service_visits_make_up({identity.ActorId},{caseId},{missedId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> RecordDeliveredVisitAsync(RepositoryIdentity identity, string caseId, DeliveredVisit visit, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(visit, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_service_visits_delivered({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> RecordVisitCaregiverLogAsync(RepositoryIdentity identity, string caseId, string visitId, VisitCaregiverLog log,
+        CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(log, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_service_visits_caregiver_log({identity.ActorId},{caseId},{visitId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
+    public Task<string> WithdrawDeliveredVisitAsync(RepositoryIdentity identity, string caseId, string visitId, VisitWithdrawal withdrawal,
+        CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(withdrawal, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_service_visits_void({identity.ActorId},{caseId},{visitId},{body}::jsonb)::text AS \"Value\"", ct);
     }
 
     public Task<string> RecordServiceResumptionAsync(RepositoryIdentity identity, string caseId, ServiceResumption resumption, CancellationToken ct = default)

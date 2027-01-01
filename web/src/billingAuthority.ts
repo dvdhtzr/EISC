@@ -1,9 +1,9 @@
-export type AuthorityKind = 'entity' | 'agreement' | 'enrollment' | 'rendering' | 'end';
+export type AuthorityKind = 'entity' | 'agreement' | 'enrollment' | 'rendering' | 'provider' | 'end';
 export type PayerRoute = 'medicaid' | 'municipal_escrow';
 export type AuthorityBasis = 'invented' | 'agency_approved';
 
 export interface AuthorityRecord {
-  id: string; kind: AuthorityKind; name: string | null; providerNumber: string | null; route: PayerRoute | null;
+  id: string; kind: AuthorityKind; name: string | null; providerNumber: string | null; discipline: string | null; route: PayerRoute | null;
   accountId: string | null; endsId: string | null; startsOn: string | null; endsOn: string | null;
   endedOn: string | null; reference: string; basis: AuthorityBasis; note: string | null;
   enteredBy: string; createdAt: string;
@@ -31,7 +31,8 @@ export const authorityKinds: Record<Exclude<AuthorityKind, 'end'>, string> = {
   entity: 'Billing entity',
   agreement: 'Provider agreement',
   enrollment: 'Enrollment for a payer route',
-  rendering: 'Coordinator enrollment'
+  rendering: 'Coordinator enrollment',
+  provider: 'Therapy provider'
 };
 
 export const routeLabels: Record<PayerRoute, string> = {

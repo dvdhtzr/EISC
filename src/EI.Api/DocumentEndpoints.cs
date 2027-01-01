@@ -256,6 +256,12 @@ internal static class DocumentEndpoints
             Run(http, true, (identity, ct) => Json(repository.RecordMissedVisitAsync(identity, caseId, body, ct))));
         app.MapPost(Case + "/service-visits/missed/{missedId}/make-up", (HttpContext http, string caseId, string missedId, MakeUpVisit body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordMakeUpVisitAsync(identity, caseId, missedId, body, ct))));
+        app.MapPost(Case + "/service-visits/delivered", (HttpContext http, string caseId, DeliveredVisit body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordDeliveredVisitAsync(identity, caseId, body, ct))));
+        app.MapPost(Case + "/service-visits/delivered/{visitId}/caregiver-log", (HttpContext http, string caseId, string visitId, VisitCaregiverLog body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordVisitCaregiverLogAsync(identity, caseId, visitId, body, ct))));
+        app.MapPost(Case + "/service-visits/delivered/{visitId}/withdrawal", (HttpContext http, string caseId, string visitId, VisitWithdrawal body) =>
+            Run(http, true, (identity, ct) => Json(repository.WithdrawDeliveredVisitAsync(identity, caseId, visitId, body, ct))));
         app.MapPost(Case + "/service-visits/resumptions", (HttpContext http, string caseId, ServiceResumption body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordServiceResumptionAsync(identity, caseId, body, ct))));
         app.MapGet(Case + "/transition", (HttpContext http, string caseId) =>
