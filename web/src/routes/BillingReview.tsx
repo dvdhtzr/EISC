@@ -17,6 +17,8 @@ interface Activity {
   start: string | null; end: string | null; minutes: number | null; previousEventId: string | null;
   sourceBlobId: string | null; confirmedFor: string[]; duplicateOf: string | null;
   matches: string[]; serviceIds: string[]; recordedByYou: boolean;
+  sharedWith: { caseId: string; eventId: string; confirmed: boolean }[];
+  share: { minutes: number; of: number } | null;
 }
 type Decision = 'release_check' | 'eligibility' | 'submission' | 'payment' | 'reversal' | 'correction' | 'adjustment'
   | 'route_review';
@@ -135,7 +137,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
               <table className="queue-table data-table" aria-label="Billable activity">
                 <thead><tr><th scope="col">Activity</th><th scope="col">Time</th><th scope="col">Minutes</th>
                   <th scope="col">Recorded by</th><th scope="col">Confirmation</th></tr></thead>
-                <tbody>{data.activities.map(item => <ActivityRows key={item.eventId} item={item} time={time}
+                <tbody>{data.activities.map(item => <ActivityRows key={item.eventId} item={item} caseId={caseId} time={time}
                   busy={busy} open={open} onOpen={setOpen} all={data.activities}
                   onSave={body => void save(0, body)} />)}</tbody>
               </table>
@@ -296,61 +298,82 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
   </form>;
 }
 
-function ActivityRows({ item, all, time, busy, open, onOpen, onSave }: {
-  item: Activity; all: Activity[]; time: (value: string) => string; busy: boolean; open: string;
+function ActivityRows({ item, all, caseId, time, busy, open, onOpen, onSave }: {
+  item: Activity; all: Activity[]; caseId: string; time: (value: string) => string; busy: boolean; open: string;
   onOpen: (key: string) => void; onSave: (body: Body) => void;
 }) {
   const [service, setService] = useState(item.serviceIds[0] ?? '');
   const [duplicate, setDuplicate] = useState(false);
   const [reference, setReference] = useState('');
   const confirmed = item.confirmedFor.length > 0;
+  // One call about several siblings is split between the children, never confirmed whole for one of them.
+  const siblings = item.sharedWith.filter(s => !s.confirmed);
+  const shared = !confirmed && siblings.length > 0;
+  const children = [{ caseId, eventId: item.eventId }, ...siblings];
+  const [minutes, setMinutes] = useState<string[]>(() => children.map((_, i) =>
+    String(Math.floor((item.minutes ?? 0) / children.length) + (i === 0 ? (item.minutes ?? 0) % children.length : 0))));
+  const total = minutes.reduce((sum, m) => sum + (Number(m) || 0), 0);
   // The first of two identical records is the one that counts.
   const original = item.matches.map(id => all.find(a => a.eventId === id)).find(a =>
     a && a.confirmedFor.length > 0 && a.duplicateOf === null && a.eventId !== item.eventId &&
     !all.some(other => other.duplicateOf === item.eventId));
   const canDuplicate = confirmed && item.duplicateOf === null && original !== undefined;
   const expanded = open === `activity/${item.eventId}`;
+  const action = duplicate ? 'Mark as duplicate' : shared ? 'Split between the children' : 'Confirm time';
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSave({ kind: duplicate ? 'duplicate' : 'activity', eventId: item.eventId, reference: reference.trim(),
-      serviceId: confirmed ? item.confirmedFor[0] : service,
-      ...(duplicate ? { canonicalEventId: original!.eventId } : {}) });
+    if (shared && total !== item.minutes) return;
+    onSave({ kind: duplicate ? 'duplicate' : shared ? 'split' : 'activity', eventId: item.eventId,
+      reference: reference.trim(), serviceId: confirmed ? item.confirmedFor[0] : service,
+      ...(duplicate ? { canonicalEventId: original!.eventId } : {}),
+      ...(shared ? { shares: children.map((c, i) => ({ caseId: c.caseId, eventId: c.eventId, minutes: Number(minutes[i]) })) } : {}) });
   }
 
   return <>
     <tr data-event-id={item.eventId}>
       <td data-label="Activity">{words(item.kind)}<small>{item.eventId}, {words(item.channel)}</small>
-        {item.previousEventId && <small>Corrects {item.previousEventId}</small>}</td>
+        {item.previousEventId && <small>Corrects {item.previousEventId}</small>}
+        {item.sharedWith.length > 0 && <small>Also recorded for {item.sharedWith.map(s => s.caseId).join(', ')}</small>}</td>
       <td data-label="Time">{item.start ? time(item.start) : 'No start'}
         <small>to {item.end ? time(item.end) : 'no end'}</small></td>
       <td data-label="Minutes">{item.minutes ?? '-'}</td>
       <td data-label="Recorded by">{item.authorId}<small>{item.sourceBlobId ?? 'No source document'}</small></td>
       <td data-label="Confirmation">
-        {item.duplicateOf ? `Duplicate of ${item.duplicateOf}` : confirmed ? 'Confirmed'
+        {item.duplicateOf ? `Duplicate of ${item.duplicateOf}`
+          : confirmed ? (item.share ? `Confirmed: ${item.share.minutes} of ${item.share.of} minutes for this child` : 'Confirmed')
           : item.recordedByYou ? <span className="muted">You recorded this. Another supervisor must confirm it.</span>
           : item.minutes === null ? <span className="muted">The time is not complete.</span>
           : item.serviceIds.length === 0 ? <span className="muted">No authorized service covers this day.</span>
           : <button type="button" className="link-button" disabled={busy} aria-expanded={expanded}
-              onClick={() => { setDuplicate(false); onOpen(expanded ? '' : `activity/${item.eventId}`); }}>Confirm time</button>}
+              onClick={() => { setDuplicate(false); onOpen(expanded ? '' : `activity/${item.eventId}`); }}>{action}</button>}
         {canDuplicate && !item.recordedByYou && <>{' '}<button type="button" className="link-button" disabled={busy} aria-expanded={expanded}
           onClick={() => { setDuplicate(true); onOpen(expanded ? '' : `activity/${item.eventId}`); }}>
           Mark as duplicate of {original!.eventId}</button></>}
       </td>
     </tr>
     {expanded && <tr><td colSpan={5} className="expanded-cell">
-      <form className="contact-form" aria-label={`${duplicate ? 'Duplicate' : 'Confirm'} ${item.eventId}`} onSubmit={submit}>
+      <form className="contact-form" aria-label={`${duplicate ? 'Duplicate' : shared ? 'Split' : 'Confirm'} ${item.eventId}`}
+        onSubmit={submit}>
         {!duplicate && item.serviceIds.length > 1 && <label>Service
           <select value={service} onChange={e => setService(e.target.value)}>
             {item.serviceIds.map(id => <option key={id}>{id}</option>)}</select></label>}
+        {shared && <fieldset>
+          <legend>Minutes for each child, {item.minutes} in all</legend>
+          {children.map((c, i) => <label key={c.caseId}>{i === 0 ? `This case, ${c.caseId}` : `Sibling's case, ${c.caseId}`}
+            <input required type="number" inputMode="numeric" min="1" max={item.minutes ?? 1} step="1" value={minutes[i]}
+              onChange={e => setMinutes(list => list.map((m, j) => j === i ? e.target.value : m))} /></label>)}
+          {total !== item.minutes && <p role="status">The minutes add up to {total}, not {item.minutes}.</p>}
+        </fieldset>}
         <label>Source reference
           <input required maxLength={200} value={reference} placeholder="Call log or note you checked"
             onChange={e => setReference(e.target.value)} /></label>
         <label><input type="checkbox" required />{' '}{duplicate
           ? `This is the same activity as ${original!.eventId}. It must count once.`
+          : shared ? `The recorded ${item.minutes} minutes match the source and were about these children, split as entered.`
           : `The recorded ${item.minutes} minutes match the source, and all of them were for this child.`}</label>
-        <button type="submit" className="primary-button" disabled={busy}>
-          {busy ? 'Saving...' : duplicate ? 'Mark as duplicate' : 'Confirm time'}</button>
+        <button type="submit" className="primary-button" disabled={busy || (shared && total !== item.minutes)}>
+          {busy ? 'Saving...' : action}</button>
       </form>
     </td></tr>}
   </>;

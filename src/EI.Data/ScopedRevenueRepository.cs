@@ -663,6 +663,10 @@ public sealed partial class ScopedRevenueRepository
         var groupId = OptionalText(
             evidence.Payload, "groupId");
 
+        // Evidence without an original carries its own ID in place of one.
+        var reviewed = evidence.BlobId == evidence.Id;
+        var blob = reviewed ? "" : evidence.BlobId;
+
         if (string.IsNullOrWhiteSpace(groupId) ||
             overlaps.Count == 0)
             return false;
@@ -674,7 +678,7 @@ public sealed partial class ScopedRevenueRepository
             """
             SELECT e.id,c.child_id,e.author_id,
                    e.start_ts,e.end_ts,
-                   a.source_blob_id,a.payload::text
+                   coalesce(a.source_blob_id,''),a.payload::text
             FROM revenue_evidence a
             JOIN event e
               ON e.agency_id = a.agency_id
@@ -687,7 +691,7 @@ public sealed partial class ScopedRevenueRepository
               ON svc.agency_id = a.agency_id
              AND svc.case_id = a.case_id
              AND svc.id = a.service_id
-            JOIN blob b
+            LEFT JOIN blob b
               ON b.agency_id = a.agency_id
              AND b.id = a.source_blob_id
             JOIN user_account u
@@ -695,11 +699,15 @@ public sealed partial class ScopedRevenueRepository
              AND u.id = a.created_by
             WHERE a.kind = 'allocation'
               AND a.payload->>'groupId' = @group
-              AND a.source_blob_id = @blob
               AND a.created_at <= @now
-              AND b.created_at <= a.created_at
-              AND b.superseded_at IS NULL
-              AND b.bucket = 'originals'
+              -- A split that a supervisor recorded in the browser is one decision, whose
+              -- evidence IDs start with its group. An imported split shares one original.
+              AND CASE WHEN @reviewed
+                  THEN a.source_blob_id IS NULL AND length(@group) = 30 AND starts_with(a.id, @group)
+                  ELSE a.source_blob_id = @blob
+                      AND b.created_at <= a.created_at
+                      AND b.superseded_at IS NULL
+                      AND b.bucket = 'originals' END
               AND u.disabled_at IS NULL
               AND u.argon2_hash IS NOT NULL
               AND u.totp_secret IS NOT NULL
@@ -730,6 +738,7 @@ public sealed partial class ScopedRevenueRepository
                 Parse<JsonElement>(r.GetString(6))),
             ("group", groupId),
             ("blob", evidence.BlobId),
+            ("reviewed", reviewed),
             ("now", s.Now),
             ("actor", s.Identity.ActorId),
             ("kinds", kinds),
@@ -762,7 +771,7 @@ public sealed partial class ScopedRevenueRepository
             if (member.AuthorId != entry.AuthorId ||
                 member.Start != start ||
                 member.End != end ||
-                member.BlobId != evidence.BlobId ||
+                member.BlobId != blob ||
                 d != denominator ||
                 n <= 0 ||
                 n >= d)

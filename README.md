@@ -98,6 +98,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Four release checks, the filing limit and relief: [`docs/M25_RELEASE_CHECKS.md`](docs/M25_RELEASE_CHECKS.md).
 - The payer's decisions, corrections and route reviews: [`docs/M25_PAYER_OUTCOMES.md`](docs/M25_PAYER_OUTCOMES.md).
 - Bank deposits matched to remittances, and each line's money: [`docs/M25_DEPOSITS.md`](docs/M25_DEPOSITS.md).
+- One activity about several siblings, split between them: [`docs/M25_SIBLING_TIME.md`](docs/M25_SIBLING_TIME.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
