@@ -131,6 +131,8 @@ public static class CaseExportSections
             ["billing_evidence"] = "revenue_evidence",
             ["billing_payment"] = "revenue_payment",
             ["billing_request"] = "revenue_request",
+            ["billing_authority"] = "billing_authority",
+            ["billing_submission_authority"] = "billing_submission_authority",
             ["billing_units"] = "revenue_unit_consumption",
             ["earlier_billing_line"] = "billing_line",
             ["billing_policy"] = "policy_rule",

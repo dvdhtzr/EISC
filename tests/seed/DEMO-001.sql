@@ -559,4 +559,36 @@ VALUES
      '{"calendar_days":30,"anchor_is_day_one":false}',
      1,'SYNTHETIC-SEED','2026-09-01T12:00:00Z');
 
+-- M25: who may bill for Agency A. Every value is invented.
+INSERT INTO billing_authority
+    (agency_id,id,kind,name,provider_number,route,account_id,
+     starts_on,reference,basis,note,entered_by,created_at)
+VALUES
+    ('AGY-A','5eed0000000000000000000000000001','entity',
+     'Agency A Billing (fictional)','SYN-0001',NULL,NULL,
+     '2026-01-01','Synthetic billing entity','invented',NULL,
+     'SYNTHETIC-SEED','2026-09-01T12:00:00Z'),
+    ('AGY-A','5eed0000000000000000000000000002','agreement',
+     NULL,NULL,NULL,NULL,'2026-01-01','Synthetic provider agreement',
+     'invented',NULL,'SYNTHETIC-SEED','2026-09-01T12:00:00Z'),
+    ('AGY-A','5eed0000000000000000000000000003','enrollment',
+     NULL,NULL,'medicaid',NULL,'2026-01-01','Synthetic Medicaid enrollment',
+     'invented',NULL,'SYNTHETIC-SEED','2026-09-01T12:00:00Z'),
+    ('AGY-A','5eed0000000000000000000000000004','enrollment',
+     NULL,NULL,'municipal_escrow',NULL,'2026-01-01','Synthetic escrow enrollment',
+     'invented',NULL,'SYNTHETIC-SEED','2026-09-01T12:00:00Z'),
+    ('AGY-A','5eed0000000000000000000000000005','rendering',
+     NULL,NULL,NULL,'OSC-001','2026-01-01','Synthetic coordinator enrollment',
+     'invented',NULL,'SYNTHETIC-SEED','2026-09-01T12:00:00Z');
+
+-- The child's coverage decides the payer route of a billing line.
+INSERT INTO family_record
+    (agency_id,id,case_id,kind,subject,change,valid_from,details,
+     source,recorded_by,created_at)
+VALUES
+    ('AGY-A','5eed0000000000000000000000000101','DEMO-001','insurance',
+     '5eed0000000000000000000000000101','new','2026-09-01',
+     '{"coverage":"medicaid"}','Synthetic seed','OSC-001',
+     '2026-09-01T12:00:00Z');
+
 COMMIT;

@@ -428,6 +428,46 @@ async function signedIn(run) {
     await coordinator.alert('Administrator or supervisor access required.');
   });
 
+  await run.check('who can bill: enroll a coordinator, lose the answer, save once, end it, and see it on a line', async () => {
+    const { page } = admin;
+    const count = () => Number(sql('SELECT count(*) FROM billing_authority'));
+    await page.getByRole('link', { name: 'Who can bill' }).click();
+    await admin.sees('Agency A Billing (fictional), provider number SYN-0001');
+    await admin.accessible('who can bill');
+    await admin.button('Add a record').click();
+    await page.getByLabel('What to record').selectOption('rendering');
+    await page.getByLabel('Coordinator', { exact: true }).selectOption({ index: 1 });
+    await page.getByLabel('From').fill('2027-01-01');
+    await page.getByLabel('Reference, such as the agreement or enrollment number').fill('Synthetic enrollment letter');
+    await page.getByLabel('Basis').selectOption('invented');
+    await admin.accessible('enrollment form');
+    const before = count();
+    await page.route('**/api/workspace/billing-authority', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await admin.expecting(/ERR_CONNECTION_RESET/, () => admin.button('Record').click());
+    await admin.alert('The outcome is uncertain.');
+    await admin.button('Record').click();
+    await admin.sees('Recorded.');
+    assert.equal(count(), before + 1);
+    await admin.button('Record the end of Synthetic enrollment letter').click();
+    await page.getByLabel('Last day it covers').fill('2027-06-30');
+    await page.getByLabel('Reference, such as the termination letter').fill('Synthetic end letter');
+    await page.getByLabel('Basis').selectOption('invented');
+    await admin.button('Record the end').click();
+    await admin.sees('The end was recorded.');
+    await admin.sees('Ended early');
+    await admin.accessible('ended enrollment');
+    await admin.screenshot('admin-who-can-bill');
+    await coordinator.go('/billing-authority');
+    await coordinator.alert('Administrator or supervisor access required.');
+    await biller.go('/billing/lines/DEMO-LINE-001');
+    await biller.sees('Who may bill this day');
+    await biller.sees('Medicaid, through the fiscal agent');
+    await biller.sees('enrolled on this day');
+  });
+
   await run.check('documents: ask, file, lose the answer, save once, and verify as someone else', async () => {
     const { page } = coordinator;
     const count = table => sql(`SELECT count(*) FROM ${table}`);
@@ -818,7 +858,8 @@ async function signedIn(run) {
     await coordinator.alert('The outcome is uncertain.');
     await coordinator.button('Save').click();
     await coordinator.sees('Saved. Earlier entries stay in the history.');
-    assert.equal(sql('SELECT count(*) FROM family_record'), '1');
+    // The seeded insurance entries of the demo cases are not counted.
+    assert.equal(sql("SELECT count(*) FROM family_record WHERE id NOT LIKE '5eed%'"), '1');
     assert.equal(await page.locator('[data-plan-address]').count(), 0);
 
     await page.getByRole('button', { name: 'Record a change of the address' }).click();
@@ -2094,11 +2135,11 @@ async function signedIn(run) {
 
   await run.check('every page survives a reload, for the person who uses it', async () => {
     const pages = [
-      [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values']],
+      [admin, ['/queue', '/admin/accounts', '/admin/assignments', '/admin/emergency', '/policy-values', '/billing-authority']],
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values', '/billing-authority']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001']]
     ];

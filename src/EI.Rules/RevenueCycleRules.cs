@@ -42,7 +42,10 @@ public sealed record RevenueEligibility(
     bool CredentialsVerified,
     bool DuplicateClear,
     bool TimingClear,
-    DateTimeOffset KnownAt);
+    DateTimeOffset KnownAt,
+    // What is missing before anyone may bill the day: the billing entity, its
+    // agreement and enrollment, the payer route or the people who did the work.
+    IReadOnlyList<string>? AuthorityHolds = null);
 
 public sealed record RevenueSubmissionRequest(
     RevenueScope Scope,
@@ -552,6 +555,8 @@ public sealed partial record RevenueLine
 
         if (!review.TimingClear)
             reasons.Add("timing_conflict");
+
+        reasons.AddRange(review.AuthorityHolds ?? []);
 
         var current = review.Authorization;
         var service = Binding.Service;

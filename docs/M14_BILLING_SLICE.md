@@ -62,6 +62,8 @@ Audit exports of a case now contain the history of its billing lines.
 All billing steps and decisions use the existing submission recovery. A retry after a
 lost answer returns the original result and changes nothing twice.
 
+Since M25, a line is also held when nobody may bill its day: see [who can bill](M25_BILLING_AUTHORITY.md).
+
 ## Limits
 
 - Time shared by several children in one session cannot be confirmed here. Those days
