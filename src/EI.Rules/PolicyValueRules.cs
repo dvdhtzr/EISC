@@ -47,6 +47,13 @@ public static class PolicyValueRules
         public required string EligibilityEnd { get; init; }
     }
 
+    // The filing limit of a claim: days after the service day, and after the payer's acknowledgment of relief.
+    private sealed record FilingLimit
+    {
+        public required int CalendarDays { get; init; }
+        public required int ReliefDays { get; init; }
+    }
+
     private sealed record Signing
     {
         public required bool Approved { get; init; }
@@ -71,6 +78,8 @@ public static class PolicyValueRules
                 "service_coordination_rate" => Write<BillingRateTerms>(value, Camel, x =>
                     x.Currency == "USD" && x.AmountPerUnit is >= 0 and <= 100_000 &&
                     decimal.Round(x.AmountPerUnit, 2) == x.AmountPerUnit),
+                "claim_filing_limit" => Write<FilingLimit>(value, Snake, x =>
+                    x.CalendarDays is > 0 and <= 3660 && x.ReliefDays is > 0 and <= 3660),
                 "papone_external_signing" => Write<Signing>(value, Snake, x =>
                     x.System is not null && x.System.Length is > 0 and <= 200 && x.System.Trim() == x.System),
                 _ => throw Invalid()

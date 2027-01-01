@@ -1,6 +1,6 @@
 export type Activity = 'assignment_check' | 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
   | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
-  | 'service_coordination_rate' | 'papone_external_signing';
+  | 'service_coordination_rate' | 'claim_filing_limit' | 'papone_external_signing';
 
 export type Basis = 'invented' | 'agency_approved';
 
@@ -60,6 +60,7 @@ export interface UnitBand { minimumMinutes: string; maximumMinutes: string; unit
 // What the form holds. Each kind of value uses only its own fields.
 export interface Draft {
   days: string;
+  reliefDays: string;
   inclusive: boolean;
   lateReferral: string;
   lateEligibility: string;
@@ -84,6 +85,7 @@ export const activities: { activity: Activity; title: string }[] = [
   { activity: 'transition', title: 'Transition dates' },
   { activity: 'service_coordination_billing', title: 'Service coordination billing rules' },
   { activity: 'service_coordination_rate', title: 'Service coordination rate' },
+  { activity: 'claim_filing_limit', title: 'Claim filing limit' },
   { activity: 'papone_external_signing', title: 'Approved signing system' }
 ];
 
@@ -113,10 +115,16 @@ const emptyBirths = { birth_start: '', birth_end: '', eligibility_start: '', eli
 export const newBirths = (): BirthBand => ({ ...emptyBirths });
 export const newUnits = (): UnitBand => ({ minimumMinutes: '', maximumMinutes: '', units: '' });
 
+// The value a new proposal starts from, when no version is approved yet.
+export const startingValues: Partial<Record<Activity, Record<string, unknown>>> = {
+  claim_filing_limit: { calendar_days: 90, relief_days: 30 }
+};
+
 export function toDraft(value: Record<string, unknown> = {}): Draft {
   const text = (name: string) => value[name] === undefined ? '' : String(value[name]);
   return {
     days: text('calendar_days'),
+    reliefDays: text('relief_days'),
     inclusive: value.anchor_is_day_one === true,
     lateReferral: text('late_referral_days_before_birthday'),
     lateEligibility: text('late_eligibility_days_before_birthday'),
@@ -159,6 +167,8 @@ export function toValue(activity: Activity, draft: Draft): Record<string, unknow
       return { approved: draft.approved, system: draft.system.trim() };
     case 'referral_day_45':
       return { calendar_days: 45, anchor_is_day_one: true };
+    case 'claim_filing_limit':
+      return { calendar_days: Number(draft.days), relief_days: Number(draft.reliefDays) };
     default:
       return { calendar_days: Number(draft.days), anchor_is_day_one: draft.inclusive };
   }
@@ -187,6 +197,8 @@ export function describe(activity: Activity, value: Record<string, unknown>): st
       return [`$${draft.amount} for each unit.`];
     case 'papone_external_signing':
       return [`${draft.system}: ${draft.approved ? 'approved' : 'not approved'}.`];
+    case 'claim_filing_limit':
+      return [`${draft.days} days after the service day.`, `After relief: ${draft.reliefDays} days after the written acknowledgment.`];
     default:
       return [`${draft.days} calendar days. The starting date ${draft.inclusive ? 'is day 1' : 'is not counted'}.`];
   }

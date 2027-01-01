@@ -38,6 +38,8 @@ propose the change again.
   [assignment check](M20_ASSIGNMENT_CHECK.md) are calculated when a page is opened, so a new version
   changes them for open cases too.
 - A billing day that is not calculated yet uses the newest version for that day.
+- The [claim filing limit](M25_RELEASE_CHECKS.md) is read whenever a line is opened or moved forward, so a new
+  version changes the limit of lines that are not submitted yet.
 - A billing line keeps the version it was calculated with. If a newer version covers its
   day before it is released or submitted, the line is held. EISC has no button to calculate it again.
 

@@ -52,6 +52,20 @@ BEGIN
     WHERE agency_id = 'AGY-A' AND id = 'DEMO-LINE-001'
     ON CONFLICT DO NOTHING;
 
+    -- The four separate checks that release needs, all passed.
+    INSERT INTO revenue_evidence
+        (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
+         effective_at,created_at,created_by)
+    SELECT 'AGY-A','DEMO-CHECK-'||upper(c.kind),'DEMO-001','SVC-DEMO-SC',NULL,
+           'BLOB-DEMO-BILLING','release_check',
+           jsonb_build_object('lineId','DEMO-LINE-001','day','2026-10-27','authorizationVersion',1,
+               'eventIds',jsonb_build_array('DEMO-CALL-PARENT','DEMO-CALL-STAFFING'),'check',c.kind,'result','passed'),
+           known_at,known_at,'DEMO-REVIEWER'
+    FROM revenue_line
+    CROSS JOIN (VALUES ('credentials'),('order'),('signatures'),('notes')) c(kind)
+    WHERE agency_id = 'AGY-A' AND id = 'DEMO-LINE-001'
+    ON CONFLICT DO NOTHING;
+
     INSERT INTO revenue_evidence
         (agency_id,id,case_id,service_id,event_id,source_blob_id,kind,payload,
          effective_at,created_at,created_by)

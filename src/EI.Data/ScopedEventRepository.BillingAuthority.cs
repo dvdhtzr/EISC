@@ -21,10 +21,23 @@ public sealed partial class ScopedEventRepository
         BillingAuthorityAsync(identity,
             $"SELECT eisc_billing_authority_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
 
+    private static readonly string[] FilingReliefConflicts =
+    [
+        "filing_relief_reused", "filing_relief_submitted", "filing_limit_unknown", "filing_relief_recorded"
+    ];
+
+    /// <summary>Relief from the filing limit of one line, recorded by its biller.</summary>
+    public Task<string> RecordFilingReliefAsync(RepositoryIdentity identity, JsonElement body,
+        CancellationToken ct = default) =>
+        BillingAuthorityAsync(identity,
+            $"SELECT eisc_billing_filing_relief_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"",
+            ct, FilingReliefConflicts);
+
     // The database functions check the actor and its role, and audit each record.
     private async Task<string> BillingAuthorityAsync(RepositoryIdentity identity, FormattableString query,
-        CancellationToken ct)
+        CancellationToken ct, string[]? conflicts = null)
     {
+        conflicts ??= BillingAuthorityConflicts;
         await using var db = Open(identity, identity.Purpose);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await InitializeAsync(db, ct);
@@ -36,15 +49,15 @@ public sealed partial class ScopedEventRepository
         }
         catch (PostgresException e) when (e.SqlState == "42501")
         {
-            throw new UnauthorizedAccessException("Billing authority access denied.");
+            throw new UnauthorizedAccessException("Billing access denied.");
         }
         catch (PostgresException e) when (e.SqlState == "22023")
         {
-            throw new ArgumentException("Invalid billing authority.");
+            throw new ArgumentException("Invalid billing record.");
         }
-        catch (PostgresException e) when (e.SqlState == "23514" && BillingAuthorityConflicts.Contains(e.MessageText))
+        catch (PostgresException e) when (e.SqlState == "23514" && conflicts.Contains(e.MessageText))
         {
-            throw new OperationConflictException(e.MessageText, "Billing authority refused.");
+            throw new OperationConflictException(e.MessageText, "Billing record refused.");
         }
     }
 }

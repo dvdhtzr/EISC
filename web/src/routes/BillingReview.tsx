@@ -6,6 +6,8 @@ import type { Session } from '../auth';
 import { dispositionLabel, evidenceLabel, money, stateLabel } from '../billing';
 import type { RevenueLine } from '../billing';
 import { rejectionMessage } from '../rejections';
+import { checkKinds } from '../releaseChecks';
+import type { CheckKind } from '../releaseChecks';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 interface Activity {
@@ -14,12 +16,13 @@ interface Activity {
   sourceBlobId: string | null; confirmedFor: string[]; duplicateOf: string | null;
   matches: string[]; serviceIds: string[]; recordedByYou: boolean;
 }
-type Decision = 'eligibility' | 'submission' | 'payment' | 'reversal' | 'correction' | 'adjustment';
+type Decision = 'release_check' | 'eligibility' | 'submission' | 'payment' | 'reversal' | 'correction' | 'adjustment';
 interface ReviewLine {
   line: RevenueLine; reversedAmount: number; difference: number | null; dispositions: string[];
   calculationHolds: { eventId: string; reason: string }[];
   trace: { eventId: string; disposition: string; countedMinutes: number }[];
   corrections: { previous: string; corrected: string }[];
+  checks: { kind: CheckKind; result: 'passed' | 'failed'; at: string }[];
   decisions: Decision[]; recordedByYou: boolean; waitingForBilling: { id: string; kind: string }[];
 }
 interface Review {
@@ -31,7 +34,7 @@ type Context = { session: Session; onSessionExpired: () => void };
 type Body = Record<string, unknown>;
 
 const actions: Record<Decision, string> = {
-  eligibility: 'Approve eligibility', submission: 'Approve submission', payment: 'Confirm remittance',
+  release_check: 'Record a check', eligibility: 'Approve eligibility', submission: 'Approve submission', payment: 'Confirm remittance',
   reversal: 'Confirm reversal', correction: 'Confirm signed correction', adjustment: 'Decide on the difference'
 };
 const words = (value: string) => value.replaceAll('_', ' ');
@@ -165,7 +168,8 @@ function LineRows({ item, currency, busy, open, onOpen, onSave }: {
       <td data-label="Service day" className="nowrap">{line.serviceDate}</td>
       <td data-label="State">{stateLabel(line.state)}
         {[...item.calculationHolds.map(h => words(h.reason)), ...line.holdReasons.map(words)]
-          .filter((v, i, all) => all.indexOf(v) === i).map(v => <small key={v}>{v}</small>)}</td>
+          .filter((v, i, all) => all.indexOf(v) === i).map(v => <small key={v}>{v}</small>)}
+        {item.checks.map(c => <small key={c.kind}>{checkKinds[c.kind]}: {c.result}</small>)}</td>
       <td data-label="Counted">{line.countedMinutes} min<small>{line.units ?? '-'} units</small></td>
       <td data-label="Calculated">{money(line.amount, currency)}</td>
       <td data-label="Submitted">{money(line.submittedAmount, currency)}</td>
@@ -197,13 +201,14 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
   const [disposition, setDisposition] = useState('');
   const [eventId, setEventId] = useState(item.corrections[0]?.corrected ?? '');
   const [checks, setChecks] = useState<string[]>([]);
+  const [check, setCheck] = useState<CheckKind | ''>('');
+  const [result, setResult] = useState<'passed' | 'failed' | ''>('');
   const [problem, setProblem] = useState('');
   const { line } = item;
-  const noteRequired = kind === 'reversal' || kind === 'adjustment';
+  const noteRequired = kind === 'reversal' || kind === 'adjustment' || (kind === 'release_check' && result === 'failed');
 
   const statements: Partial<Record<Decision, [string, string][]>> = {
     eligibility: [
-      ['credentialsVerified', 'The credentials of the staff who did the work are verified for this day.'],
       ['duplicateClear', 'The same work is not billed anywhere else.'],
       ['timingClear', 'The recorded times do not conflict with other work.']],
     submission: [['approve', `I approve submitting ${line.units} units for ${money(line.amount, currency)}.`]],
@@ -218,7 +223,8 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
     onSave({
       kind, serviceId: line.serviceId, lineId: line.lineId, reference: reference.trim(),
       note: note.trim() || null,
-      ...(kind === 'eligibility' ? { credentialsVerified: true, duplicateClear: true, timingClear: true } : {}),
+      ...(kind === 'eligibility' ? { duplicateClear: true, timingClear: true } : {}),
+      ...(kind === 'release_check' ? { check, result } : {}),
       ...(kind === 'correction' ? { eventId, signatureVerified: true } : {}),
       ...(['submission', 'payment', 'reversal'].includes(kind) ? { externalId: externalId.trim() } : {}),
       ...(['payment', 'reversal'].includes(kind) ? { amount: Number(amount) } : {}),
@@ -229,6 +235,17 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
 
   return <form className="contact-form" aria-label={`${actions[kind]} for ${line.lineId}`} onSubmit={submit}>
     {problem && <div className="error-message" role="alert">{problem}</div>}
+    {kind === 'release_check' && <>
+      <label>Check
+        <select required value={check} onChange={e => setCheck(e.target.value as CheckKind)}>
+          <option value="">Select a check</option>
+          {Object.entries(checkKinds).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+        </select></label>
+      <fieldset><legend>Result</legend>
+        {(['passed', 'failed'] as const).map(value => <label key={value}>
+          <input type="radio" name={`result-${line.lineId}`} required value={value} checked={result === value}
+            onChange={() => setResult(value)} />{' '}{value === 'passed' ? 'Passed' : 'Failed'}</label>)}
+      </fieldset></>}
     {kind === 'correction' && <label>Corrected activity
       <select required value={eventId} onChange={e => setEventId(e.target.value)}>
         {item.corrections.map(c => <option key={c.corrected} value={c.corrected}>

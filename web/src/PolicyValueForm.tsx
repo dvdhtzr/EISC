@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Panel } from './WorkspaceComponents';
 import { activityTitle, basisLabels, channelLabels, describe, kindLabels, newBirths, newUnits,
-  toDraft, toValue } from './policyValues';
+  startingValues, toDraft, toValue } from './policyValues';
 import type { Activity, Basis, BirthBand, Draft, Rule, UnitBand } from './policyValues';
 
 export interface ProposalFields {
@@ -23,7 +23,7 @@ export default function PolicyValueForm({ activity, current, today, busy, onSubm
   onSubmit: (fields: ProposalFields) => void;
   onCancel: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => toDraft(current?.value));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(current?.value ?? startingValues[activity]));
   const [terms, setTerms] = useState({ source: '', section: '', from: '', to: '', basis: '' });
   const change = (part: Partial<Draft>) => setDraft(value => ({ ...value, ...part }));
 
@@ -123,6 +123,13 @@ function ValueFields({ activity, draft, change, fixedSystem }: {
             {number(`policy-${name}-${index}`, label, band[name], value => set({ ...band, [name]: value }))}</div>)} />
         <Check label="Split time at midnight" checked={draft.midnight} onChange={midnight => change({ midnight })} />
       </>;
+
+    case 'claim_filing_limit':
+      return <div className="form-columns">
+        {number('policy-days', 'Days after the service day', draft.days, days => change({ days }), { min: 1, max: 3660 })}
+        {number('policy-relief-days', 'Days after the acknowledgment of relief', draft.reliefDays,
+          reliefDays => change({ reliefDays }), { min: 1, max: 3660 })}
+      </div>;
 
     case 'service_coordination_rate':
       return number('policy-amount', 'Dollars for each unit', draft.amount, amount => change({ amount }),

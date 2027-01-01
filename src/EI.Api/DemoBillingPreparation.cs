@@ -70,7 +70,11 @@ public static class DemoBillingPreparation
 
         await DecideAsync(repository, line, 1, new BillingReviewBody(
             "eligibility", "SVC-DEMO-SC", $"Synthetic claim file {number}", LineId: line,
-            CredentialsVerified: true, DuplicateClear: true, TimingClear: true));
+            DuplicateClear: true, TimingClear: true));
+        foreach (var check in new[] { "credentials", "order", "signatures", "notes" })
+            await DecideAsync(repository, line, 1, new BillingReviewBody(
+                "release_check", "SVC-DEMO-SC", $"Synthetic {check} file {number}", LineId: line,
+                Check: check, Result: "passed"));
         var eligibility = EvidenceId(line, "eligibility");
         var revision = await StepAsync(repository, line, 1, "validate", eligibility);
         revision = await StepAsync(repository, line, revision, "release", eligibility);
@@ -103,7 +107,8 @@ public static class DemoBillingPreparation
         string line, int revision, BillingReviewBody body) =>
         repository.DecideBillingReviewAsync(
             new RepositoryIdentity(DemoIdentity.AgencyId, Reviewer, "audit"),
-            new BillingReviewCommand("DEMO-001", RequestId(line, body.Kind!), revision, body));
+            new BillingReviewCommand("DEMO-001",
+                RequestId(line, body.Check is null ? body.Kind! : $"{body.Kind}:{body.Check}"), revision, body));
 
     private static async Task<int> StepAsync(ScopedRevenueRepository repository,
         string line, int revision, string operation, string? evidence = null,

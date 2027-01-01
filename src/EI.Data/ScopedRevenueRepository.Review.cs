@@ -17,7 +17,7 @@ public sealed record BillingReviewBody(
     string? Kind, string? ServiceId, string? Reference, string? Note = null,
     string? EventId = null, string? CanonicalEventId = null, string? LineId = null,
     bool CredentialsVerified = false, bool DuplicateClear = false, bool TimingClear = false,
-    bool SignatureVerified = false,
+    bool SignatureVerified = false, string? Check = null, string? Result = null,
     string? ExternalId = null, decimal? Amount = null, DateTimeOffset? OccurredAt = null,
     string? Disposition = null);
 
@@ -174,7 +174,10 @@ public sealed partial class ScopedRevenueRepository
         var kinds = new List<string>();
         if (line.State is RevenueState.Calculated or RevenueState.Held or RevenueState.Validated &&
             !line.Calculation.OnHold && line.Calculation.Units > 0)
+        {
+            kinds.Add("release_check");
             kinds.Add("eligibility");
+        }
         if (line.State == RevenueState.Released) kinds.Add("submission");
         if (line.Submission is not null)
         {
@@ -267,6 +270,8 @@ public sealed partial class ScopedRevenueRepository
                     calculationHolds = line.Calculation.Holds,
                     trace = line.Calculation.Trace,
                     corrections = corrections.Select(c => new { c.Previous, c.Corrected }),
+                    checks = CurrentChecks(evidence[line.Binding.Service.Id], line)
+                        .Select(c => new { kind = c.Key, result = Text(c.Value.Payload, "result"), at = c.Value.CreatedAt }),
                     decisions = worked ? [] : LineDecisions(line, corrections.Length != 0,
                         lines.Any(l => l.PreviousLineId == line.Id)),
                     recordedByYou = worked,
@@ -460,7 +465,8 @@ public sealed partial class ScopedRevenueRepository
         switch (body.Kind)
         {
             case "eligibility":
-                if (!body.CredentialsVerified || !body.DuplicateClear || !body.TimingClear)
+                // Credentials are one of the separate release checks now.
+                if (!body.DuplicateClear || !body.TimingClear)
                     throw new ArgumentException("Every eligibility check is required.");
                 return Entry(new
                 {
@@ -468,7 +474,21 @@ public sealed partial class ScopedRevenueRepository
                     authorizationVersion = line.Authorization.Version,
                     eventIds = line.Calculation.Trace.Where(t => t.Disposition == "counted")
                         .Select(t => t.EventId).ToArray(),
-                    approved = true, credentialsVerified = true, duplicateClear = true, timingClear = true
+                    approved = true, duplicateClear = true, timingClear = true
+                });
+
+            case "release_check":
+                // A failed check says what is wrong, so that it can be fixed.
+                if (!ReleaseCheckKinds.Contains(body.Check) || body.Result is not ("passed" or "failed") ||
+                    (body.Result == "failed" && note is null))
+                    throw new ArgumentException("A check, its result and a reason for a failure are required.");
+                return Entry(new
+                {
+                    lineId = line.Id, day = line.Calculation.LocalDay,
+                    authorizationVersion = line.Authorization.Version,
+                    eventIds = line.Calculation.Trace.Where(t => t.Disposition == "counted")
+                        .Select(t => t.EventId).ToArray(),
+                    check = body.Check, result = body.Result
                 });
 
             case "submission":

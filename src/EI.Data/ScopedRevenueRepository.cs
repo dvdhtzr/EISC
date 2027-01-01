@@ -1134,8 +1134,56 @@ public sealed partial class ScopedRevenueRepository
             duplicates,
             timing,
             s.Now,
-            await AuthorityHolds(s, line));
+            await AuthorityHolds(s, line),
+            [.. CheckHolds(CurrentChecks(evidence, line)), .. await FilingHolds(s, line)]);
     }
+
+    /// <summary>The checks a supervisor records before a line is released.</summary>
+    internal static readonly string[] ReleaseCheckKinds = ["credentials", "order", "signatures", "notes"];
+
+    // The newest check of each kind that still fits the line: the same counted
+    // activities and authorization, recorded after the calculation.
+    private static Dictionary<string, Evidence> CurrentChecks(IEnumerable<Evidence> evidence, RevenueLine line)
+    {
+        var counted = line.Calculation.Trace
+            .Where(t => t.Disposition == "counted")
+            .Select(t => t.EventId)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        return evidence
+            .Where(e => e.Kind == "release_check" &&
+                Text(e.Payload, "lineId") == line.Id &&
+                e.Payload.GetProperty("authorizationVersion").GetInt32() == line.Authorization.Version &&
+                e.CreatedAt >= line.Calculation.KnownAsOf &&
+                e.Payload.GetProperty("eventIds").EnumerateArray()
+                    .Select(x => x.GetString()!)
+                    .Order(StringComparer.Ordinal)
+                    .SequenceEqual(counted))
+            .GroupBy(e => Text(e.Payload, "check"), StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.MaxBy(e => (e.CreatedAt, e.Id))!, StringComparer.Ordinal);
+    }
+
+    // A missing check waits for a supervisor. A failed one names what must be fixed.
+    private static string[] CheckHolds(Dictionary<string, Evidence> checks) =>
+        ReleaseCheckKinds
+            .Select(kind => !checks.TryGetValue(kind, out var check) ? $"{kind}_check_required"
+                : Text(check.Payload, "result") == "passed" ? null : $"{kind}_check_failed")
+            .OfType<string>()
+            .ToArray();
+
+    private static async Task<JsonElement> Filing(Session s, RevenueLine line)
+    {
+        var json = (string)(await s.Scalar(
+            "SELECT eisc_billing_line_filing(@line)::text", ("line", line.Id)))!;
+        return JsonDocument.Parse(json).RootElement.Clone();
+    }
+
+    private static async Task<string[]> FilingHolds(Session s, RevenueLine line) =>
+        (await Filing(s, line)).GetProperty("holds")
+            .EnumerateArray()
+            .Select(h => h.GetString()!)
+            .ToArray();
 
     // The activities that count, or would count once confirmed, name the people
     // who did the work. Excluded work and verified duplicates do not.

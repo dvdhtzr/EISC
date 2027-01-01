@@ -140,6 +140,8 @@ public sealed partial class ScopedRevenueRepository
                     includesLastChange=Time(r,1)>=history[0].at },
                 ("case",binding.CaseId))).SingleOrDefault();
 
+            var current = CurrentChecks(evidence,line);
+
             s.Audit("billing_workspace_read",line.Id,
                 Hash(new { lineId,line.Revision }));
 
@@ -171,7 +173,14 @@ public sealed partial class ScopedRevenueRepository
                 trace=calculation.Trace,
                 sourceEntries,
                 calculationHolds=calculation.Holds,
-                authority=await Authority(s,line)
+                authority=await Authority(s,line),
+                checks=ReleaseCheckKinds.Select(kind => current.TryGetValue(kind,out var check)
+                    ? (object)new { kind,result=Text(check.Payload,"result"),
+                        reference=references.GetValueOrDefault(check.Id)?.Reference,
+                        note=references.GetValueOrDefault(check.Id)?.Note,
+                        reviewerId=references.GetValueOrDefault(check.Id)?.reviewerId,at=check.CreatedAt }
+                    : new { kind,result=(string?)null }),
+                filing=await Filing(s,line)
             };
         },ct);
 

@@ -263,6 +263,24 @@ public sealed partial class M3RevenueScenarios
     }
 
     [Fact]
+    public void Separate_checks_replace_the_credential_answer_and_name_each_gap()
+    {
+        var line = NewLine();
+        var review = Review(line) with
+        {
+            CredentialsVerified = false,
+            CheckHolds = ["order_check_failed", "notes_check_required", "filing_limit_passed"]
+        };
+
+        var held = line.Validate(review);
+
+        Assert.Equal(RevenueState.Held, held.State);
+        Assert.Equal(["order_check_failed", "notes_check_required", "filing_limit_passed"], held.HoldReasons);
+        Assert.Equal(RevenueState.Validated, line.Validate(review with { CheckHolds = [] }).State);
+        Assert.Contains("credential_gap", line.Validate(review with { CheckHolds = null }).HoldReasons);
+    }
+
+    [Fact]
     public void Wrong_authorization_version_holds()
     {
         var line = NewLine();

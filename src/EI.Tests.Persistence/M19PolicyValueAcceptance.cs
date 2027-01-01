@@ -180,7 +180,14 @@ internal static partial class Program
             billing.ExecuteStableAsync(biller, new(CaseId, service, line, operation, revision,
                 Guid.NewGuid().ToString("N"), EvidenceId: evidence));
         BillingReviewBody Eligible(string line) => new("eligibility", service, "Synthetic claim file", LineId: line,
-            CredentialsVerified: true, DuplicateClear: true, TimingClear: true);
+            DuplicateClear: true, TimingClear: true);
+        // The four separate checks that release needs.
+        async Task Checked(string line)
+        {
+            foreach (var check in new[] { "credentials", "order", "signatures", "notes" })
+                await Evidence(new("release_check", service, "Synthetic check file", LineId: line, Check: check,
+                    Result: "passed"), 1);
+        }
 
         async Task Change(string activity, string rule, string from, string value)
         {
@@ -213,6 +220,7 @@ internal static partial class Program
         // Both days can still be released, each with the rate of its day.
         foreach (var (line, amount) in new[] { (older.Line.LineId, 19.09m), (newer.Line.LineId, 21.50m) })
         {
+            await Checked(line);
             await Act(line, "validate", 1, await Evidence(Eligible(line), 1));
             var released = await Act(line, "release", 2, await Evidence(Eligible(line), 2));
             Check(released.Line.State == "Released" && released.Line.Amount == amount,
@@ -230,6 +238,7 @@ internal static partial class Program
         await Evidence(new("activity", service, "Synthetic call log", EventId: "M19-CALL-3"), 0);
         var held = await Calculate(5);
         await Change(rate, ruleId, "2026-11-05", """{"currency":"USD","amountPerUnit":22.00}""");
+        await Checked(held.Line.LineId);
         var refused = await Act(held.Line.LineId, "validate", 1, await Evidence(Eligible(held.Line.LineId), 1));
         Check(refused.Line.State != "Validated" && refused.Line.Amount == 21.50m,
             $"A line at a replaced rate went forward: {refused.Line}");

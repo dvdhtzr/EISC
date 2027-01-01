@@ -35,6 +35,7 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("service_coordination_billing", Billing)]
     [InlineData("transition", Transition)]
     [InlineData("papone_external_signing", """{"approved":true,"system":"Synthetic signing"}""")]
+    [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30}""")]
     [InlineData("papone_external_signing", """{"approved":false,"system":"Synthetic signing"}""")]
     public void A_complete_value_keeps_the_shape_that_EISC_reads(string activity, string json)
     {
@@ -58,6 +59,9 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("initial_contact", "[]")]
     [InlineData("initial_contact", "null")]
     [InlineData("referral_day_45", """{"calendar_days":44,"anchor_is_day_one":true}""")]
+    [InlineData("claim_filing_limit", """{"calendar_days":90}""")]
+    [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":0}""")]
+    [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30,"anchor_is_day_one":false}""")]
     [InlineData("referral_day_45", """{"calendar_days":45,"anchor_is_day_one":false}""")]
     [InlineData("service_coordination_rate", """{"currency":"EUR","amountPerUnit":19.09}""")]
     [InlineData("service_coordination_rate", """{"currency":"USD","amountPerUnit":19.095}""")]

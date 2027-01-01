@@ -45,7 +45,10 @@ public sealed record RevenueEligibility(
     DateTimeOffset KnownAt,
     // What is missing before anyone may bill the day: the billing entity, its
     // agreement and enrollment, the payer route or the people who did the work.
-    IReadOnlyList<string>? AuthorityHolds = null);
+    IReadOnlyList<string>? AuthorityHolds = null,
+    // The separate release checks and the filing clock. When given, the checks
+    // replace the single credential answer of the eligibility approval.
+    IReadOnlyList<string>? CheckHolds = null);
 
 public sealed record RevenueSubmissionRequest(
     RevenueScope Scope,
@@ -547,7 +550,7 @@ public sealed partial record RevenueLine
             string.IsNullOrWhiteSpace(review.EvidenceId))
             reasons.Add("eligibility_evidence_missing");
 
-        if (!review.CredentialsVerified)
+        if (review.CheckHolds is null && !review.CredentialsVerified)
             reasons.Add("credential_gap");
 
         if (!review.DuplicateClear)
@@ -557,6 +560,7 @@ public sealed partial record RevenueLine
             reasons.Add("timing_conflict");
 
         reasons.AddRange(review.AuthorityHolds ?? []);
+        reasons.AddRange(review.CheckHolds ?? []);
 
         var current = review.Authorization;
         var service = Binding.Service;
