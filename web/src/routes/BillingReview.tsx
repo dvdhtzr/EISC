@@ -8,6 +8,8 @@ import type { RevenueLine } from '../billing';
 import { rejectionMessage } from '../rejections';
 import { checkKinds } from '../releaseChecks';
 import type { CheckKind } from '../releaseChecks';
+import { outcomeLabels } from '../payerOutcomes';
+import type { OutcomeView } from '../payerOutcomes';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
 interface Activity {
@@ -16,13 +18,15 @@ interface Activity {
   sourceBlobId: string | null; confirmedFor: string[]; duplicateOf: string | null;
   matches: string[]; serviceIds: string[]; recordedByYou: boolean;
 }
-type Decision = 'release_check' | 'eligibility' | 'submission' | 'payment' | 'reversal' | 'correction' | 'adjustment';
+type Decision = 'release_check' | 'eligibility' | 'submission' | 'payment' | 'reversal' | 'correction' | 'adjustment'
+  | 'route_review';
 interface ReviewLine {
   line: RevenueLine; reversedAmount: number; difference: number | null; dispositions: string[];
   calculationHolds: { eventId: string; reason: string }[];
   trace: { eventId: string; disposition: string; countedMinutes: number }[];
   corrections: { previous: string; corrected: string }[];
   checks: { kind: CheckKind; result: 'passed' | 'failed'; at: string }[];
+  outcomes: OutcomeView | null;
   decisions: Decision[]; recordedByYou: boolean; waitingForBilling: { id: string; kind: string }[];
 }
 interface Review {
@@ -35,7 +39,8 @@ type Body = Record<string, unknown>;
 
 const actions: Record<Decision, string> = {
   release_check: 'Record a check', eligibility: 'Approve eligibility', submission: 'Approve submission', payment: 'Confirm remittance',
-  reversal: 'Confirm reversal', correction: 'Confirm signed correction', adjustment: 'Decide on the difference'
+  reversal: 'Confirm reversal', correction: 'Confirm signed correction', adjustment: 'Decide on the difference',
+  route_review: 'Review the route'
 };
 const words = (value: string) => value.replaceAll('_', ' ');
 
@@ -169,7 +174,9 @@ function LineRows({ item, currency, busy, open, onOpen, onSave }: {
       <td data-label="State">{stateLabel(line.state)}
         {[...item.calculationHolds.map(h => words(h.reason)), ...line.holdReasons.map(words)]
           .filter((v, i, all) => all.indexOf(v) === i).map(v => <small key={v}>{v}</small>)}
-        {item.checks.map(c => <small key={c.kind}>{checkKinds[c.kind]}: {c.result}</small>)}</td>
+        {item.checks.map(c => <small key={c.kind}>{checkKinds[c.kind]}: {c.result}</small>)}
+        {item.outcomes?.outcomes.map(o => <small key={o.id}>Payer: {outcomeLabels[o.outcome].toLowerCase()}
+          {o.reasons.map(r => ` ${r.code}`).join('')}</small>)}</td>
       <td data-label="Counted">{line.countedMinutes} min<small>{line.units ?? '-'} units</small></td>
       <td data-label="Calculated">{money(line.amount, currency)}</td>
       <td data-label="Submitted">{money(line.submittedAmount, currency)}</td>
@@ -205,14 +212,16 @@ function DecisionForm({ kind, item, currency, busy, onSave }: {
   const [result, setResult] = useState<'passed' | 'failed' | ''>('');
   const [problem, setProblem] = useState('');
   const { line } = item;
-  const noteRequired = kind === 'reversal' || kind === 'adjustment' || (kind === 'release_check' && result === 'failed');
+  const noteRequired = kind === 'reversal' || kind === 'adjustment' || kind === 'route_review' ||
+    (kind === 'release_check' && result === 'failed');
 
   const statements: Partial<Record<Decision, [string, string][]>> = {
     eligibility: [
       ['duplicateClear', 'The same work is not billed anywhere else.'],
       ['timingClear', 'The recorded times do not conflict with other work.']],
     submission: [['approve', `I approve submitting ${line.units} units for ${money(line.amount, currency)}.`]],
-    correction: [['signatureVerified', 'The signature on the correction is verified, and the author was allowed to sign it.']]
+    correction: [['signatureVerified', 'The signature on the correction is verified, and the author was allowed to sign it.']],
+    route_review: [['escrow', 'The Medicaid denial moves this day to municipal escrow.']]
   };
 
   function submit(event: FormEvent) {

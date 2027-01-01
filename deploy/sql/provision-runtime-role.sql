@@ -607,6 +607,10 @@ GRANT EXECUTE ON FUNCTION eisc_billing_authority_list(text),eisc_billing_authori
 REVOKE ALL ON billing_filing_relief FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_billing_line_filing(text),eisc_billing_filing_relief_record(text,jsonb) TO eisc_runtime;
 
+-- M25 part 3: payer outcomes. Route reviews are billing review evidence.
+REVOKE ALL ON billing_payer_outcome FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_billing_line_outcomes(text),eisc_billing_payer_outcome_record(text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

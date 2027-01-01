@@ -37,7 +37,8 @@ function operations(data: BillingDetail): BillingOperation[] {
   }
   if (!data.line.submissionId) return [];
   const after: BillingOperation[] = ['post_payment', 'reverse', 'correct'];
-  if (data.transfers.at(-1)?.status !== 'Received') after.unshift('transfer');
+  // A received delivery is repeated only after the correction of the payer's rejection or denial.
+  if (data.transfers.at(-1)?.status !== 'Received' || data.outcomes.resend === 'corrected') after.unshift('transfer');
   if (state === 'RemittanceRecorded' || (state === 'ReconciliationReview' && data.difference === 0))
     after.unshift('reconcile');
   if (state === 'ReconciliationReview') after.unshift('close');
@@ -71,7 +72,8 @@ export default function BillingActions({ data, csrf, ready, onRefresh,
   const evidenceOk = evidence.some(e => e.id === evidenceId);
   const approvalOk = approvals.some(e => e.id === approvalId);
   const last = data.transfers.at(-1);
-  const sending = selected === 'transfer' && (!last || last.status === 'Rejected');
+  const sending = selected === 'transfer' &&
+    (!last || last.status === 'Rejected' || data.outcomes.resend === 'corrected');
   const disabled = !ready || mutation.busy || !!mutation.pending;
   const incomplete =
     (kind !== undefined && selected !== 'validate' && !evidenceOk) ||
@@ -126,7 +128,7 @@ export default function BillingActions({ data, csrf, ready, onRefresh,
         <label>Outcome of delivery {last!.attemptId}
           <select value={outcome} onChange={e => setOutcome(e.target.value)}>
             <option value="received">The payer received it</option>
-            <option value="rejected">The payer did not accept it</option>
+            <option value="rejected">The payer did not receive it</option>
             {last!.status === 'Sent' && <option value="uncertain">Not certain whether it arrived</option>}
           </select></label>
         <label>{outcome === 'received' ? 'Receipt reference' : 'Reason'}

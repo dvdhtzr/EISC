@@ -169,7 +169,11 @@ public sealed partial class ScopedRevenueRepository
             .Select(e => (e.PrevEventId!, e.Id)).ToArray();
     }
 
-    private static string[] LineDecisions(RevenueLine line, bool corrected, bool succeeded)
+    private static bool RouteReviewable(JsonElement? outcomes) =>
+        outcomes is { } o && o.GetProperty("routeReviewable").GetBoolean();
+
+    private static string[] LineDecisions(RevenueLine line, bool corrected, bool succeeded,
+        bool routeReviewable = false)
     {
         var kinds = new List<string>();
         if (line.State is RevenueState.Calculated or RevenueState.Held or RevenueState.Validated &&
@@ -184,6 +188,8 @@ public sealed partial class ScopedRevenueRepository
             kinds.Add("payment");
             if (line.NetPaidAmount > 0) kinds.Add("reversal");
             if (corrected && !succeeded) kinds.Add("correction");
+            // A Medicaid denial moves the day to municipal escrow only through this review.
+            if (routeReviewable) kinds.Add("route_review");
         }
         if (line.State is RevenueState.ReconciliationReview or RevenueState.CorrectionReview)
             kinds.Add("adjustment");
@@ -262,6 +268,7 @@ public sealed partial class ScopedRevenueRepository
             {
                 var worked = await WorkedOn(s, line.Id);
                 var corrections = Corrections(line, events);
+                var outcomes = line.Submission is null ? (JsonElement?)null : await Outcomes(s, line);
                 reviewed.Add(new
                 {
                     line = View(line), reversedAmount = line.ReversedAmount,
@@ -272,8 +279,9 @@ public sealed partial class ScopedRevenueRepository
                     corrections = corrections.Select(c => new { c.Previous, c.Corrected }),
                     checks = CurrentChecks(evidence[line.Binding.Service.Id], line)
                         .Select(c => new { kind = c.Key, result = Text(c.Value.Payload, "result"), at = c.Value.CreatedAt }),
+                    outcomes,
                     decisions = worked ? [] : LineDecisions(line, corrections.Length != 0,
-                        lines.Any(l => l.PreviousLineId == line.Id)),
+                        lines.Any(l => l.PreviousLineId == line.Id), RouteReviewable(outcomes)),
                     recordedByYou = worked,
                     waitingForBilling = evidence[line.Binding.Service.Id].Where(e => IsOpen(e, line, used))
                         .Select(e => new { e.Id, e.Kind }).ToArray()
@@ -425,7 +433,8 @@ public sealed partial class ScopedRevenueRepository
 
         var events = body.Kind == "correction" ? await CurrentEvents(s, command.CaseId) : [];
         var corrections = Corrections(line, events);
-        if (!LineDecisions(line, corrections.Length != 0, false).Contains(body.Kind))
+        var outcomes = line.Submission is null ? (JsonElement?)null : await Outcomes(s, line);
+        if (!LineDecisions(line, corrections.Length != 0, false, RouteReviewable(outcomes)).Contains(body.Kind))
             throw new OperationConflictException("billing_line_changed",
                 "The billing line does not need this decision.");
 
@@ -518,6 +527,16 @@ public sealed partial class ScopedRevenueRepository
                     reversalId = await Unused("reversalId", "reversal"), amount = taken,
                     reason = note ?? throw new ArgumentException("A reason is required."), verified = true
                 }, at: Occurred(line.Payments.Min(p => p.EffectiveAt)));
+
+            case "route_review":
+                // The review names the denial, and says why the day goes to municipal escrow.
+                return Entry(new
+                {
+                    lineId = line.Id, day = line.Calculation.LocalDay,
+                    outcomeId = outcomes!.Value.GetProperty("denialId").GetString(),
+                    fromRoute = "medicaid", route = "municipal_escrow",
+                    reason = note ?? throw new ArgumentException("A reason is required.")
+                });
 
             case "adjustment":
                 if (!RevenueLine.Dispositions.Contains(body.Disposition))

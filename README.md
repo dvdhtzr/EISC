@@ -96,6 +96,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - The closing reason, closure form and official exit: [`docs/M24_CLOSING_FACTS.md`](docs/M24_CLOSING_FACTS.md).
 - Who can bill, and the payer route of each billing line: [`docs/M25_BILLING_AUTHORITY.md`](docs/M25_BILLING_AUTHORITY.md).
 - Four release checks, the filing limit and relief: [`docs/M25_RELEASE_CHECKS.md`](docs/M25_RELEASE_CHECKS.md).
+- The payer's decisions, corrections and route reviews: [`docs/M25_PAYER_OUTCOMES.md`](docs/M25_PAYER_OUTCOMES.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
