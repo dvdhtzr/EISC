@@ -12,8 +12,19 @@ public sealed record TransitionNoticeGiven(string? Id, DateOnly? GivenOn, string
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TransitionObjection(string? Id, DateOnly? ReceivedOn, string? SignedBy, string? Note);
 
+/// <summary>One step from the conference to the preschool start, as the district's papers or a caller give it.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TransitionStep(string? Id, string? Kind, DateOnly? OccurredOn, string? Source, string? Note, bool? Eligible,
+    string? Choice, bool? AssessmentsDone, string? Missing, bool? ParentJoined, string? Place);
+
 public sealed partial class ScopedEventRepository
 {
+    public Task<string> RecordTransitionStepAsync(RepositoryIdentity identity, string caseId, TransitionStep step, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(step, PlanChangeJson);
+        return DocumentAsync(identity, $"SELECT eisc_transition_step({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct);
+    }
+
     public Task<string> ReadTransitionAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
         DocumentAsync(identity, $"SELECT eisc_transition_read({identity.ActorId},{caseId})::text AS \"Value\"", ct);
 

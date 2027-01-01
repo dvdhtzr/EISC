@@ -91,6 +91,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Plan reviews, progress reports and the follow-up of a withdrawn consent: [`docs/M23_FOLLOW_UP.md`](docs/M23_FOLLOW_UP.md).
 - Start-status forms, provider leave, missed and make-up visits: [`docs/M23_SERVICE_VISITS.md`](docs/M23_SERVICE_VISITS.md).
 - The notice to the parent and the 30 days for a written objection: [`docs/M24_TRANSITION_NOTICE.md`](docs/M24_TRANSITION_NOTICE.md).
+- Each step from the transition conference to the preschool start: [`docs/M24_TRANSITION_STEPS.md`](docs/M24_TRANSITION_STEPS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

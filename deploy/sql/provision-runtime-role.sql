@@ -592,6 +592,8 @@ GRANT EXECUTE ON FUNCTION eisc_service_visits_read(text,text),eisc_service_visit
 REVOKE ALL ON transition_notice,transition_objection FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_transition_read(text,text),eisc_transition_notice(text,text,jsonb),eisc_transition_objection(text,text,jsonb),
     eisc_transition_notification_gate(text) TO eisc_runtime;
+REVOKE ALL ON transition_step FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_transition_step(text,text,jsonb) TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any

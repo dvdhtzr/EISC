@@ -4,9 +4,9 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
-import { noticeMethods } from '../transition';
-import type { Transition as Data } from '../transition';
-import { NoticeForm, ObjectionForm } from '../TransitionForms';
+import { familyChoices, noticeMethods, stepKinds } from '../transition';
+import type { Transition as Data, TransitionStep } from '../transition';
+import { NoticeForm, ObjectionForm, StepForm } from '../TransitionForms';
 import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -29,6 +29,15 @@ function notificationText(data: Data): ReactNode {
     case 'objection_period_running': return <><strong>The 30 days for a written objection are running.</strong> The district can be notified from {allowedFrom}, unless the family objects in writing.</>;
     default: return <><strong>The 30 days have passed with no objection.</strong> The district can be notified on the closing page.</>;
   }
+}
+
+function stepText(step: TransitionStep): string {
+  const detail = step.kind === 'committee_decision' ? (step.eligible ? ' Eligible.' : ' Not eligible.')
+    : step.kind === 'family_choice' && step.choice ? ` ${familyChoices[step.choice]}.`
+    : step.kind === 'placement' ? ` ${step.place}.`
+    : step.kind === 'evaluation_update' ? ` Assessments ${step.assessmentsDone ? 'finished' : 'not finished'}.${step.missing ? ` Still missing: ${step.missing}.` : ''} The parent ${step.parentJoined ? 'took part' : 'did not take part'}.`
+    : '';
+  return `${step.occurredOn}: ${stepKinds[step.kind]}.${detail} ${step.note} (${step.source}).`;
 }
 
 function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: string }) {
@@ -66,7 +75,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link>
       {session.roles.includes('coordinator') && <> / <Link to={`${pages}/coordinator`}>Case</Link></>} / Transition to preschool</p>
     <PageHeading eyebrow={data.caseId} title={`Transition to preschool of ${data.childName}`}
-      description="The notice to the parent, any written objection, and when the school district (CPSE) may be notified." />
+      description="The notice to the parent, any written objection, when the school district (CPSE) may be notified, and each step to the preschool start." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
     {!data.isOpen && <p className="muted">This case is closed. Its records can be read and not added.</p>}
@@ -87,6 +96,22 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       {data.records && open === 'objection' && <ObjectionForm earliest={data.referralDate} today={data.today} busy={busy}
         onSubmit={content => save('/objections', content, id => ({ id, ...content }), 'The objection was recorded. The district will not be notified.')} />}
       <p><Link to={`${pages}/closing`}>Closing this case</Link> records the district notification itself.</p>
+    </section>
+
+    <section className="panel" aria-labelledby="steps-heading">
+      <h2 id="steps-heading">From the conference to the preschool start</h2>
+      <ul data-transition-summary>
+        <li>{data.summary.conferenceHeld ? 'Conference held.' : data.summary.conferenceInvited ? 'Conference invited, not yet held.' : 'No conference yet.'}</li>
+        <li>{data.summary.referralSigned ? 'The parent signed the preschool referral.'
+          : data.summary.referralDeclined ? 'The parent declined the preschool referral. EI services go on.' : 'No preschool referral yet.'}</li>
+        <li>{data.summary.decision ? `Committee decision on ${data.summary.decision.on}: ${data.summary.decision.eligible ? 'eligible' : 'not eligible'}.`
+          : 'No committee decision recorded.'}</li>
+        <li>{data.summary.preschoolStartOn ? `Preschool services started on ${data.summary.preschoolStartOn}.` : 'Preschool services have not started.'}</li>
+      </ul>
+      {data.steps.length > 0 && <ol>{data.steps.map(step => <li key={step.id} data-transition-step={step.kind}>{stepText(step)}</li>)}</ol>}
+      {data.records && <div className="action-row">{button('step', 'Record a transition step')}</div>}
+      {data.records && open === 'step' && <StepForm earliest={data.referralDate} today={data.today} busy={busy}
+        onSubmit={content => save('/steps', content, id => ({ id, ...content }), 'The step was recorded.')} />}
     </section>
   </>;
 }

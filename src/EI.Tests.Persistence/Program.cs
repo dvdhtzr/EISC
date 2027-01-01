@@ -187,6 +187,7 @@ internal static partial class Program
             await VerifyM23SupplementalAsync(admin, password);
             await VerifyM23ServiceVisitsAsync(admin, password);
             await VerifyM24TransitionNoticeAsync(admin, password);
+            await VerifyM24TransitionStepsAsync(admin, password);
             await VerifyM15InstallationAsync(admin, password);
             Console.WriteLine("M6D_DETERMINISTIC_POLICY_MATRIX_PASS");
             return;
@@ -268,6 +269,12 @@ internal static partial class Program
         if (args.SequenceEqual(new[] { "--transition-notice-only" }))
         {
             await VerifyM24TransitionNoticeAsync(admin, password);
+            return;
+        }
+
+        if (args.SequenceEqual(new[] { "--transition-steps-only" }))
+        {
+            await VerifyM24TransitionStepsAsync(admin, password);
             return;
         }
 
@@ -535,6 +542,7 @@ internal static partial class Program
         await VerifyM23SupplementalAsync(admin, password);
         await VerifyM23ServiceVisitsAsync(admin, password);
         await VerifyM24TransitionNoticeAsync(admin, password);
+        await VerifyM24TransitionStepsAsync(admin, password);
         await VerifyM15InstallationAsync(admin, password);
 
         Check(await True(admin,

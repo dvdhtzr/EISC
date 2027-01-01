@@ -12,7 +12,39 @@ export interface Transition {
   notification: { status: NotificationStatus; allowedFrom: string | null; notifiedAt: string | null };
   notices: { id: string; givenOn: string; method: NoticeMethod; note: string | null }[];
   objections: { id: string; receivedOn: string; signedBy: string; note: string }[];
+  steps: TransitionStep[];
+  summary: { conferenceInvited: boolean; conferenceHeld: boolean; referralSigned: boolean; referralDeclined: boolean;
+    decision: { eligible: boolean; on: string } | null; preschoolStartOn: string | null };
 }
+
+export type StepKind = 'conference_invited' | 'conference_held' | 'referral_signed' | 'referral_declined' | 'district_response'
+  | 'evaluation_update' | 'committee_decision' | 'iep' | 'family_choice' | 'placement' | 'preschool_start';
+export type FamilyChoice = 'preschool' | 'stay_in_ei' | 'other_supports';
+
+export interface TransitionStep {
+  id: string; kind: StepKind; occurredOn: string; source: string; note: string; eligible: boolean | null; choice: FamilyChoice | null;
+  assessmentsDone: boolean | null; missing: string | null; parentJoined: boolean | null; place: string | null;
+}
+
+export const stepKinds: Record<StepKind, string> = {
+  conference_invited: 'Conference invitation sent',
+  conference_held: 'Conference held',
+  referral_signed: 'Parent signed the preschool referral',
+  referral_declined: 'Parent declined the preschool referral',
+  district_response: 'District response',
+  evaluation_update: 'Preschool evaluation update',
+  committee_decision: 'Committee (CPSE) decision',
+  iep: 'IEP written',
+  family_choice: 'Family choice',
+  placement: 'Placement',
+  preschool_start: 'Preschool services started'
+};
+
+export const familyChoices: Record<FamilyChoice, string> = {
+  preschool: 'Preschool special education',
+  stay_in_ei: 'Stay in EI where allowed',
+  other_supports: 'Other community supports'
+};
 
 export const noticeMethods: Record<NoticeMethod, string> = {
   in_person: 'Given in person',
