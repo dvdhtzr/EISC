@@ -611,6 +611,17 @@ async function signedIn(run) {
       await admin.accessible(`${kind} form`);
       await admin.button('Cancel').click();
     }
+    // Rates for evaluations and visits, and the modifier, which starts at 4% and never covers coordination.
+    for (const kind of ['Evaluation rates', 'Visit rates', 'Rate modifier by ZIP code']) {
+      await page.getByRole('button', { name: `Propose a value for ${kind}` }).click();
+      await admin.accessible(`${kind} form`);
+      if (kind === 'Rate modifier by ZIP code') {
+        assert.equal(await page.getByLabel('Percent added').inputValue(), '4');
+        assert.equal(await page.getByRole('checkbox', { name: 'Service coordination' }).count(), 0);
+        assert.equal(await page.getByRole('checkbox', { name: 'Telehealth' }).count(), 0);
+      }
+      await admin.button('Cancel').click();
+    }
     await page.getByRole('button', { name: 'Propose a change to Service coordination rate' }).click();
     await page.getByLabel('Dollars for each unit').fill('21.50');
     await page.getByLabel('Source document').fill('Synthetic rate letter');

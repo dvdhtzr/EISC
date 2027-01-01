@@ -78,6 +78,9 @@ public static class PolicyValueRules
                 "service_coordination_rate" => Write<BillingRateTerms>(value, Camel, x =>
                     x.Currency == "USD" && x.AmountPerUnit is >= 0 and <= 100_000 &&
                     decimal.Round(x.AmountPerUnit, 2) == x.AmountPerUnit),
+                "evaluation_rate" => Write<EvaluationRateTerms>(value, Camel, ClaimRateRules.IsValid),
+                "direct_service_rate" => Write<DirectServiceRateTerms>(value, Camel, ClaimRateRules.IsValid),
+                "rate_modifier" => Write<RateModifierTerms>(value, Camel, ClaimRateRules.IsValid),
                 "claim_filing_limit" => Write<FilingLimit>(value, Snake, x =>
                     x.CalendarDays is > 0 and <= 3660 && x.ReliefDays is > 0 and <= 3660),
                 "papone_external_signing" => Write<Signing>(value, Snake, x =>

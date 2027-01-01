@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Panel } from './WorkspaceComponents';
-import { activityTitle, basisLabels, channelLabels, describe, kindLabels, newBirths, newUnits,
-  startingValues, toDraft, toValue } from './policyValues';
-import type { Activity, Basis, BirthBand, Draft, Rule, UnitBand } from './policyValues';
+import { activityTitle, basisLabels, channelLabels, describe, disciplineLabels, kindLabels, modeLabels,
+  modifierActivityLabels, modifierModeLabels, newBirths, newUnits, newVisitRate, startingValues, toDraft, toValue }
+  from './policyValues';
+import type { Activity, Basis, BirthBand, Draft, Rule, UnitBand, VisitRate } from './policyValues';
 
 export interface ProposalFields {
   activity: Activity;
@@ -135,6 +136,43 @@ function ValueFields({ activity, draft, change, fixedSystem }: {
       return number('policy-amount', 'Dollars for each unit', draft.amount, amount => change({ amount }),
         { step: 0.01, max: 100000 });
 
+    case 'evaluation_rate':
+      return <div className="form-columns">
+        {number('policy-core-amount', 'Dollars for a core evaluation', draft.coreAmount,
+          coreAmount => change({ coreAmount }), { step: 0.01, min: 0.01, max: 100000 })}
+        {number('policy-supplemental-amount', 'Dollars for a supplemental evaluation', draft.supplementalAmount,
+          supplementalAmount => change({ supplementalAmount }), { step: 0.01, min: 0.01, max: 100000 })}
+      </div>;
+
+    case 'direct_service_rate':
+      return <Rows label="Visit rate" rows={draft.visits} create={newVisitRate} onChange={visits => change({ visits })}
+        fields={(rate: VisitRate, index, set) => <>
+          <Select id={`policy-discipline-${index}`} label="Service" labels={disciplineLabels} value={rate.discipline}
+            onChange={discipline => set({ ...rate, discipline })} />
+          <Select id={`policy-mode-${index}`} label="Delivered" labels={modeLabels} value={rate.mode}
+            onChange={mode => set({ ...rate, mode })} />
+          {number(`policy-visit-amount-${index}`, 'Dollars for each visit', rate.amount,
+            amount => set({ ...rate, amount }), { step: 0.01, min: 0.01, max: 100000 })}
+          <Check label="Needs a caregiver log" checked={rate.caregiverLog}
+            onChange={caregiverLog => set({ ...rate, caregiverLog })} />
+        </>} />;
+
+    case 'rate_modifier':
+      return <>
+        <div className="form-columns">
+          {number('policy-percent', 'Percent added', draft.percent, percent => change({ percent }),
+            { step: 0.01, min: 0.01, max: 25 })}
+          <div><label htmlFor="policy-zip-codes">Residential ZIP codes, separated by commas</label>
+            <input id="policy-zip-codes" required maxLength={4000} value={draft.zipCodes} autoComplete="off"
+              pattern="\s*\d{5}(\s*[,\s]\s*\d{5})*\s*"
+              onChange={event => change({ zipCodes: event.target.value })} /></div>
+        </div>
+        <Choices legend="Activities it applies to (never service coordination)" labels={modifierActivityLabels}
+          chosen={draft.modifierActivities} onChange={modifierActivities => change({ modifierActivities })} />
+        <Choices legend="Delivered in person (never telehealth)" labels={modifierModeLabels}
+          chosen={draft.modifierModes} onChange={modifierModes => change({ modifierModes })} />
+      </>;
+
     case 'papone_external_signing':
       return <>
         <label htmlFor="policy-system">Signing system, exactly as recorded with a signature</label>
@@ -158,6 +196,16 @@ function Check({ label, checked, onChange }: {
 }) {
   return <label className="confirm-line">
     <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} />{label}</label>;
+}
+
+function Select({ id, label, labels, value, onChange }: {
+  id: string; label: string; labels: Record<string, string>; value: string; onChange: (value: string) => void;
+}) {
+  return <div><label htmlFor={id}>{label}</label>
+    <select id={id} required value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">Choose</option>
+      {Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select></div>;
 }
 
 function Choices({ legend, labels, chosen, onChange }: {
