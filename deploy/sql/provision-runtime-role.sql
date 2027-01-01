@@ -603,6 +603,10 @@ REVOKE ALL ON billing_authority,billing_submission_authority FROM eisc_runtime,e
 GRANT EXECUTE ON FUNCTION eisc_billing_authority_list(text),eisc_billing_authority_record(text,jsonb),
     eisc_billing_line_authority(text,date,text[]),eisc_billing_submission_authority(text,text,integer,text[]) TO eisc_runtime;
 
+-- M25 part 2: the filing clock and relief. Release checks are billing review evidence.
+REVOKE ALL ON billing_filing_relief FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_billing_line_filing(text),eisc_billing_filing_relief_record(text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

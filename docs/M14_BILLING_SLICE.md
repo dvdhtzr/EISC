@@ -63,6 +63,8 @@ All billing steps and decisions use the existing submission recovery. A retry af
 lost answer returns the original result and changes nothing twice.
 
 Since M25, a line is also held when nobody may bill its day: see [who can bill](M25_BILLING_AUTHORITY.md).
+It also needs four separate release checks, and relief once its filing limit has passed: see
+[release checks](M25_RELEASE_CHECKS.md). The eligibility approval no longer covers credentials.
 
 ## Limits
 

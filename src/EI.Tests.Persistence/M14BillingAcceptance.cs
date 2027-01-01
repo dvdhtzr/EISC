@@ -288,14 +288,26 @@ internal static partial class Program
 
         // Eligibility needs every check and the current revision.
         object Eligible(bool timing) => new { kind = "eligibility", serviceId = service, lineId = line,
-            reference = "Synthetic claim file", credentialsVerified = true, duplicateClear = true, timingClear = timing };
-        Check((await Reviewed()).GetProperty("decisions").EnumerateArray().Single().GetString() == "eligibility",
-            "The review does not offer the right decision.");
+            reference = "Synthetic claim file", duplicateClear = true, timingClear = timing };
+        Check((await Reviewed()).GetProperty("decisions").EnumerateArray().Select(x => x.GetString())
+                .SequenceEqual(["release_check", "eligibility"]),
+            "The review does not offer the right decisions.");
         Check((await Decide("1", Eligible(false))).Status == HttpStatusCode.BadRequest, "An incomplete check was accepted.");
         CheckRefused(await Decide("2", Eligible(true)), "billing_line_changed", "An outdated decision was accepted.");
         var approved = await Decide("1", Eligible(true));
         Check(approved.Status == HttpStatusCode.OK, $"Eligibility was not recorded: {approved.Status} {approved.Body}");
         var evidenceId = approved.Body.GetProperty("evidence")[0].GetProperty("id").GetString();
+
+        // Release needs four separate checks. A failure needs its reason.
+        object Checked(string check, string result, string? note = null) => new { kind = "release_check",
+            serviceId = service, lineId = line, reference = "Synthetic credential file", note, check, result };
+        Check((await Decide("1", Checked("notes", "failed"))).Status == HttpStatusCode.BadRequest &&
+            (await Decide("1", Checked("payroll", "passed"))).Status == HttpStatusCode.BadRequest &&
+            (await Decide("1", Checked("notes", "unknown"))).Status == HttpStatusCode.BadRequest,
+            "An incomplete check was accepted.");
+        foreach (var check in new[] { "credentials", "order", "signatures", "notes" })
+            Check((await Decide("1", Checked(check, "passed"))).Status == HttpStatusCode.OK, $"The {check} check was refused.");
+        Check((await Reviewed()).GetProperty("checks").GetArrayLength() == 4, "The review does not show the checks.");
         var validated = await repository.ExecuteStableAsync(billing, new(SupervisedCase, service, line,
             "validate", 1, Guid.NewGuid().ToString("N"), EvidenceId: evidenceId));
         Check(validated.Line.State == "Validated" &&

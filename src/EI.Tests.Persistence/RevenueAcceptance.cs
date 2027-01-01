@@ -421,6 +421,14 @@ internal static partial class Program
                 timingClear = true
             });
 
+        // The four separate checks that release needs.
+        foreach (var check in new[] { "credentials", "order", "signatures", "notes" })
+            await RegisterRevenueEvidence(admin, store, $"M3-CHECK-{check}", "release_check", new
+            {
+                lineId = RevenueLineId, day, authorizationVersion = 1,
+                eventIds = new[] { "M3-E01", "M3-E02" }, check, result = "passed"
+            });
+
         var validated = await repository.ExecuteAsync(
             identity,
             RevenueNext(
@@ -913,6 +921,13 @@ internal static partial class Program
                 credentialsVerified = true,
                 duplicateClear = true,
                 timingClear = true
+            });
+
+        foreach (var check in new[] { "credentials", "order", "signatures", "notes" })
+            await RegisterRevenueEvidence(admin, store, $"M3-BALANCE-CHECK-{check}", "release_check", new
+            {
+                lineId = "M3-BALANCE-LINE", day = new DateOnly(2026, 10, 27), authorizationVersion = 1,
+                eventIds = new[] { "M3-BALANCE-E01" }, check, result = "passed"
             });
 
         var insufficient =

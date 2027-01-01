@@ -407,6 +407,16 @@ internal static partial class Program
                 timingClear=true
             });
 
+        // The four separate checks that release needs.
+        foreach (var check in new[] { "credentials","order","signatures","notes" })
+            await Q2BRegisterRevenueEvidence(
+                admin,store,$"{prefix}-CHECK-{check}","release_check",
+                new
+                {
+                    lineId=originalId,day,authorizationVersion=1,
+                    eventIds=new[] { $"{prefix}-E01",$"{prefix}-E02" },check,result="passed"
+                });
+
         var validated = await repository.ExecuteAsync(
             identity,
             Q2BRevenueNext(

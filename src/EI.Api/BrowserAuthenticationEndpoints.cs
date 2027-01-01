@@ -171,6 +171,7 @@ internal static class BrowserAuthenticationEndpoints
         PolicyValueEndpoints.Install(app,browserContexts,recovery);
 
         BillingAuthorityEndpoints.Install(app,browserContexts,recovery);
+        FilingReliefEndpoints.Install(app,browserContexts,recovery);
 
         DocumentEndpoints.Install(app,browserContexts,recovery,blobs);
 

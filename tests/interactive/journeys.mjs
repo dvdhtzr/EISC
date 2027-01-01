@@ -303,6 +303,58 @@ async function signedIn(run) {
     await evaluator.alert('Administrator access required.');
   });
 
+  await run.check('release checks: a failed check and its repeat, the filing limit, and relief saved once', async () => {
+    await supervisor.go('/queue');
+    await supervisor.page.getByRole('link', { name: 'Review billing of DEMO-001' }).click();
+    await supervisor.settled();
+    const row = supervisor.page.locator('tbody[data-line-id=DEMO-LINE-001]');
+    const check = async (result, reason) => {
+      await supervisor.button('Record a check', row).click();
+      await row.getByRole('combobox', { name: /^Check/ }).selectOption('notes');
+      await row.getByLabel(result, { exact: true }).check();
+      await row.getByLabel('Source reference').fill('Synthetic note review');
+      if (reason) await row.getByLabel('Reason').fill(reason);
+      await supervisor.accessible(`check ${result}`);
+      await row.locator('button[type=submit]').click();
+      await supervisor.acknowledge();
+    };
+    await check('Failed', 'Synthetic: the outcome of the call is missing');
+    await row.getByText('The counted notes are complete: failed').waitFor();
+    await check('Passed');
+    await row.getByText('The counted notes are complete: passed').waitFor();
+    await biller.go('/billing/lines/DEMO-LINE-001');
+    await biller.sees('Before release');
+    await biller.sees('No filing limit is approved for this day.');
+
+    // An invented limit of 30 days, so that the day of DEMO-LINE-004 is past it.
+    sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
+      INSERT INTO policy_rule(agency_id,id,jurisdiction,activity,source_doc_id,section,effective_from,effective_to,
+        rule_json,version,created_by,created_at)
+      VALUES('AGY-A','M16-FILING','NYC','claim_filing_limit','Synthetic payer manual','Timely filing','2026-11-10',
+        '2026-11-10','{"calendar_days":30,"relief_days":30}',1,'DEMO-REVIEWER',now());`);
+    const { page } = biller;
+    await biller.go('/billing/lines/DEMO-LINE-004');
+    await biller.sees('The filing limit has passed.');
+    await page.getByLabel('Documentation of the reason for filing late').fill('Synthetic: the payer portal was down');
+    await page.getByLabel('Notice sent to the fiscal agent on').fill('2026-12-15');
+    await page.getByLabel('Written acknowledgment received on').fill('2026-12-18');
+    await page.getByLabel('Reference of the written acknowledgment').fill('Synthetic acknowledgment 1');
+    await biller.accessible('filing relief');
+    const count = () => sql('SELECT count(*) FROM billing_filing_relief');
+    await page.route('**/api/workspace/billing/filing-relief', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => biller.button('Record relief').click());
+    await biller.alert('The outcome is uncertain.');
+    await biller.button('Record relief').click();
+    await biller.sees('Relief recorded by DEMO-BILLER');
+    assert.equal(count(), '1');
+    await biller.sees('Filing limit 2026-12-10. After relief: 2027-01-17');
+    await biller.accessible('relief recorded');
+    await biller.screenshot('biller-filing-relief');
+  });
+
   await run.check('billing: submit, deliver, refuse an outdated decision, pay and reconcile', async () => {
     const { page } = biller;
     await biller.go('/queue');

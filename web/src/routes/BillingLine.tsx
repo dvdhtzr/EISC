@@ -6,6 +6,7 @@ import { billingPath } from '../billing';
 import type { BillingDetail } from '../billing';
 import BillingSummary from '../BillingSummary';
 import BillingActions from '../BillingActions';
+import FilingRelief from '../FilingRelief';
 import { PageHeading } from '../WorkspaceComponents';
 
 type Context = { session: Session; onSessionExpired: () => void };
@@ -51,6 +52,8 @@ function BillingPanel({ lineId, context }: { lineId: string; context: Context })
     {loading && <p role="status">Loading authoritative billing information...</p>}
     {error && <p role="alert" className="error-message">{error}</p>}
     {data && <BillingSummary data={data}>
+      <FilingRelief key={`${data.line.lineId}:${data.line.revision}`} data={data} csrf={context.session.csrfToken}
+        onSaved={refresh} onSessionExpired={context.onSessionExpired} />
       <BillingActions data={data} csrf={context.session.csrfToken}
         ready={!loading && !error} onRefresh={refresh}
         onSessionExpired={context.onSessionExpired} />

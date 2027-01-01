@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { dispositionLabel, evidenceLabel, lineLink, money, stateLabel, stepLabel } from './billing';
 import type { BillingDetail } from './billing';
 import { authorityHolds, basisLabels, routeLabels } from './billingAuthority';
+import { checkKinds, filingLine, releaseHolds } from './releaseChecks';
 import { Panel } from './WorkspaceComponents';
 
 const operations: Record<string, string> = {
@@ -29,7 +30,8 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
     .map(t => source.get(t.eventId)?.recordedMinutes ?? null);
   const excludedMinutes = excluded.includes(null) ? null
     : excluded.reduce<number>((sum, minutes) => sum + (minutes ?? 0), 0);
-  const holds = [...l.holdReasons.filter(h => !(h in authorityHolds)).map(words),
+  const explained = { ...authorityHolds, ...releaseHolds };
+  const holds = [...l.holdReasons.filter(h => !(h in explained)).map(words),
     ...data.calculationHolds.map(h => `${h.eventId === '$day' ? 'Day' : h.eventId}: ${words(h.reason)}`)];
 
   return <>
@@ -44,8 +46,8 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
           {data.correctionLineId}</Link></p>}
       </div>
       {holds.length > 0 && <p className="attention-item">On hold: {holds.join('; ')}</p>}
-      {l.holdReasons.filter(h => h in authorityHolds).map(h =>
-        <p key={h} className="attention-item">{authorityHolds[h]}</p>)}
+      {l.holdReasons.filter(h => h in explained).map(h =>
+        <p key={h} className="attention-item">{explained[h]}</p>)}
       <div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Amounts">
           <thead><tr>
@@ -95,6 +97,18 @@ export default function BillingSummary({ data, children }: { data: BillingDetail
       {data.authority.submitted?.map(s => <p key={`${s.lineId}-${s.revision}`}>Submitted with{' '}
         {s.authority.route ? routeLabels[s.authority.route].toLowerCase() : 'no route'} and{' '}
         {s.authority.entity?.name ?? 'no billing entity'} on {time(s.at)} ({s.lineId}).</p>)}
+    </Panel>
+
+    <Panel title="Before release">
+      <ul>{data.checks.map(c => <li key={c.kind}>{checkKinds[c.kind]}:{' '}
+        {c.result === null ? 'not checked yet' : <>{c.result === 'passed' ? 'passed' : <strong>failed</strong>}
+          {' '}({c.reference}, {c.reviewerId}{c.note && `: ${c.note}`})</>}</li>)}</ul>
+      <p>{filingLine(data.filing)}</p>
+      {data.filing.holds.filter(h => !l.holdReasons.includes(h)).map(h =>
+        <p key={h} className="muted">{releaseHolds[h] ?? words(h)}</p>)}
+      {data.filing.relief && <p>Relief recorded by {data.filing.relief.recordedBy}: notice sent{' '}
+        {data.filing.relief.noticeSentOn}, acknowledged {data.filing.relief.acknowledgedOn}{' '}
+        ({data.filing.relief.acknowledgment}). {data.filing.relief.documentation}</p>}
     </Panel>
 
     {children}
