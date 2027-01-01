@@ -515,6 +515,70 @@ async function signedIn(run) {
     await biller.accessible('line money');
   });
 
+  await run.check('sibling time: one 20-minute call about two siblings, split once and never counted twice', async () => {
+    const { page } = supervisor;
+    // An invented sibling of the DEMO-001 child, and one call about both children, recorded in each case.
+    sql(`SELECT set_config('eisc.agency_id','AGY-A',false);
+      INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
+      VALUES('AGY-A','DEMO-SIB-CHILD','child',true,'Synthetic Sibling','2025-03-01','DEMO-SEED',now());
+      INSERT INTO "case" SELECT (jsonb_populate_record(c,jsonb_build_object('id','DEMO-SIB','child_id','DEMO-SIB-CHILD',
+        'ei_number','DEMO-SIB-EI'))).* FROM "case" c WHERE c.id='DEMO-001';
+      INSERT INTO plan SELECT (jsonb_populate_record(p,jsonb_build_object('id','IFSP-DEMO-SIB','case_id','DEMO-SIB'))).*
+        FROM plan p WHERE p.id='IFSP-001' ORDER BY version DESC LIMIT 1;
+      INSERT INTO service SELECT (jsonb_populate_record(v,jsonb_build_object('id','SVC-DEMO-SIB-SC','case_id','DEMO-SIB',
+        'plan_id','IFSP-DEMO-SIB','authorization_id',NULL,'authorization_version',NULL))).* FROM service v WHERE v.id='SVC-DEMO-SC';
+      INSERT INTO "authorization" SELECT (jsonb_populate_record(z,jsonb_build_object('id','AUTH-DEMO-SIB-SC',
+        'service_id','SVC-DEMO-SIB-SC'))).* FROM "authorization" z WHERE z.id='AUTH-DEMO-SC';
+      UPDATE service SET authorization_id='AUTH-DEMO-SIB-SC',authorization_version=1 WHERE id='SVC-DEMO-SIB-SC';
+      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      VALUES('AGY-A','DEMO-SIB-REVIEW','DEMO-SIB','DEMO-REVIEWER','supervisor','billing_review',now()-interval '1 day',
+        'DEMO-REVIEWER','DEMO-SEED',now()-interval '1 day');
+      INSERT INTO event(agency_id,id,case_id,kind,author_id,channel,start_ts,end_ts,confirmed_facts,source_blob_id,
+        bt_effective_at,st_known_at,created_by,created_at)
+      SELECT 'AGY-A','DEMO-SIB-CALL-'||c,'DEMO-'||c,'service_coordination','OSC-001','live_phone',
+        timestamptz '2026-11-04T14:00:00Z',timestamptz '2026-11-04T14:20:00Z',
+        '[{"id":"F1","text":"Synthetic call about both siblings.","attributedTo":"osc"}]'::jsonb,
+        'BLOB-DEMO-BILLING',timestamptz '2026-11-04T14:00:00Z',now(),'DEMO-SEED',now()
+      FROM (VALUES ('001'),('SIB')) v(c);`);
+    const shares = () => sql(`SELECT count(*) FROM revenue_evidence WHERE kind='allocation' AND payload ? 'groupId'`);
+
+    await supervisor.go('/cases/DEMO-001/billing-review');
+    await supervisor.settled();
+    const row = page.locator('tr[data-event-id=DEMO-SIB-CALL-001]');
+    await row.getByText('Also recorded for DEMO-SIB').waitFor();
+    await supervisor.button('Split between the children', row).click();
+    const form = page.getByRole('form', { name: 'Split DEMO-SIB-CALL-001' });
+    assert.equal(await form.getByLabel('This case, DEMO-001').inputValue(), '10');
+    assert.equal(await form.getByLabel("Sibling's case, DEMO-SIB").inputValue(), '10');
+    await form.getByLabel('This case, DEMO-001').fill('11');
+    await supervisor.sees('The minutes add up to 21, not 20.');
+    await form.getByLabel('This case, DEMO-001').fill('10');
+    await form.getByLabel('Source reference').fill('Synthetic call log about both siblings');
+    await form.getByRole('checkbox').check();
+    await supervisor.accessible('sibling split');
+    // The service stores the split, but its answer never arrives.
+    await page.route('**/api/workspace/recovery/execute', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => form.locator('button[type=submit]').click());
+    await supervisor.sees('Submission recovery');
+    await page.reload();
+    await supervisor.settled();
+    await supervisor.acknowledge();
+    await page.reload();
+    await supervisor.settled();
+    assert.equal(shares(), '2');
+    await row.getByText('Confirmed: 10 of 20 minutes for this child').waitFor();
+    await supervisor.screenshot('supervisor-sibling-split');
+
+    await supervisor.go('/cases/DEMO-SIB/billing-review');
+    await supervisor.settled();
+    await page.locator('tr[data-event-id=DEMO-SIB-CALL-SIB]')
+      .getByText('Confirmed: 10 of 20 minutes for this child').waitFor();
+    await supervisor.accessible('sibling review');
+  });
+
   await run.check('reviewer export: refused, granted, prepared, opened and downloaded', async () => {
     const { page } = supervisor;
     await supervisor.expecting(refused(403, '/exports'), () => supervisor.go('/cases/DEMO-001/exports'));

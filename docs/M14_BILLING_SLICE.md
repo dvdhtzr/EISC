@@ -67,12 +67,13 @@ It also needs four separate release checks, and relief once its filing limit has
 [release checks](M25_RELEASE_CHECKS.md). The eligibility approval no longer covers credentials.
 The payer's decisions and their reason codes are recorded too, and a rejected or denied claim is delivered again
 only after its correction: see [payer outcomes](M25_PAYER_OUTCOMES.md). Bank deposits are matched to confirmed
-remittances: see [deposits](M25_DEPOSITS.md).
+remittances: see [deposits](M25_DEPOSITS.md). A supervisor splits an activity about several siblings between
+them: see [sibling time](M25_SIBLING_TIME.md).
 
 ## Limits
 
-- Time shared by several children in one session cannot be confirmed here. Those days
-  stay on hold.
+- Time shared by several children is confirmed only through a split between them, so
+  an unsplit shared day stays on hold.
 - A day stays on hold when it contains an activity that the billing policy neither
   counts nor excludes.
 - EISC does not submit a corrected claim again. The correction is settled with the

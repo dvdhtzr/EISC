@@ -19,7 +19,11 @@ public sealed record BillingReviewBody(
     bool CredentialsVerified = false, bool DuplicateClear = false, bool TimingClear = false,
     bool SignatureVerified = false, string? Check = null, string? Result = null,
     string? ExternalId = null, decimal? Amount = null, DateTimeOffset? OccurredAt = null,
-    string? Disposition = null, decimal? Allowed = null);
+    string? Disposition = null, decimal? Allowed = null, IReadOnlyList<BillingShare>? Shares = null);
+
+/// <summary>One child's minutes of an activity that concerned several siblings.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BillingShare(string? CaseId, string? EventId, int Minutes);
 
 public sealed record BillingReviewCommand(
     string CaseId, string RequestId, int ExpectedRevision, BillingReviewBody Body);
@@ -253,6 +257,31 @@ public sealed partial class ScopedRevenueRepository
                         .Where(e => e.Kind == "duplicate_resolution" && e.EventId == entry.Id)
                         .Select(e => Text(e.Payload, "canonicalEventId")).FirstOrDefault(),
                     matches = events.Where(o => SameRecordedActivity(o, entry)).Select(o => o.Id).ToArray(),
+                    // The same activity recorded in a sibling's case that this supervisor also reviews.
+                    sharedWith = entry.StartTs is null || entry.EndTs is null ? [] : await s.Query("""
+                        SELECT e.case_id,e.id,EXISTS (SELECT 1 FROM revenue_evidence v WHERE v.agency_id=e.agency_id
+                            AND v.case_id=e.case_id AND v.event_id=e.id AND v.kind='interval')
+                        FROM event e JOIN assignment a ON a.agency_id=e.agency_id AND a.case_id=e.case_id
+                        WHERE e.case_id<>@case AND e.author_id=@author AND e.kind=@kind AND e.channel=@channel
+                          AND e.start_ts=@start AND e.end_ts=@end
+                          AND a.agency_user_id=@actor AND a.role='supervisor' AND a.scope=@scope
+                          AND a."start"<=@now AND (a."end" IS NULL OR a."end">@now)
+                          AND NOT EXISTS (SELECT 1 FROM event n WHERE n.agency_id=e.agency_id AND n.case_id=e.case_id
+                              AND n.prev_event_id=e.id)
+                        ORDER BY e.case_id,e.id
+                        """,
+                        r => new { caseId = r.GetString(0), eventId = r.GetString(1), confirmed = r.GetBoolean(2) },
+                        ("case", caseId), ("author", entry.AuthorId), ("kind", entry.Kind), ("channel", entry.Channel),
+                        ("start", entry.StartTs.Value), ("end", entry.EndTs.Value), ("actor", s.Identity.ActorId),
+                        ("scope", ReviewScope), ("now", s.Now)),
+                    share = evidence.Values.SelectMany(list => list)
+                        .Where(e => e.Kind == "allocation" && e.EventId == entry.Id &&
+                            e.Payload.TryGetProperty("groupId", out _))
+                        .Select(e => new
+                        {
+                            minutes = e.Payload.GetProperty("numerator").GetInt32(),
+                            of = e.Payload.GetProperty("denominator").GetInt32()
+                        }).FirstOrDefault(),
                     serviceIds = services.Where(v => v.Covers(day)).Select(v => v.Id).ToArray(),
                     recordedByYou = mine
                 });
@@ -328,6 +357,8 @@ public sealed partial class ScopedRevenueRepository
         var note = string.IsNullOrWhiteSpace(body.Note) ? null
             : body.Note.Length > 4000 ? throw new ArgumentException("The note is too long.") : body.Note.Trim();
         var serviceId = Limited(body.ServiceId, 200);
+        if (body.Kind == "split")
+            return SplitAsync(identity, command, reference, note, ct);
 
         return ReviewTransaction<object>(identity, command.CaseId, async s =>
         {
@@ -372,6 +403,101 @@ public sealed partial class ScopedRevenueRepository
             {
                 throw new InvalidOperationException("Billing decision refused.");
             }
+        }, ct);
+    }
+
+    // One activity about several siblings: the supervisor confirms its time once for each child and splits its
+    // minutes between them. Each child's case gets its own decision, all in one transaction, whose IDs share the
+    // first 30 characters of the request. The calculation counts each child's share, and the shares add up to the
+    // activity's minutes, so the activity is never counted twice.
+    private Task<object> SplitAsync(RepositoryIdentity identity, BillingReviewCommand command, string reference,
+        string? note, CancellationToken ct)
+    {
+        var body = command.Body!;
+        var shares = body.Shares ?? throw new ArgumentException("The shares are required.");
+        if (command.ExpectedRevision != 0 || shares.Count is < 2 or > 6 ||
+            shares.Any(x => x is null || string.IsNullOrWhiteSpace(x.CaseId) || string.IsNullOrWhiteSpace(x.EventId) ||
+                x.Minutes < 1) ||
+            shares.Select(x => x.CaseId).Distinct(StringComparer.Ordinal).Count() != shares.Count ||
+            !shares.Any(x => x.CaseId == command.CaseId && x.EventId == body.EventId))
+            throw new ArgumentException("One share for each child is required.");
+        var group = command.RequestId[..30];
+
+        return ReviewTransaction<object>(identity, command.CaseId, async s =>
+        {
+            var (time, _) = await BillingRules(s);
+            var entries = new List<(string CaseId, string ServiceId, ReviewEntry[] Entries)>();
+            EventRow? first = null;
+            var children = new HashSet<string>(StringComparer.Ordinal);
+            var replay = await s.Scalar("SELECT EXISTS (SELECT 1 FROM revenue_evidence WHERE id=@id)",
+                ("id", group + "00-1")) is true;
+            foreach (var share in shares)
+            {
+                var entry = (await CurrentEvents(s, share.CaseId!)).SingleOrDefault(e => e.Id == share.EventId)
+                    ?? throw new OperationConflictException("billing_activity_changed", "The activity was corrected.");
+                first ??= entry;
+                if (entry.StartTs is not { } start || entry.EndTs is not { } end || end <= start || end > s.Now ||
+                    (end - start).Ticks % TimeSpan.TicksPerMinute != 0)
+                    throw new OperationConflictException("billing_activity_incomplete",
+                        "The activity has no complete interval in whole minutes.");
+                if (entry.AuthorId != first.AuthorId || entry.StartTs != first.StartTs || entry.EndTs != first.EndTs ||
+                    entry.Kind != first.Kind || entry.Channel != first.Channel)
+                    throw new ArgumentException("The shares must be of the same activity.");
+                if (await SamePerson(s, entry.AuthorId))
+                    throw new OperationConflictException("billing_own_work", "The reviewer recorded this activity.");
+                var child = (string?)await s.Scalar("SELECT child_id FROM \"case\" WHERE id=@case", ("case", share.CaseId!))
+                    ?? throw new UnauthorizedAccessException("Billing review access denied.");
+                if (!children.Add(child))
+                    throw new ArgumentException("Each share must be for another child.");
+                var day = LocalDay(time, entry);
+                var service = (await BillingServices(s, share.CaseId!)).FirstOrDefault(v => v.Covers(day))
+                    ?? throw new OperationConflictException("billing_activity_changed",
+                        "No authorized service covers the day.");
+                if (!replay && (await EvidenceFor(s, share.CaseId!, service.Id, includeOwn: true))
+                        .Any(e => e.Kind == "interval" && e.EventId == entry.Id))
+                    throw new OperationConflictException("billing_activity_confirmed", "The activity is already confirmed.");
+                entries.Add((share.CaseId!, service.Id,
+                [
+                    new("interval", entry.Id, null, new { start, end }),
+                    new("allocation", entry.Id, null, new
+                    {
+                        numerator = share.Minutes, denominator = (int)(end - start).TotalMinutes, groupId = group
+                    })
+                ]));
+            }
+            if (shares.Sum(x => x.Minutes) != (int)(first!.EndTs!.Value - first.StartTs!.Value).TotalMinutes)
+                throw new ArgumentException("The shares must add up to the minutes of the activity.");
+
+            var results = new List<JsonElement>();
+            try
+            {
+                for (var i = 0; i < entries.Count; i++)
+                {
+                    var (caseId, serviceId, list) = entries[i];
+                    // The function checks the reviewer's assignment on each case and writes the evidence.
+                    var result = await s.Scalar("""
+                        SELECT eisc_billing_review_record(@actor,@case,@service,@id,@hash,CAST(@entries AS jsonb),
+                            @reference,NULLIF(@note,''))::text
+                        """,
+                        ("actor", s.Identity.ActorId), ("case", caseId), ("service", serviceId),
+                        ("id", group + i.ToString("x2")), ("hash", Hash(new { s.Identity.ActorId, command, caseId })),
+                        ("entries", Json(list)), ("reference", reference), ("note", note ?? ""));
+                    results.Add(Parse<JsonElement>((string)result!));
+                }
+            }
+            catch (PostgresException e) when (e.SqlState == "42501")
+            {
+                throw new UnauthorizedAccessException("Billing review access denied.");
+            }
+            catch (PostgresException e) when (e.SqlState == "22023")
+            {
+                throw new ArgumentException("Invalid billing decision.");
+            }
+            catch (PostgresException e) when (e.SqlState is "23514" or "23505")
+            {
+                throw new InvalidOperationException("Billing decision refused.");
+            }
+            return new { groupId = group, shares = results };
         }, ct);
     }
 
