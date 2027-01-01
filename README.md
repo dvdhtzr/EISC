@@ -93,6 +93,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - The notice to the parent and the 30 days for a written objection: [`docs/M24_TRANSITION_NOTICE.md`](docs/M24_TRANSITION_NOTICE.md).
 - Each step from the transition conference to the preschool start: [`docs/M24_TRANSITION_STEPS.md`](docs/M24_TRANSITION_STEPS.md).
 - Documents sent to the district, with permissions and receipts: [`docs/M24_TRANSITION_TRANSFER.md`](docs/M24_TRANSITION_TRANSFER.md).
+- The closing reason, closure form and official exit: [`docs/M24_CLOSING_FACTS.md`](docs/M24_CLOSING_FACTS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

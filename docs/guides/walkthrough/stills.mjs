@@ -390,6 +390,7 @@ try {
     notification: { status: 'objection_period_running', allowedFrom: '2027-04-02', notifiedAt: null },
     notices: [{ id: 'b'.repeat(32), givenOn: '2027-03-02', method: 'in_person', note: 'Explained at the home visit' }],
     objections: [], steps: [], permissions: [], transfers: [],
+    closing: { facts: [], reason: null, requestedOn: null, officialExit: null, foundIneligible: false, gate: 'closing_reason_required', continues: false, eiEndsOn: null },
     summary: { conferenceInvited: false, conferenceHeld: false, referralSigned: false, referralDeclined: false, decision: null, preschoolStartOn: null }
   } }), { times: 1 });
   await coordinator.go('/cases/DEMO-001/transition');

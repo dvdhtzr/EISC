@@ -2019,6 +2019,58 @@ async function signedIn(run) {
     await coordinator.screenshot('coordinator-transition-transfer');
   });
 
+  await run.check('closing: signing and sending the form set no exit; the official exit comes from the state record (EI-19)', async () => {
+    const { page } = coordinator;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/closing`);
+    await coordinator.sees('Record the closing reason below.');
+    const record = async (kind, fill, expectRefusal = false) => {
+      await coordinator.button('Record a closing fact').click();
+      await page.getByLabel('What happened').selectOption(kind);
+      await fill();
+      await coordinator.accessible(`closing fact ${kind}`);
+      if (expectRefusal) await coordinator.expecting(refused(409, '/transition/closing'), () => coordinator.button('Record the closing fact').click());
+      else {
+        await coordinator.button('Record the closing fact').click();
+        await page.locator(`[data-closing-fact="${kind}"]`).first().waitFor();
+      }
+    };
+    await record('reason', async () => {
+      await page.getByLabel('On', { exact: true }).fill(day(-2));
+      await page.getByLabel('Reason', { exact: true }).selectOption('withdrawal');
+      await page.getByLabel('Exit requested for').fill(day(-2));
+      await page.getByLabel('Who gave the reason').fill('Parent, by phone');
+    });
+    await coordinator.sees('The family withdrew, so record the signed closure form below.');
+    await record('form_sent', async () => {
+      await page.getByLabel('On', { exact: true }).fill(day(-1));
+      await page.getByLabel('How it was sent').fill('Fax to the state');
+      await page.getByLabel('Transmission reference').fill('FAX-1');
+    }, true);
+    await coordinator.sees('Record the signed closure form first, on or before this day.');
+    await page.getByLabel('On', { exact: true }).fill(day(-2));
+    await page.getByLabel('What happened').selectOption('form_signed');
+    await page.getByLabel('Signed by').fill('Parent');
+    await coordinator.button('Record the closing fact').click();
+    await page.locator('[data-closing-fact="form_signed"]').waitFor();
+    await record('form_sent', async () => {
+      await page.getByLabel('On', { exact: true }).fill(day(-1));
+      await page.getByLabel('How it was sent').fill('Fax to the state');
+      await page.getByLabel('Transmission reference').fill('FAX-1');
+    });
+    await page.getByText('No official exit recorded.', { exact: false }).waitFor();
+    await coordinator.sees('Record the official exit from the state record below.');
+    await record('official_exit', async () => {
+      await page.getByLabel('On', { exact: true }).fill(day(0));
+      await page.getByLabel('Where the exit is shown').fill('State record');
+      await page.getByLabel('State record reference').fill('STATE-EXIT-1');
+    });
+    await page.getByText(`Official exit on ${day(0)}, state record STATE-EXIT-1.`).waitFor();
+    assert.equal(sql(`SELECT count(*) FROM case_closing_fact WHERE case_id='${caseId}'`), '4');
+    await coordinator.screenshot('coordinator-closing-facts');
+  });
+
   await run.check('emergency access: issue, read and revoke', async () => {
     const { page } = admin;
     await admin.go('/admin/emergency');

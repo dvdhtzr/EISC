@@ -90,6 +90,7 @@ public static class CaseExportSections
             ["transition_permission"] = "transition_permission",
             ["transition_transfer"] = "transition_transfer",
             ["transition_receipt"] = "transition_receipt",
+            ["case_closing_fact"] = "case_closing_fact",
             ["plan"] = "plan",
             ["authorization_entry"] = "authorization_entry",
             ["authorization_entry_review"] = "authorization_entry_review",
