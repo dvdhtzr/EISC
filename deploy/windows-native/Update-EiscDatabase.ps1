@@ -17,7 +17,8 @@ param(
     [string]$BlobRoot,
     [string]$BackupRoot,
     [string]$RuntimeDirectory,
-    [string]$PostgresBin
+    [string]$PostgresBin,
+    [string]$KeyPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,7 @@ $detail = Invoke-EiscLifecycleAction 'update' $Database {
     if (-not $MigrationPath) { $MigrationPath = New-EiscMigrationScript }
     & (Join-Path $PSScriptRoot 'Stop-EiscRuntime.ps1') -RuntimeDirectory $RuntimeDirectory | Out-Null
     $backup = & (Join-Path $PSScriptRoot 'Backup-EiscRuntime.ps1') -AdminPassword $AdminPassword -BackupRoot $BackupRoot `
-        -Database $Database -AdminUser $AdminUser -BlobRoot $BlobRoot -PostgresBin $connection.Bin
+        -Database $Database -AdminUser $AdminUser -BlobRoot $BlobRoot -PostgresBin $connection.Bin -KeyPath $KeyPath
     Invoke-EiscSqlFile $connection $Database $MigrationPath
     Invoke-EiscSqlFile $connection $Database (Join-Path $PSScriptRoot '..\sql\provision-runtime-role.sql')
     "APPLIED=$(@(Get-EiscAppliedMigrations $connection $Database).Count - $before.Count) $backup"

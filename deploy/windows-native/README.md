@@ -12,11 +12,12 @@ WN4 lifecycle commands:
 - `Start-EiscApi.ps1` runs the API in the foreground. Add `-BrowserKeyPath` to serve the browser workspace with normal sign-in; see [account administration](../../docs/M10_ACCOUNT_ADMINISTRATION.md).
 - `Start-EiscWorker.ps1` starts the deterministic worker with PID/log capture.
 - `Stop-EiscRuntime.ps1` stops a captured worker and any captured API process.
-- `Backup-EiscRuntime.ps1` creates a PostgreSQL custom dump and blob backup.
-- `Restore-EiscRuntime.ps1` restores both, requiring explicit confirmation.
+- `New-EiscBackupKey.ps1` creates the key that encrypts backups; keep it apart from them, with a second copy held by another person.
+- `Backup-EiscRuntime.ps1` creates an encrypted PostgreSQL custom dump and blob backup; see [encrypted backups](../../docs/M27_ENCRYPTED_BACKUPS.md).
+- `Restore-EiscRuntime.ps1` restores both with the backup key, requiring explicit confirmation.
 - `Update-EiscDatabase.ps1`, `Reset-EiscDemoDatabase.ps1`, `Get-EiscDatabaseStatus.ps1` and `Clear-EiscOrphanBlobs.ps1` update, reset, check and clean a database; see [database lifecycle](../../docs/M11_DATABASE_LIFECYCLE.md).
 - `Set-EiscDatabaseProfile.ps1` permanently labels an ordinary database as test or live; see [demo, test and live installations](../../docs/M15_INSTALLATION_SEPARATION.md).
-- `Get-EiscRuntimeStatus.ps1` reports captured process state and blob-root presence.
+- `Get-EiscRuntimeStatus.ps1` reports captured process state, blob-root presence, whether the data disks are encrypted, and whether a backup key is set.
 - `Invoke-WindowsNativeQualification.ps1` verifies worker state and runtime database connectivity.
 - `New-EiscRelease.ps1` creates an offline ZIP release with `manifest.json` and `SHA256SUMS`.
 - `Install-EiscRelease.ps1`, `Update-EiscRelease.ps1`, and `Rollback-EiscRelease.ps1` provide offline lifecycle operations.

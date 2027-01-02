@@ -276,4 +276,207 @@ function Invoke-EiscLifecycleAction([string]$Action, [string]$Database, [scriptb
     }
 }
 
+# Backup encryption (M27 part 5, decision 3). The key file is kept apart from the backups, with a second copy held
+# by another person; a lost key means a lost backup. Each file is AES-256-CBC, authenticated with HMAC-SHA256 over the
+# header and the ciphertext (encrypt, then MAC). Both keys are derived from one 32-byte key in the key file.
+$script:BackupMagic = [Text.Encoding]::ASCII.GetBytes('EISCENC1')
+
+function Get-EiscDerivedKey([byte[]]$Master, [string]$Purpose) {
+    $hmac = New-Object Security.Cryptography.HMACSHA256 -ArgumentList (, $Master)
+    try { return $hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes($Purpose)) } finally { $hmac.Dispose() }
+}
+
+function ConvertTo-EiscHex([byte[]]$Bytes) { return (($Bytes | ForEach-Object { $_.ToString('x2') }) -join '') }
+
+# Writes a new key file that only the current Windows account can read. Never overwrites one.
+function New-EiscBackupKeyFile([string]$Path) {
+    if (Test-Path -LiteralPath $Path) { throw "A file already exists at $Path. Keep the key you have; a new key cannot read old backups." }
+    $master = New-Object byte[] 32
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($master) } finally { $random.Dispose() }
+    $id = ConvertTo-EiscHex ((Get-EiscDerivedKey $master 'eisc-backup-key-id')[0..15])
+    $folder = Split-Path -Parent ([IO.Path]::GetFullPath($Path))
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $content = [ordered]@{ schema = 'eisc.backup-key.v1'; keyId = $id; createdUtc = [DateTime]::UtcNow.ToString('o'); key = [Convert]::ToBase64String($master) } |
+        ConvertTo-Json
+    [IO.File]::WriteAllText($Path, $content, (New-Object Text.UTF8Encoding $false))
+    $acl = Get-Acl -LiteralPath $Path
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @($acl.Access)) { $null = $acl.RemoveAccessRule($rule) }
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule $me, 'FullControl', 'Allow'))
+    Set-Acl -LiteralPath $Path -AclObject $acl
+    return $id
+}
+
+function Read-EiscBackupKey([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "The backup key file was not found: $Path" }
+    try {
+        $file = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+        $master = [Convert]::FromBase64String($file.key)
+    }
+    catch { throw "The backup key file is not readable: $Path" }
+    if ($file.schema -ne 'eisc.backup-key.v1' -or $master.Length -ne 32) { throw "The backup key file is not an EISC backup key: $Path" }
+    $id = ConvertTo-EiscHex ((Get-EiscDerivedKey $master 'eisc-backup-key-id')[0..15])
+    if ($id -ne $file.keyId) { throw "The backup key file is damaged: $Path" }
+    return [pscustomobject]@{
+        Id = $id; Path = [IO.Path]::GetFullPath($Path)
+        Encrypt = Get-EiscDerivedKey $master 'eisc-backup-encrypt'; Authenticate = Get-EiscDerivedKey $master 'eisc-backup-authenticate'
+    }
+}
+
+# The key named by -KeyPath, else by EISC_BACKUP_KEY. It must not sit in the backup folder.
+function Resolve-EiscBackupKey([string]$KeyPath, [string]$BackupRoot) {
+    if (-not $KeyPath) { $KeyPath = $env:EISC_BACKUP_KEY }
+    if (-not $KeyPath) { return $null }
+    $key = Read-EiscBackupKey $KeyPath
+    if ($BackupRoot) {
+        $root = [IO.Path]::GetFullPath($BackupRoot).TrimEnd('\') + '\'
+        if ($key.Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'The backup key is inside the backup folder. Keep it apart from the backups, with a second copy held by another person.'
+        }
+    }
+    return $key
+}
+
+# Reads $Source to its end and writes it encrypted to $Destination.
+function Protect-EiscBackupStream($Key, [IO.Stream]$Source, [string]$Destination) {
+    $aes = [Security.Cryptography.Aes]::Create()
+    $aes.KeySize = 256; $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'; $aes.Key = $Key.Encrypt; $aes.GenerateIV()
+    $hmac = New-Object Security.Cryptography.HMACSHA256 -ArgumentList (, $Key.Authenticate)
+    $file = [IO.File]::Open($Destination, 'CreateNew', 'Write')
+    try {
+        # Everything written through $mac is hashed; the tag goes straight to the file after it.
+        $mac = New-Object Security.Cryptography.CryptoStream $file, $hmac, 'Write'
+        [byte[]]$header = $script:BackupMagic + (Convert-EiscHexToBytes $Key.Id) + $aes.IV
+        $mac.Write($header, 0, $header.Length)
+        $cipher = New-Object Security.Cryptography.CryptoStream $mac, $aes.CreateEncryptor(), 'Write'
+        $Source.CopyTo($cipher, 1MB)
+        $cipher.FlushFinalBlock()
+        # Flushing the cipher also flushes the stream under it, in Windows PowerShell's .NET.
+        if (-not $mac.HasFlushedFinalBlock) { $mac.FlushFinalBlock() }
+        $file.Write($hmac.Hash, 0, 32)
+    }
+    finally { $file.Dispose(); $hmac.Dispose(); $aes.Dispose() }
+}
+
+function Convert-EiscHexToBytes([string]$Hex) {
+    $bytes = New-Object byte[] ($Hex.Length / 2)
+    for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [Convert]::ToByte($Hex.Substring($i * 2, 2), 16) }
+    return , $bytes
+}
+
+function Protect-EiscBackupFile($Key, [string]$Source, [string]$Destination) {
+    $stream = [IO.File]::OpenRead($Source)
+    try { Protect-EiscBackupStream $Key $stream $Destination } finally { $stream.Dispose() }
+}
+
+# The key id an encrypted file was written with, or $null when the file is not an EISC encrypted file.
+function Get-EiscBackupFileKeyId([string]$Path) {
+    $file = [IO.File]::OpenRead($Path)
+    try {
+        $header = New-Object byte[] 24
+        if ($file.Read($header, 0, 24) -ne 24) { return $null }
+        if ([Text.Encoding]::ASCII.GetString($header, 0, 8) -ne 'EISCENC1') { return $null }
+        return ConvertTo-EiscHex $header[8..23]
+    }
+    finally { $file.Dispose() }
+}
+
+# Refuses a file that was changed, or that another key wrote, without decrypting anything.
+function Assert-EiscBackupFile($Key, [string]$Source) {
+    $written = Get-EiscBackupFileKeyId $Source
+    if (-not $written) { throw "Not an encrypted EISC backup file: $Source" }
+    if ($written -ne $Key.Id) { throw "This backup was encrypted with key $written, not with key $($Key.Id)." }
+    $file = [IO.File]::OpenRead($Source)
+    $hmac = New-Object Security.Cryptography.HMACSHA256 -ArgumentList (, $Key.Authenticate)
+    try {
+        $length = $file.Length - 32
+        if ($length -lt 56) { throw "The backup file is damaged: $Source" }
+        $buffer = New-Object byte[] 1MB
+        $left = $length
+        while ($left -gt 0) {
+            $read = $file.Read($buffer, 0, [int][Math]::Min($buffer.Length, $left))
+            if ($read -le 0) { throw "The backup file is damaged: $Source" }
+            $null = $hmac.TransformBlock($buffer, 0, $read, $null, 0)
+            $left -= $read
+        }
+        $null = $hmac.TransformFinalBlock((New-Object byte[] 0), 0, 0)
+        $tag = New-Object byte[] 32
+        $null = $file.Read($tag, 0, 32)
+        $difference = 0
+        for ($i = 0; $i -lt 32; $i++) { $difference = $difference -bor ($tag[$i] -bxor $hmac.Hash[$i]) }
+        if ($difference -ne 0) { throw "The backup file was changed or damaged: $Source" }
+    }
+    finally { $file.Dispose(); $hmac.Dispose() }
+}
+
+# Checks the file first, then writes the plaintext to $Destination. Nothing is written for a refused file.
+function Unprotect-EiscBackupStream($Key, [string]$Source, [IO.Stream]$Destination) {
+    Assert-EiscBackupFile $Key $Source
+    $file = [IO.File]::OpenRead($Source)
+    $aes = [Security.Cryptography.Aes]::Create()
+    try {
+        $length = $file.Length - 32
+        $buffer = New-Object byte[] 1MB
+        $file.Position = 24
+        $iv = New-Object byte[] 16
+        $null = $file.Read($iv, 0, 16)
+        $aes.KeySize = 256; $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'; $aes.Key = $Key.Encrypt; $aes.IV = $iv
+        $plain = New-Object Security.Cryptography.CryptoStream $Destination, $aes.CreateDecryptor(), 'Write'
+        $left = $length - 40
+        while ($left -gt 0) {
+            $read = $file.Read($buffer, 0, [int][Math]::Min($buffer.Length, $left))
+            $plain.Write($buffer, 0, $read)
+            $left -= $read
+        }
+        $plain.FlushFinalBlock()
+    }
+    finally { $file.Dispose(); $aes.Dispose() }
+}
+
+function Unprotect-EiscBackupFile($Key, [string]$Source, [string]$Destination) {
+    $partial = "$Destination.partial"
+    $stream = [IO.File]::Open($partial, 'Create', 'Write')
+    try { Unprotect-EiscBackupStream $Key $Source $stream } catch { $stream.Dispose(); Remove-Item -LiteralPath $partial -Force; throw }
+    $stream.Dispose()
+    Move-Item -LiteralPath $partial -Destination $Destination -Force
+}
+
+# Runs a PostgreSQL program with its standard output or input as a stream, so a dump is never on disk in plain text.
+function Invoke-EiscPostgresStream($Connection, [string]$Program, [string[]]$Arguments, [scriptblock]$Use, [switch]$WritesInput) {
+    $path = Join-Path $Connection.Bin "$Program.exe"
+    if (-not (Test-Path -LiteralPath $path)) { throw "$Program was not found in $($Connection.Bin)." }
+    $start = New-Object Diagnostics.ProcessStartInfo $path
+    $start.Arguments = ((@('-h', '127.0.0.1', '-U', $Connection.User) + $Arguments) | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = -not $WritesInput
+    $start.RedirectStandardInput = [bool]$WritesInput
+    $start.EnvironmentVariables['PGPASSWORD'] = $Connection.Password
+    $start.EnvironmentVariables['PGCLIENTENCODING'] = 'UTF8'
+    $start.EnvironmentVariables['PGOPTIONS'] = '-c client_min_messages=warning'
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        if ($WritesInput) {
+            try { & $Use $process.StandardInput.BaseStream } finally { $process.StandardInput.Close() }
+        }
+        else { & $Use $process.StandardOutput.BaseStream }
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "$Program failed with exit code $($process.ExitCode)." }
+    }
+    finally { if (-not $process.HasExited) { $process.Kill() }; $process.Dispose() }
+}
+
+# Whether the drive holding $Path has BitLocker protection on, from the shell's volume property. Needs no
+# administrator rights. Windows Home reports no protection unless its device encryption is on.
+function Get-EiscDiskEncryption([string]$Path) {
+    $full = [IO.Path]::GetFullPath($Path)
+    $drive = [IO.Path]::GetPathRoot($full).TrimEnd('\')
+    $value = $null
+    try { $value = (New-Object -ComObject Shell.Application).NameSpace("$drive\").Self.ExtendedProperty('System.Volume.BitLockerProtection') } catch { }
+    # 0: BitLocker is not available for the drive, as on Windows Home without device encryption.
+    $state = switch ($value) { 0 { 'not_available' } 1 { 'on' } 2 { 'off' } 3 { 'encrypting' } 4 { 'decrypting' } 5 { 'suspended' } 6 { 'on' } default { 'unknown' } }
+    return [ordered]@{ path = $full; drive = $drive; bitlocker = $state; encrypted = ($state -eq 'on') }
+}
+
 Export-ModuleMember -Function *-Eisc*

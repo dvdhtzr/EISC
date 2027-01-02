@@ -21,7 +21,8 @@ param(
     [string]$BlobRoot,
     [string]$BackupRoot,
     [string]$RuntimeDirectory,
-    [string]$PostgresBin
+    [string]$PostgresBin,
+    [string]$KeyPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,7 +44,7 @@ if ($agency -and $agency -ne 'AGY-A') { throw "Refused: $Database belongs to age
 $detail = Invoke-EiscLifecycleAction 'reset' $Database {
     & (Join-Path $PSScriptRoot 'Stop-EiscRuntime.ps1') -RuntimeDirectory $RuntimeDirectory | Out-Null
     $backup = & (Join-Path $PSScriptRoot 'Backup-EiscRuntime.ps1') -AdminPassword $AdminPassword -BackupRoot $BackupRoot `
-        -Database $Database -AdminUser $AdminUser -BlobRoot $BlobRoot -PostgresBin $connection.Bin
+        -Database $Database -AdminUser $AdminUser -BlobRoot $BlobRoot -PostgresBin $connection.Bin -KeyPath $KeyPath
 
     $temporary = "${Database}_rebuilding"
     Invoke-EiscPostgres $connection 'dropdb' @('--if-exists', '--force', $temporary) | Out-Null

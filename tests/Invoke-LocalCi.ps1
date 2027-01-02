@@ -190,6 +190,13 @@ if ($Results[0].Result -eq 'PASS') {
     Skip-Check 'Integration tests'
 }
 
+# Backup encryption needs no database: round trips, wrong keys, changed bytes and where the key may live.
+Invoke-Check 'Backup encryption' $Root {
+    $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'data/Test-EiscBackupEncryption.ps1')
+    $output | Write-Host
+    if ($LASTEXITCODE -ne 0 -or -not ($output -match '^M27_BACKUP_ENCRYPTION_PASS')) { throw 'The backup encryption test failed.' }
+}
+
 Invoke-Check 'Build web' $Web {
     Invoke-Native $Npm @('ci')
     Invoke-Native $Npm @('run', 'build')
