@@ -88,6 +88,8 @@ public static class CaseExportSections
             ["service_visit_delivery_void"] = "service_visit_delivery_void",
             ["evaluation_claim"] = "evaluation_claim",
             ["evaluation_claim_void"] = "evaluation_claim_void",
+            ["visit_claim"] = "visit_claim",
+            ["visit_claim_void"] = "visit_claim_void",
             ["service_resumption"] = "service_resumption",
             ["transition_notice"] = "transition_notice",
             ["transition_objection"] = "transition_objection",

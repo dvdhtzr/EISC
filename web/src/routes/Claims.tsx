@@ -5,7 +5,7 @@ import type { Session } from '../auth';
 import { money } from '../billing';
 import { useCaseSaves } from '../caseSaves';
 import { holdLabel } from '../claims';
-import type { ClaimableEvaluation, ClaimEvaluator, Claims as ClaimData, EvaluationClaim } from '../claims';
+import type { ClaimableEvaluation, ClaimableVisit, ClaimEvaluator, Claims as ClaimData, EvaluationClaim, VisitClaim } from '../claims';
 import { disciplines } from '../plan';
 import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
 
@@ -57,7 +57,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / Claims</p>
     <PageHeading eyebrow={data.caseId} title={`Claims of ${data.childName}`}
-      description="One claim for each evaluation, however many visits it took. What holds a claim says who must act. EISC sends nothing." />
+      description="One claim for each evaluation, however many visits it took, and one for each delivered visit. What holds a claim says who must act. EISC sends nothing." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
     {!data.isOpen && <p className="muted">This case is closed. Its claims can be read and not changed.</p>}
@@ -71,6 +71,17 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
       {data.claims.length === 0 && <p>No claim is open yet.</p>}
       {data.claims.map(claim =>
         <Claim key={claim.id} claim={claim} data={data} busy={busy} open={open} toggle={toggle} save={save} />)}
+    </section>
+    <section className="panel" aria-labelledby="claim-visits">
+      <h2 id="claim-visits">Delivered visits</h2>
+      {data.visits.length === 0 && <p>No delivered visit is recorded yet.</p>}
+      {data.visits.map(visit => <Visit key={visit.id} visit={visit} isOpen={data.isOpen} busy={busy} save={save} />)}
+    </section>
+    <section className="panel" aria-labelledby="claim-visit-list">
+      <h2 id="claim-visit-list">Visit claims</h2>
+      {data.visitClaims.length === 0 && <p>No visit claim is open yet.</p>}
+      {data.visitClaims.map(claim =>
+        <VisitClaimRow key={claim.id} claim={claim} isOpen={data.isOpen} busy={busy} open={open} toggle={toggle} save={save} />)}
     </section>
   </>;
 }
@@ -159,4 +170,56 @@ function WithdrawForm({ claimId, busy, onSubmit }: {
       onChange={e => setReason(e.target.value)} />
     <div className="action-row"><button type="submit" className="primary-button" disabled={busy}>Withdraw the claim</button></div>
   </form>;
+}
+
+const modeLabels: Record<string, string> = {
+  home: 'at home', community: 'in the community', facility: 'at a facility', telehealth: 'by video'
+};
+
+const visitName = (visit: { discipline: string; visitedOn: string }) =>
+  `${disciplines[visit.discipline as keyof typeof disciplines] ?? visit.discipline} visit on ${visit.visitedOn}`;
+
+function Visit({ visit, isOpen, busy, save }: { visit: ClaimableVisit; isOpen: boolean; busy: boolean; save: Save }) {
+  const name = visitName(visit);
+  let action;
+  if (visit.source === 'parent') action = <p className="muted">Reported by {visit.reportedBy}. A parent's report is not billable.</p>;
+  else if (visit.withdrawn) action = <p className="muted">The visit was withdrawn. It cannot be claimed.</p>;
+  else if (visit.claimId) action = <p>Claimed. The claim is listed below.</p>;
+  else if (isOpen) action = <button type="button" className="secondary-button" disabled={busy}
+    onClick={() => save('/visits', { visitId: visit.id }, id => ({ id, visitId: visit.id }), 'The claim was opened.')}>
+    Open a claim: {name.toLowerCase()}</button>;
+  return <div className="commitment-row" data-visit={visit.id}>
+    <h3>{name}</h3>
+    {visit.source === 'session_note' && <p>{visit.minutes} minutes {modeLabels[visit.mode ?? ''] ?? visit.mode}, by {visit.provider}.</p>}
+    {action}
+  </div>;
+}
+
+function VisitClaimRow({ claim, isOpen, busy, open, toggle, save }: {
+  claim: VisitClaim; isOpen: boolean; busy: boolean; open: string | null; toggle: (key: string) => void; save: Save;
+}) {
+  const facts = claim.facts;
+  const name = visitName({ discipline: facts.discipline, visitedOn: facts.serviceOn });
+  const key = `withdraw:${claim.id}`;
+  return <article className="commitment-row" data-visit-claim={claim.id} aria-labelledby={`visit-claim-${claim.id}`}>
+    <h3 id={`visit-claim-${claim.id}`}>{name}{claim.withdrawal && ' (withdrawn)'}</h3>
+    <p>{facts.minutes} of {facts.authorizedMinutes} authorized minutes, {modeLabels[facts.mode] ?? facts.mode}, by {facts.provider.name}.</p>
+    <p>{facts.amount != null
+      ? <>Amount {money(facts.amount)}: the visit rate of {money(facts.baseAmount)}
+        {facts.modifier?.applies ? `, with the ${facts.modifier.percent}% modifier` : ', with no modifier'}.</>
+      : 'No amount until a visit rate is approved.'}</p>
+    {facts.authorization && <p>Authorization {facts.authorization.id}: unit {facts.authorization.position} of {facts.authorization.units}.</p>}
+    {facts.holds.length === 0 ? <p>Nothing holds this claim.</p>
+      : <ul aria-label={`Holds of the claim for the ${name.toLowerCase()}`}>
+        {facts.holds.map(hold => <li key={hold.code}>{holdLabel(hold)}</li>)}
+      </ul>}
+    {claim.withdrawal
+      ? <p>Withdrawn by {claim.withdrawal.by}: {claim.withdrawal.reason}</p>
+      : isOpen && <>
+        <button type="button" className="secondary-button" aria-expanded={open === key} disabled={busy}
+          onClick={() => toggle(key)}>Withdraw the claim: {name.toLowerCase()}</button>
+        {open === key && <WithdrawForm claimId={claim.id} busy={busy}
+          onSubmit={content => save(`/visits/${claim.id}/withdrawal`, content, () => content, 'The claim was withdrawn.')} />}
+      </>}
+  </article>;
 }

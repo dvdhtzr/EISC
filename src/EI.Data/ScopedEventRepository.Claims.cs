@@ -11,11 +11,16 @@ public sealed record EvaluationClaim(string? Id, string? Evaluation, string? Req
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ClaimWithdrawal(string? Reason);
 
+/// <summary>A claim for one delivered visit.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record VisitClaim(string? Id, string? VisitId);
+
 public sealed partial class ScopedEventRepository
 {
     private static readonly string[] ClaimConflicts =
     [
-        "evaluation_claim_reused", "evaluation_claimed", "evaluation_not_completed", "evaluation_claim_withdrawn", "claim_case_closed"
+        "evaluation_claim_reused", "evaluation_claimed", "evaluation_not_completed", "evaluation_claim_withdrawn", "claim_case_closed",
+        "visit_claim_reused", "visit_claimed", "visit_not_billable", "delivered_visit_voided", "visit_claim_withdrawn"
     ];
 
     public Task<string> ReadClaimsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
@@ -34,5 +39,20 @@ public sealed partial class ScopedEventRepository
         var body = JsonSerializer.Serialize(withdrawal, PlanChangeJson);
         return BillingAuthorityAsync(identity,
             $"SELECT eisc_claims_evaluation_void({identity.ActorId},{caseId},{claimId},{body}::jsonb)::text AS \"Value\"", ct, ClaimConflicts);
+    }
+
+    public Task<string> OpenVisitClaimAsync(RepositoryIdentity identity, string caseId, VisitClaim claim, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(claim, PlanChangeJson);
+        return BillingAuthorityAsync(identity, $"SELECT eisc_claims_visit({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct,
+            ClaimConflicts);
+    }
+
+    public Task<string> WithdrawVisitClaimAsync(RepositoryIdentity identity, string caseId, string claimId, ClaimWithdrawal withdrawal,
+        CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(withdrawal, PlanChangeJson);
+        return BillingAuthorityAsync(identity,
+            $"SELECT eisc_claims_visit_void({identity.ActorId},{caseId},{claimId},{body}::jsonb)::text AS \"Value\"", ct, ClaimConflicts);
     }
 }
