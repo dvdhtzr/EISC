@@ -25,6 +25,20 @@ public sealed partial class ScopedEventRepository
         DocumentAsync(identity,
             $"SELECT eisc_records_hold({identity.ActorId},{caseId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
 
+    /// <summary>An amendment or destruction request, or the supervisor's decision on an amendment.</summary>
+    public Task<string> RecordRecordsRequestAsync(RepositoryIdentity identity, string caseId, JsonElement body, CancellationToken ct = default) =>
+        DocumentAsync(identity,
+            $"SELECT eisc_records_request({identity.ActorId},{caseId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
+
+    /// <summary>The closed cases an administrator may approve for disposal, and the approvals.</summary>
+    public Task<string> ReadDisposalsAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_disposal_list({identity.ActorId})::text AS \"Value\"", ct);
+
+    /// <summary>An administrator's approval of the disposal of a closed case whose retention has passed.</summary>
+    public Task<string> ApproveDisposalAsync(RepositoryIdentity identity, JsonElement body, CancellationToken ct = default) =>
+        DocumentAsync(identity,
+            $"SELECT eisc_disposal_approve({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
+
     /// <summary>The requests not yet delivered, on the cases the actor records them for.</summary>
     public Task<string> ReadInspectionQueueAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
         DocumentAsync(identity, $"SELECT eisc_inspection_queue({identity.ActorId})::text AS \"Value\"", ct);

@@ -4,8 +4,9 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { useCaseSaves } from '../caseSaves';
-import { recordClasses, retentionStart } from '../records';
-import type { CaseRecords, Hold } from '../records';
+import { disposalBlocks, recordClasses, retentionStart } from '../records';
+import type { Amendment, CaseRecords, Hold } from '../records';
+import { AmendmentForm, DecisionForm, DestructionForm } from '../RecordsForms';
 import { Submit } from '../TransitionForms';
 import { ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
 
@@ -65,6 +66,22 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   const pages = `/cases/${encodeURIComponent(caseId)}`;
   const current = data.holdHistory.find(hold => !hold.release);
   const toggle = (key: string) => setOpen(open === key ? null : key);
+  const button = (key: string, label: string) => <button type="button" className="secondary-button" aria-expanded={open === key}
+    disabled={busy} onClick={() => toggle(key)}>{label}</button>;
+  const amendment = (item: Amendment) => <section className="commitment-row" key={item.id} data-amendment={item.id}
+    data-amendment-status={item.decision?.decision ?? 'open'}>
+    <h3>{item.recordNamed}</h3>
+    <p>Received {item.receivedOn} from {item.requestedBy}: {item.requestedChange}.</p>
+    {item.decision?.decision === 'accepted' && <p><strong>Accepted</strong> on {item.decision.decidedOn}: {item.decision.reason}.
+      Changed: {item.decision.changeMade}.</p>}
+    {item.decision?.decision === 'refused' && <p><strong>Refused</strong> on {item.decision.decidedOn}: {item.decision.reason}. The
+      parent was told of the right to a hearing on {item.decision.hearingNoticeOn}.</p>}
+    {!item.decision && data.holds && button(`decision-${item.id}`, `Decide on the amendment of ${item.recordNamed}`)}
+    {!item.decision && data.holds && open === `decision-${item.id}` && <DecisionForm requestId={item.id} receivedOn={item.receivedOn}
+      today={data.today} busy={busy}
+      onSubmit={content => save('/requests', content, id => ({ kind: 'decision', id, ...content }), 'The decision was recorded.')} />}
+    {!item.decision && !data.holds && <p className="muted">A supervisor with the case&apos;s reviewer export decides.</p>}
+  </section>;
   const holdText = (hold: Hold) => `Placed ${hold.at.slice(0, 10)} by ${hold.placedBy}: ${hold.reason}.`
     + (hold.release ? ` Lifted ${hold.release.at.slice(0, 10)} by ${hold.release.releasedBy}: ${hold.release.reason}.` : '');
 
@@ -107,6 +124,28 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
         : <ReasonForm id="hold-reason" label="Why the records are held" submit="Place the hold" busy={busy}
           onSubmit={reason => save('/holds', { reason }, id => ({ kind: 'place', id, reason }), 'The hold was placed.')} />)}
       {!data.holds && <p className="muted">A supervisor with the case&apos;s reviewer export places and lifts holds.</p>}
+    </Panel>
+
+    <Panel title="Amendment requests">
+      {data.amendments.length === 0 && <p>No amendment request recorded.</p>}
+      {data.amendments.map(amendment)}
+      <div className="action-row">{button('amendment', 'Record an amendment request')}</div>
+      {open === 'amendment' && <AmendmentForm today={data.today} busy={busy}
+        onSubmit={content => save('/requests', content, id => ({ kind: 'amendment', id, ...content }), 'The amendment request was recorded.')} />}
+    </Panel>
+
+    <Panel title="Destruction and disposal">
+      <p data-disposal={data.disposal.blockedBy ?? 'allowed'}>{data.disposal.blockedBy
+        ? disposalBlocks[data.disposal.blockedBy] : 'An administrator may approve the disposal of this case.'}</p>
+      {data.disposal.approval && <p>Approved by {data.disposal.approval.approvedBy} on {data.disposal.approval.at.slice(0, 10)}:
+        {' '}{data.disposal.approval.reason}.</p>}
+      {data.destructions.length > 0 && <ul>{data.destructions.map(item => <li key={item.id} data-destruction={item.id}>
+        Destruction request received {item.receivedOn} from {item.requestedBy}: {item.scope}.</li>)}</ul>}
+      <p className="muted">EISC keeps records until the retention dates above have passed, even when a parent asks for them to be
+        destroyed sooner. An administrator then approves the disposal.</p>
+      <div className="action-row">{button('destruction', 'Record a destruction request')}</div>
+      {open === 'destruction' && <DestructionForm today={data.today} busy={busy}
+        onSubmit={content => save('/requests', content, id => ({ kind: 'destruction', id, ...content }), 'The destruction request was recorded.')} />}
     </Panel>
   </>;
 }

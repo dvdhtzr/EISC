@@ -19,6 +19,7 @@ import Claims from './routes/Claims';
 import Transition from './routes/Transition';
 import Inspections, { InspectionQueuePage } from './routes/Inspections';
 import Records from './routes/Records';
+import Disposals from './routes/Disposals';
 import Packet from './routes/Packet';
 import Consents from './routes/Consents';
 import Family from './routes/Family';
@@ -51,6 +52,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="emergency" element={<EmergencyAccess />} />
           <Route path="admin/emergency" element={<EmergencyAccess administration />} />
           <Route path="admin/accounts" element={<Accounts />} />
+          <Route path="admin/disposals" element={<Disposals />} />
           <Route path="policy-values" element={<PolicyValues />} />
           <Route path="billing-authority" element={<BillingAuthority />} />
           <Route path="billing/deposits" element={<Deposits />} />
