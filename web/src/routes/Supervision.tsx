@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { AssignmentQueue } from '../AssignmentQueue';
+import { ClaimQueue } from '../ClaimQueue';
 import type { AssignmentQueueData } from '../AssignmentQueue';
 import { deadlineLabel } from '../queue';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
@@ -151,6 +152,8 @@ export default function Supervision() {
           </tr>)}</tbody>
         </table>
       </div></Panel>}
+      {billing.length>0&&<ClaimQueue path="/api/workspace/claims/review" title="Claims to review" revision={revision}
+        onSessionExpired={onSessionExpired}/>}
       {exportCases.length>0&&<Panel title="Reviewer exports"><div className="queue-table-wrap">
         <table className="queue-table data-table" aria-label="Reviewer export cases">
           <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Exports</th><th scope="col">Last prepared</th></tr></thead>

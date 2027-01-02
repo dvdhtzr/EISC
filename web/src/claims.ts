@@ -5,6 +5,44 @@ export type HoldOwner = 'coordinator' | 'supervisor' | 'admin';
 
 export interface ClaimHold { code: string; who: HoldOwner }
 
+export type ClaimState = 'held' | 'ready' | 'approved' | 'changed' | 'released' | 'submitted' | 'withdrawn';
+export type ClaimNext = 'clear_holds' | 'approve' | 'release' | 'submit' | 'none';
+
+// Where a claim stands: a supervisor approves it, and its biller releases it and records its submission.
+export interface ClaimProgress {
+  state: ClaimState;
+  next: ClaimNext;
+  who: HoldOwner | 'biller' | null;
+  changedSinceApproval: boolean;
+  approval: { by: string; at: string; amount: number; note: string | null } | null;
+  release: { by: string; at: string } | null;
+  submission: { by: string; at: string; submittedOn: string; reference: string } | null;
+}
+
+export interface QueuedClaim {
+  caseId: string;
+  kind: 'evaluation' | 'visit';
+  claimId: string;
+  name: string;
+  serviceOn: string | null;
+  amount: number | null;
+  state: ClaimState;
+  next: ClaimNext;
+  who: HoldOwner | 'biller' | null;
+}
+
+export const stateLabels: Record<ClaimState, string> = {
+  held: 'Held', ready: 'Ready for approval', approved: 'Approved', changed: 'Changed since its approval',
+  released: 'Released', submitted: 'Submitted', withdrawn: 'Withdrawn'
+};
+
+const nextLabels: Record<ClaimNext, string> = {
+  clear_holds: 'Clear the holds', approve: 'Approve', release: 'Release', submit: 'Record the submission', none: 'Nothing'
+};
+
+export const nextLabel = (next: ClaimNext, who: QueuedClaim['who']) =>
+  next === 'none' ? nextLabels.none : `${nextLabels[next]}: ${who === 'biller' ? 'the biller' : ownerLabels[who ?? 'coordinator']}`;
+
 export interface ClaimEvaluator { accountId: string; name: string; enrolled?: boolean }
 
 // What a claim is worth and what holds it, worked out from the records as they are now.
@@ -30,6 +68,7 @@ export interface EvaluationClaim {
   openedAt: string;
   facts: EvaluationClaimFacts;
   withdrawal: { reason: string; by: string; at: string } | null;
+  progress: ClaimProgress;
 }
 
 export interface ClaimableEvaluation {
@@ -67,6 +106,7 @@ export interface VisitClaim {
   openedAt: string;
   facts: VisitClaimFacts;
   withdrawal: { reason: string; by: string; at: string } | null;
+  progress: ClaimProgress;
 }
 
 export interface ClaimableVisit {
@@ -88,6 +128,7 @@ export interface Claims {
   caseId: string;
   childName: string;
   isOpen: boolean;
+  actingAs: 'biller' | 'supervisor';
   today: string;
   evaluators: ClaimEvaluator[];
   evaluations: ClaimableEvaluation[];
