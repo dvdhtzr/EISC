@@ -31,6 +31,7 @@ public sealed partial class ScopedEventRepository
         "legal_hold_reused", "legal_hold_in_place", "legal_hold_lifted", "records_request_reused", "amendment_decided",
         "disposal_reused", "disposal_case_open", "disposal_legal_hold", "disposal_retention_running", "disposal_approved",
         "disposal_disposed", "disposal_same_person", "disposal_shared_records", "disposal_register_unavailable",
+        "exposure_reused", "exposure_closed", "exposure_receipt_recorded", "exposure_unreported",
         "document_save_reused", "document_case_closed", "document_already_filed", "document_integrity_blocked",
         "document_received_too_early", "document_changed", "document_not_opened", "document_kind_mismatch",
         "document_request_not_sent", "document_request_withdrawn", "document_request_completed",

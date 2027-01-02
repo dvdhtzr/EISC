@@ -2583,6 +2583,61 @@ async function signedIn(run) {
     await supervisor.screenshot('supervisor-disposal-carried-out');
   });
 
+  await run.check('exposure: access stops at once, the viewers are listed, and the report, receipt and closing are kept', async () => {
+    const { page } = supervisor;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    sql(`INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
+      VALUES ('AGY-A','SYN-LEAK-CHILD','child',true,'Synthetic Leak','2025-02-03','TEST',now());
+      INSERT INTO "case" SELECT (jsonb_populate_record(c,jsonb_build_object('id','SYN-LEAK','child_id','SYN-LEAK-CHILD',
+        'ei_number','SYN-EI-LEAK'))).* FROM "case" c WHERE c.id='DEMO-001';
+      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      VALUES ('AGY-A','SYN-LEAK-AUDIT','SYN-LEAK','DEMO-REVIEWER','supervisor','audit_export',now()-interval '1 day','DEMO-REVIEWER',
+        'TEST',now()-interval '1 day'),
+        ('AGY-A','SYN-LEAK-BILLING','SYN-LEAK','DEMO-BILLER','biller','billing',now()-interval '1 day','DEMO-REVIEWER',
+        'TEST',now()-interval '1 day')`);
+    await supervisor.go('/exposures');
+    await supervisor.sees('No exposure is recorded.');
+    await page.getByLabel('Case', { exact: true }).fill('SYN-LEAK');
+    await page.getByLabel('Accounts whose access stops, separated by commas').fill('DEMO-BILLER');
+    await page.getByLabel('Discovered on').fill(day(-1));
+    await page.getByLabel('What happened').fill('A synthetic billing screen was left open in a shared room');
+    await supervisor.accessible('exposure form');
+    await page.route('**/api/workspace/exposures', async route => {
+      if (route.request().method() !== 'POST') { await route.continue(); return; }
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => supervisor.button('Open the exposure').click());
+    await supervisor.alert('The outcome is uncertain.');
+    await supervisor.button('Open the exposure').click();
+    await supervisor.sees('The exposure of case SYN-LEAK was opened.');
+    assert.equal(sql(`SELECT count(*) FROM exposure WHERE case_id='SYN-LEAK'`), '1');
+    assert.equal(sql(`SELECT count(*) FROM assignment WHERE id='SYN-LEAK-BILLING' AND "end"<=now()`), '1');
+    await page.getByRole('link', { name: 'Open the exposure' }).click();
+    await supervisor.sees('Who acted on the records');
+    await supervisor.accessible('exposure');
+
+    await page.getByLabel('What was sent').selectOption('report');
+    await page.getByLabel('Sent to').fill('Synthetic bureau of early intervention');
+    await page.getByLabel('How', { exact: true }).selectOption('portal');
+    await page.getByLabel('Sent on').fill(day(0));
+    await page.getByLabel('What it said').fill('What was seen, by whom, and that access stopped');
+    await supervisor.button('Record it').click();
+    await supervisor.sees('The report was recorded.');
+    await page.getByLabel('Receipt from Synthetic bureau of early intervention on').fill(day(0));
+    await page.getByLabel('Evidence of receipt').fill('Portal confirmation SYN-0001');
+    await supervisor.button('Record the receipt').click();
+    await supervisor.sees('The receipt from Synthetic bureau of early intervention was recorded.');
+    await page.getByLabel('Closed on').fill(day(0));
+    await page.getByLabel('Why it can be closed').fill('Access stopped and the report was received');
+    await supervisor.button('Close the exposure').click();
+    await supervisor.sees('The exposure was closed.');
+    assert.equal(sql(`SELECT count(*) FROM exposure_receipt WHERE case_id='SYN-LEAK'`), '1');
+    assert.equal(sql(`SELECT count(*) FROM exposure_closure WHERE case_id='SYN-LEAK'`), '1');
+    await supervisor.accessible('exposure closed');
+    await supervisor.screenshot('supervisor-exposure-closed');
+  });
+
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
@@ -2787,7 +2842,7 @@ async function signedIn(run) {
       [coordinator, ['/queue', '/referrals', '/coverage', '/delegated-reports', '/cases/DEMO-001/delegated-reports', '/emergency',
         '/cases/DEMO-001/coordinator', '/cases/DEMO-001/documents', '/cases/DEMO-001/closing', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/ai']],
       [supervisor, ['/queue', '/referrals', '/cases/DEMO-001/supervision', '/cases/DEMO-001/billing-review', '/cases/DEMO-001/exports',
-        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values', '/billing-authority']],
+        '/cases/DEMO-001/documents', '/cases/DEMO-001/family', '/cases/DEMO-001/plan', '/cases/DEMO-001/changes', '/cases/DEMO-001/follow-up', '/cases/DEMO-001/service-visits', '/cases/DEMO-001/transition', '/cases/DEMO-001/consents', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission', '/cases/DEMO-001/evidence', '/policy-values', '/billing-authority', '/exposures']],
       [evaluator, ['/queue', '/cases/DEMO-001/evaluation', '/cases/DEMO-001/packet', '/cases/DEMO-001/findings', '/cases/DEMO-001/visits', '/cases/DEMO-001/submission']],
       [biller, ['/queue', '/billing/lines/DEMO-LINE-001', '/cases/DEMO-001/claims']]
     ];

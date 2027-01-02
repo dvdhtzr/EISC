@@ -351,6 +351,7 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
         InTransactionAsync(agencyId, async (db, tx) =>
         {
             await AuthorizeAsync(db, tx, actorId, caseId, ct);
+            await CheckNotExposedAsync(db, tx, exportId, ct);
 
             var receipt = await ReadReceiptAsync(db, tx, agencyId, exportId, ct);
             if (receipt is null || receipt.CaseId != caseId)
@@ -419,6 +420,22 @@ public sealed class AuditExportService(string connectionString, WindowsFileBlobS
         catch (PostgresException error) when (error.SqlState == "42501")
         {
             throw new UnauthorizedAccessException("Case export denied.");
+        }
+    }
+
+    // While an exposure of the export is open, nobody opens or downloads it.
+    private static async Task CheckNotExposedAsync(
+        NpgsqlConnection db, NpgsqlTransaction tx, string exportId, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand("SELECT eisc_export_release_check(@id)", db, tx);
+        command.Parameters.AddWithValue("id", exportId);
+        try
+        {
+            await command.ExecuteScalarAsync(ct);
+        }
+        catch (PostgresException error) when (error.SqlState == "23514" && error.MessageText == "export_exposed")
+        {
+            throw new OperationConflictException("export_exposed", "The export is under an exposure.");
         }
     }
 

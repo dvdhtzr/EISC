@@ -158,6 +158,8 @@ function Workspace() {
               <NavLink to="/referrals">Referrals</NavLink>}
             {session.roles.some(role => role === 'coordinator' || role === 'supervisor') &&
               <NavLink to="/inspections">Inspection requests</NavLink>}
+            {session.roles.includes('supervisor') &&
+              <NavLink to="/exposures">Exposures</NavLink>}
             {session.roles.includes('admin') &&
               <NavLink to="/admin/accounts">Accounts</NavLink>}
             {session.roles.includes('admin') &&

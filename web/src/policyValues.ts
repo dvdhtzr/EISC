@@ -1,7 +1,7 @@
 export type Activity = 'assignment_check' | 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
   | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
   | 'service_coordination_rate' | 'evaluation_rate' | 'direct_service_rate' | 'rate_modifier' | 'claim_filing_limit'
-  | 'record_retention' | 'papone_external_signing';
+  | 'record_retention' | 'exposure_reporting' | 'papone_external_signing';
 
 export type Basis = 'invented' | 'agency_approved';
 
@@ -102,6 +102,7 @@ export const activities: { activity: Activity; title: string }[] = [
   { activity: 'rate_modifier', title: 'Rate modifier by ZIP code' },
   { activity: 'claim_filing_limit', title: 'Claim filing limit' },
   { activity: 'record_retention', title: 'Record retention' },
+  { activity: 'exposure_reporting', title: 'Exposure report deadline' },
   { activity: 'papone_external_signing', title: 'Approved signing system' }
 ];
 
@@ -161,6 +162,7 @@ export const newVisitRate = (): VisitRate => ({ discipline: '', mode: '', amount
 export const startingValues: Partial<Record<Activity, Record<string, unknown>>> = {
   claim_filing_limit: { calendar_days: 90, relief_days: 30 },
   record_retention: { case_record_years: 6, billing_record_years: 6, custodian: '' },
+  exposure_reporting: { reporting_days: 7 },
   rate_modifier: { percent: 4 }
 };
 
@@ -168,7 +170,7 @@ export function toDraft(value: Record<string, unknown> = {}): Draft {
   const text = (name: string) => value[name] === undefined ? '' : String(value[name]);
   const money = (name: string) => value[name] === undefined ? '' : Number(value[name]).toFixed(2);
   return {
-    days: text('calendar_days'),
+    days: text(value.reporting_days === undefined ? 'calendar_days' : 'reporting_days'),
     reliefDays: text('relief_days'),
     inclusive: value.anchor_is_day_one === true,
     lateReferral: text('late_referral_days_before_birthday'),
@@ -241,6 +243,8 @@ export function toValue(activity: Activity, draft: Draft): Record<string, unknow
       return { calendar_days: 45, anchor_is_day_one: true };
     case 'claim_filing_limit':
       return { calendar_days: Number(draft.days), relief_days: Number(draft.reliefDays) };
+    case 'exposure_reporting':
+      return { reporting_days: Number(draft.days) };
     case 'record_retention':
       return { case_record_years: Number(draft.caseYears), billing_record_years: Number(draft.billingYears), custodian: draft.custodian.trim() };
     default:
@@ -285,6 +289,8 @@ export function describe(activity: Activity, value: Record<string, unknown>): st
       return [`${draft.system}: ${draft.approved ? 'approved' : 'not approved'}.`];
     case 'claim_filing_limit':
       return [`${draft.days} days after the service day.`, `After relief: ${draft.reliefDays} days after the written acknowledgment.`];
+    case 'exposure_reporting':
+      return [`Report an exposure within ${draft.days} days of its discovery.`];
     case 'record_retention':
       return [`Case records: ${draft.caseYears} years after the last service day.`,
         `Billing records: ${draft.billingYears} years after the last billed service day.`, `Kept by: ${draft.custodian}.`];

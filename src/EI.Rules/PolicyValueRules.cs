@@ -62,6 +62,12 @@ public static class PolicyValueRules
         public required string Custodian { get; init; }
     }
 
+    // Days to report an exposure after it was discovered. NYC expects one week.
+    private sealed record ExposureReporting
+    {
+        public required int ReportingDays { get; init; }
+    }
+
     private sealed record Signing
     {
         public required bool Approved { get; init; }
@@ -94,6 +100,7 @@ public static class PolicyValueRules
                 "record_retention" => Write<Retention>(value, Snake, x =>
                     x.CaseRecordYears is >= 6 and <= 100 && x.BillingRecordYears is >= 6 and <= 100 &&
                     x.Custodian is { Length: > 0 and <= 200 } && x.Custodian.Trim() == x.Custodian),
+                "exposure_reporting" => Write<ExposureReporting>(value, Snake, x => x.ReportingDays is >= 1 and <= 30),
                 "papone_external_signing" => Write<Signing>(value, Snake, x =>
                     x.System is not null && x.System.Length is > 0 and <= 200 && x.System.Trim() == x.System),
                 _ => throw Invalid()

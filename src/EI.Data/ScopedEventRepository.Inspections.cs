@@ -46,6 +46,18 @@ public sealed partial class ScopedEventRepository
         DocumentAsync(identity,
             $"SELECT eisc_disposal_approve({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
 
+    /// <summary>The exposures of the cases the supervisor has.</summary>
+    public Task<string> ReadExposuresAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_exposure_list({identity.ActorId})::text AS \"Value\"", ct);
+
+    /// <summary>One exposure, with everyone the audit history shows acting on what it covers.</summary>
+    public Task<string> ReadExposureAsync(RepositoryIdentity identity, string exposureId, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_exposure_read({identity.ActorId},{exposureId})::text AS \"Value\"", ct);
+
+    /// <summary>Opens an exposure, records a notification or its receipt, or closes it.</summary>
+    public Task<string> RecordExposureAsync(RepositoryIdentity identity, JsonElement body, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_exposure_record({identity.ActorId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
+
     /// <summary>The requests not yet delivered, on the cases the actor records them for.</summary>
     public Task<string> ReadInspectionQueueAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
         DocumentAsync(identity, $"SELECT eisc_inspection_queue({identity.ActorId})::text AS \"Value\"", ct);

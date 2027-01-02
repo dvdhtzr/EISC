@@ -37,6 +37,7 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("papone_external_signing", """{"approved":true,"system":"Synthetic signing"}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30}""")]
     [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":7,"custodian":"Synthetic records office"}""")]
+    [InlineData("exposure_reporting", """{"reporting_days":7}""")]
     [InlineData("papone_external_signing", """{"approved":false,"system":"Synthetic signing"}""")]
     public void A_complete_value_keeps_the_shape_that_EISC_reads(string activity, string json)
     {
@@ -65,6 +66,9 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":101,"custodian":"Synthetic records office"}""")]
     [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":6,"custodian":" "}""")]
     [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":6}""")]
+    [InlineData("exposure_reporting", """{"reporting_days":0}""")]
+    [InlineData("exposure_reporting", """{"reporting_days":31}""")]
+    [InlineData("exposure_reporting", """{}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":0}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30,"anchor_is_day_one":false}""")]
     [InlineData("referral_day_45", """{"calendar_days":45,"anchor_is_day_one":false}""")]

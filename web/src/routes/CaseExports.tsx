@@ -42,7 +42,8 @@ const problems: Record<string, string> = {
   export_storage_unavailable: 'Exports are not available, because this installation has no document storage.',
   invalid_export_request: 'Not prepared. Choose a purpose and name the recipient on one line.',
   export_integrity_blocked: 'Blocked. The stored export does not match its recorded hashes. Do not release it; tell your administrator.',
-  export_request_conflict: 'Not prepared. This request was already used with other details. Try again.'
+  export_request_conflict: 'Not prepared. This request was already used with other details. Try again.',
+  export_exposed: 'Blocked. An exposure of this export is open. It cannot be opened or downloaded until a supervisor closes the exposure.'
 };
 const downloads = {
   packet: ['Download packet (ZIP)', '.zip'],

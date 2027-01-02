@@ -654,6 +654,11 @@ GRANT EXECUTE ON FUNCTION eisc_records_request(text,text,jsonb),eisc_disposal_ap
 REVOKE ALL ON disposal_record,disposal_removed_row FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_disposal_list(text,jsonb),eisc_disposal_carry_out(text,text,jsonb) TO eisc_runtime;
 
+-- M27 part 4: the exposure record, and the stop on opening an exposed export.
+REVOKE ALL ON exposure,exposure_access_stop,exposure_notification,exposure_receipt,exposure_closure FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_exposure_list(text),eisc_exposure_read(text,text),eisc_exposure_record(text,jsonb),
+    eisc_export_release_check(text) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

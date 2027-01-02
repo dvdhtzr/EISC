@@ -132,6 +132,12 @@ function ValueFields({ activity, draft, change, fixedSystem }: {
           reliefDays => change({ reliefDays }), { min: 1, max: 3660 })}
       </div>;
 
+    case 'exposure_reporting':
+      return <>
+        {number('policy-days', 'Days to report an exposure after it is discovered', draft.days, days => change({ days }), { min: 1, max: 30 })}
+        <p className="muted">NYC expects the report within one week.</p>
+      </>;
+
     case 'record_retention':
       return <>
         <div className="form-columns">

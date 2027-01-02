@@ -46,6 +46,10 @@ internal static class AuditExportBrowserEndpoints
             {
                 return Results.Conflict(new { code = "export_integrity_blocked" });
             }
+            catch (OperationConflictException e)
+            {
+                return Results.Conflict(new { code = e.Code });
+            }
             catch (InvalidOperationException)
             {
                 return Results.Conflict(new { code = "export_request_conflict" });
