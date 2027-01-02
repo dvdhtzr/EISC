@@ -293,6 +293,12 @@ internal static class DocumentEndpoints
                 page.Remove("carriedOut");
                 return Results.Content(page.ToJsonString(), "application/json");
             }, ToolPurpose.Audit));
+        app.MapGet("/api/workspace/exposures", (Delegate)((HttpContext http) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadExposuresAsync(identity, ct)), ToolPurpose.Audit)));
+        app.MapGet("/api/workspace/exposures/{exposureId}", (HttpContext http, string exposureId) =>
+            Run(http, false, (identity, ct) => Json(repository.ReadExposureAsync(identity, exposureId, ct)), ToolPurpose.Audit));
+        app.MapPost("/api/workspace/exposures", (HttpContext http, JsonElement body) =>
+            Run(http, true, (identity, ct) => Json(repository.RecordExposureAsync(identity, body, ct)), ToolPurpose.Audit));
         app.MapGet("/api/workspace/inspections", (Func<HttpContext, Task<IResult>>)(http =>
             Run(http, false, (identity, ct) => Json(repository.ReadInspectionQueueAsync(identity, ct)), ToolPurpose.Audit)));
         app.MapGet(Case + "/transition", (HttpContext http, string caseId) =>

@@ -242,6 +242,7 @@ internal static partial class Program
                 ["GET /api/admin/accounts"] = "admin",
                 ["GET /api/admin/history"] = "admin",
                 ["GET /api/admin/disposals"] = "admin",
+                ["GET /api/workspace/exposures"] = "supervisor",
                 ["GET /api/workspace/emergency/admin/grants"] = "admin"
             };
             string[] recoveryRoles =

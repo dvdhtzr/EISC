@@ -18,6 +18,7 @@ import ServiceVisits from './routes/ServiceVisits';
 import Claims from './routes/Claims';
 import Transition from './routes/Transition';
 import Inspections, { InspectionQueuePage } from './routes/Inspections';
+import Exposures, { ExposurePage } from './routes/Exposures';
 import Records from './routes/Records';
 import Disposals from './routes/Disposals';
 import Packet from './routes/Packet';
@@ -70,6 +71,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/inspections" element={<Inspections />} />
           <Route path="cases/:caseId/records" element={<Records />} />
           <Route path="inspections" element={<InspectionQueuePage />} />
+          <Route path="exposures" element={<Exposures />} />
+          <Route path="exposures/:exposureId" element={<ExposurePage />} />
           <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/family" element={<Family />} />
           <Route path="cases/:caseId/plan" element={<Plan />} />
