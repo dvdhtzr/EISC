@@ -5,7 +5,9 @@ Replaces one EISC database with a backup of it.
 .DESCRIPTION
 Stops the captured API and worker, checks the backup, restores it beside the
 current database, and switches over only when that succeeded. The current
-database is backed up first. Blob files are added back, never removed.
+database is backed up first. Blob files are added back, never removed. The
+disposal register keeps every entry, so a disposal that the backup predates is
+reported as outstanding and is carried out again from the Disposals page.
 #>
 [CmdletBinding()]
 param(
@@ -64,6 +66,10 @@ $null = Invoke-EiscLifecycleAction 'restore' $Database {
             New-Item -ItemType Directory -Force -Path $BlobRoot | Out-Null
             Copy-Item -Path (Join-Path $saved '*') -Destination $BlobRoot -Recurse -Force
         }
+        $savedRegister = Join-Path $BackupPath 'disposal-register.jsonl'
+        if (Test-Path -LiteralPath $savedRegister) {
+            $null = Merge-EiscDisposalRegister $savedRegister (Get-EiscDisposalRegisterPath $BlobRoot)
+        }
         Switch-EiscDatabase $connection $Database $temporary
     }
     finally {
@@ -76,4 +82,10 @@ $null = Invoke-EiscLifecycleAction 'restore' $Database {
 
 $pending = @(Get-EiscMigrations | Where-Object { (Get-EiscAppliedMigrations $connection $Database) -notcontains $_ })
 if ($pending.Count -gt 0) { Write-Warning "$($pending.Count) migrations are missing from this backup. Run Update-EiscDatabase.ps1 before starting EISC." }
+$outstanding = @(Get-EiscOutstandingDisposals $connection $Database $BlobRoot)
+if ($outstanding.Count -gt 0) {
+    Write-Warning ("This backup predates $($outstanding.Count) disposals. An administrator approves and a supervisor carries them out " +
+        "again from the Disposals page before the records are used. Cases: " + ($outstanding -join ', '))
+}
+Write-Output "OUTSTANDING_DISPOSALS=$($outstanding.Count)"
 Write-Output 'WINDOWS_NATIVE_RESTORE_PASS'

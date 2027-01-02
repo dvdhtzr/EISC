@@ -105,6 +105,8 @@ public static class CaseExportSections
             ["amendment_decision"] = "amendment_decision",
             ["destruction_request"] = "destruction_request",
             ["disposal_approval"] = "disposal_approval",
+            ["disposal_record"] = "disposal_record",
+            ["disposal_removed_row"] = "disposal_removed_row",
             ["service_resumption"] = "service_resumption",
             ["transition_notice"] = "transition_notice",
             ["transition_objection"] = "transition_objection",

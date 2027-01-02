@@ -31,8 +31,15 @@ public sealed partial class ScopedEventRepository
             $"SELECT eisc_records_request({identity.ActorId},{caseId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct);
 
     /// <summary>The closed cases an administrator may approve for disposal, and the approvals.</summary>
-    public Task<string> ReadDisposalsAsync(RepositoryIdentity identity, CancellationToken ct = default) =>
-        DocumentAsync(identity, $"SELECT eisc_disposal_list({identity.ActorId})::text AS \"Value\"", ct);
+    public Task<string> ReadDisposalsAsync(RepositoryIdentity identity, string register, CancellationToken ct = default) =>
+        DocumentAsync(identity, $"SELECT eisc_disposal_list({identity.ActorId},CAST({register} AS jsonb))::text AS \"Value\"", ct);
+
+    /// <summary>The supervisor carries out an approved disposal. <paramref name="beforeCommit"/> writes the register.</summary>
+    public Task<string> CarryOutDisposalAsync(RepositoryIdentity identity, string caseId, JsonElement body,
+        Func<string, CancellationToken, Task> beforeCommit, CancellationToken ct = default) =>
+        DocumentAsync(identity,
+            $"SELECT eisc_disposal_carry_out({identity.ActorId},{caseId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct,
+            beforeCommit);
 
     /// <summary>An administrator's approval of the disposal of a closed case whose retention has passed.</summary>
     public Task<string> ApproveDisposalAsync(RepositoryIdentity identity, JsonElement body, CancellationToken ct = default) =>

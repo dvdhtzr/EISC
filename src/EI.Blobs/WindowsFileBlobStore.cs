@@ -21,6 +21,19 @@ public sealed class WindowsFileBlobStore
         Directory.CreateDirectory(_root);
     }
 
+    public string Root => _root;
+
+    /// <summary>Removes a file of a disposal. A file that is already gone is not an error.</summary>
+    public bool Remove(string bucket, string sha256)
+    {
+        if (sha256 is not { Length: 64 } || sha256.Any(c => !Uri.IsHexDigit(c) || char.IsUpper(c)))
+            throw new ArgumentException("Invalid blob hash.", nameof(sha256));
+        var path = Path.Combine(BucketPath(bucket), sha256);
+        if (!File.Exists(path)) return false;
+        File.Delete(path);
+        return true;
+    }
+
     public Task ProvisionBucketsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

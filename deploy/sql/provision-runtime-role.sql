@@ -648,8 +648,11 @@ GRANT EXECUTE ON FUNCTION eisc_records_read(text,text),eisc_records_hold(text,te
 
 -- M27 part 3a: amendment and destruction requests, and the administrator's approval of a disposal.
 REVOKE ALL ON amendment_request,amendment_decision,destruction_request,disposal_approval FROM eisc_runtime,eisc_packet_operator;
-GRANT EXECUTE ON FUNCTION eisc_records_request(text,text,jsonb),eisc_disposal_list(text),eisc_disposal_approve(text,jsonb)
-    TO eisc_runtime;
+GRANT EXECUTE ON FUNCTION eisc_records_request(text,text,jsonb),eisc_disposal_approve(text,jsonb) TO eisc_runtime;
+
+-- M27 part 3b: carrying out a disposal, and the administrator's list with the disposals a restore left outstanding.
+REVOKE ALL ON disposal_record,disposal_removed_row FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_disposal_list(text,jsonb),eisc_disposal_carry_out(text,text,jsonb) TO eisc_runtime;
 
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any

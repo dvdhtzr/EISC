@@ -121,7 +121,22 @@ try {
     Set-Setting 'EISC_ACCEPTANCE_DATABASE' $database
     Set-Setting 'EISC_M2_DB_PASSWORD' $AdminPassword
     Invoke-Checked $repo 'dotnet' @($fixture, '--prepare-interactive')
+    # Taken before the walkthrough carries out a disposal, to show that a restore of it reports the disposal.
+    $signed = @{ AdminPassword = $AdminPassword; Database = $database; PostgresBin = $connection.Bin; BlobRoot = (Join-Path $work 'signed-in-blobs') }
+    $signedFolders = @{ BackupRoot = (Join-Path $work 'signed-in-backups'); RuntimeDirectory = (Join-Path $work 'runtime') }
+    $early = (& (Join-Path $scripts 'Backup-EiscRuntime.ps1') @signed -BackupRoot $signedFolders.BackupRoot) -replace '^.* PATH=', ''
+    Use-Database $database
     Invoke-Walkthrough 'signed-in'
+
+    # After the disposal the audit chain verifies and nothing is outstanding. A restore of the earlier backup lists it.
+    $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @signed | Out-String | ConvertFrom-Json
+    if (-not $status.auditChainValid -or @($status.outstandingDisposals).Count -ne 0) { throw 'The database after the disposal is wrong.' }
+    $restored = @(& (Join-Path $scripts 'Restore-EiscRuntime.ps1') @signed @signedFolders -BackupPath $early -ConfirmDestructiveRestore 3>$null)
+    $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @signed | Out-String | ConvertFrom-Json
+    if ($restored -notcontains 'OUTSTANDING_DISPOSALS=1' -or @($status.outstandingDisposals) -notcontains 'SYN-OLD' -or -not $status.auditChainValid) {
+        throw "A restore of a backup from before the disposal does not list it: $($restored -join ' ')"
+    }
+    Write-Host 'M27_DISPOSAL_RESTORE_PASS' -ForegroundColor Green
 
     $blobs = Join-Path $work 'blobs'
     $lifecycle = @{ AdminPassword = $AdminPassword; Database = $demoDatabase; PostgresBin = $connection.Bin; BlobRoot = $blobs }

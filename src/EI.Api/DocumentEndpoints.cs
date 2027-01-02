@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using EI.Agents;
 using EI.Blobs;
 using EI.Data;
@@ -274,6 +275,24 @@ internal static class DocumentEndpoints
             Run(http, true, (identity, ct) => Json(repository.RecordHoldAsync(identity, caseId, body, ct)), ToolPurpose.Audit));
         app.MapPost(Case + "/records/requests", (HttpContext http, string caseId, JsonElement body) =>
             Run(http, true, (identity, ct) => Json(repository.RecordRecordsRequestAsync(identity, caseId, body, ct)), ToolPurpose.Audit));
+        // The register is written before the commit, so a disposal is never held without it. The files go after the
+        // commit; the same request again removes any that remain.
+        app.MapPost(Case + "/records/disposal", (HttpContext http, string caseId, JsonElement body) =>
+            Run(http, true, async (identity, ct) =>
+            {
+                if (blobs is null) return Results.Conflict(new { code = "disposal_register_unavailable" });
+                var register = new DisposalRegister(blobs.Root);
+                var json = await repository.CarryOutDisposalAsync(identity, caseId, body, async (answer, token) =>
+                {
+                    using var carried = JsonDocument.Parse(answer);
+                    await register.AppendAsync(carried.RootElement.GetProperty("carriedOut"), token);
+                }, ct);
+                var page = JsonNode.Parse(json)!.AsObject();
+                foreach (var file in page["carriedOut"]!["files"]!.AsArray())
+                    blobs.Remove(file!["bucket"]!.GetValue<string>(), file["sha256"]!.GetValue<string>());
+                page.Remove("carriedOut");
+                return Results.Content(page.ToJsonString(), "application/json");
+            }, ToolPurpose.Audit));
         app.MapGet("/api/workspace/inspections", (Func<HttpContext, Task<IResult>>)(http =>
             Run(http, false, (identity, ct) => Json(repository.ReadInspectionQueueAsync(identity, ct)), ToolPurpose.Audit)));
         app.MapGet(Case + "/transition", (HttpContext http, string caseId) =>

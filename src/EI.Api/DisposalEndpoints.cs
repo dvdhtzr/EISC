@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EI.Agents;
+using EI.Blobs;
 using EI.Data;
 
 namespace EI.Api;
@@ -10,7 +11,7 @@ internal static class DisposalEndpoints
     private const string Base = "/api/admin/disposals";
 
     internal static void Install(WebApplication app, BrowserCallContextAuthenticator authenticator,
-        ScopedEventRepository repository)
+        ScopedEventRepository repository, WindowsFileBlobStore? blobs)
     {
         async Task<IResult> Run(HttpContext http, bool mutation,
             Func<RepositoryIdentity, CancellationToken, Task<string>> action)
@@ -31,7 +32,9 @@ internal static class DisposalEndpoints
             catch (OperationConflictException e) { return Results.Conflict(new { code = e.Code }); }
         }
 
-        app.MapGet(Base, (Delegate)((HttpContext http) => Run(http, false, repository.ReadDisposalsAsync)));
+        // The register names disposals that a restored older backup does not hold.
+        app.MapGet(Base, (Delegate)((HttpContext http) => Run(http, false, async (identity, ct) =>
+            await repository.ReadDisposalsAsync(identity, blobs is null ? "[]" : await new DisposalRegister(blobs.Root).ReadAsync(ct), ct))));
         app.MapPost(Base, (HttpContext http, JsonElement body) =>
             Run(http, true, (identity, ct) => repository.ApproveDisposalAsync(identity, body, ct)));
     }
