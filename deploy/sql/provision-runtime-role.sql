@@ -642,6 +642,10 @@ REVOKE ALL ON inspection_request,inspection_delivery,inspection_dispute FROM eis
 GRANT EXECUTE ON FUNCTION eisc_inspection_read(text,text),eisc_inspection_record(text,text,jsonb),eisc_inspection_queue(text)
     TO eisc_runtime;
 
+-- M27 part 2: retention dates and legal holds, placed and lifted by a supervisor with the audit export.
+REVOKE ALL ON legal_hold,legal_hold_release FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_records_read(text,text),eisc_records_hold(text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

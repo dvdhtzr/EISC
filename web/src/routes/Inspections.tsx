@@ -77,7 +77,8 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   </section>;
 
   return <>
-    <p className="case-breadcrumb"><Link to="/inspections">Inspection requests</Link> / {data.caseId}</p>
+    <p className="case-breadcrumb"><Link to="/inspections">Inspection requests</Link> / {data.caseId} / <Link
+      to={`${pages}/records`}>Retention and holds</Link></p>
     <PageHeading eyebrow={data.caseId} title={`Parent inspection requests for ${data.childName}`}
       description="A parent may inspect the early intervention record. Each request is due within 10 days, before any meeting or hearing, and within five working days when mediation or a hearing was asked for. Weekends do not count as working days. Agency holidays are not known to EISC, so count them yourself." />
     {error && <div className="error-message" role="alert">{error}</div>}

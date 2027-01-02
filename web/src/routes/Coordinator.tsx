@@ -696,9 +696,11 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                   : <Notice>Closing requires a separate transition assignment.</Notice>}
               </Panel>}
 
-            <Panel title="Parent inspection">
+            <Panel title="Records">
               <p><Link to={`/cases/${encodeURIComponent(caseId)}/inspections`}>Inspection requests of this case</Link> records a
                 parent&apos;s request to see the record, its due date and its delivery.</p>
+              <p><Link to={`/cases/${encodeURIComponent(caseId)}/records`}>Retention and holds</Link> shows how long the
+                records are kept, and any legal hold.</p>
             </Panel>
 
             <Panel title="Plans and consents">

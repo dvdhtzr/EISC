@@ -1,7 +1,7 @@
 export type Activity = 'assignment_check' | 'initial_contact' | 'initial_appointment' | 'mde_packet' | 'referral_day_45'
   | 'nyc_service_start' | 'state_service_start' | 'transition' | 'service_coordination_billing'
   | 'service_coordination_rate' | 'evaluation_rate' | 'direct_service_rate' | 'rate_modifier' | 'claim_filing_limit'
-  | 'papone_external_signing';
+  | 'record_retention' | 'papone_external_signing';
 
 export type Basis = 'invented' | 'agency_approved';
 
@@ -81,6 +81,9 @@ export interface Draft {
   modifierModes: string[];
   system: string;
   approved: boolean;
+  caseYears: string;
+  billingYears: string;
+  custodian: string;
 }
 
 export const activities: { activity: Activity; title: string }[] = [
@@ -98,6 +101,7 @@ export const activities: { activity: Activity; title: string }[] = [
   { activity: 'direct_service_rate', title: 'Visit rates' },
   { activity: 'rate_modifier', title: 'Rate modifier by ZIP code' },
   { activity: 'claim_filing_limit', title: 'Claim filing limit' },
+  { activity: 'record_retention', title: 'Record retention' },
   { activity: 'papone_external_signing', title: 'Approved signing system' }
 ];
 
@@ -156,6 +160,7 @@ export const newVisitRate = (): VisitRate => ({ discipline: '', mode: '', amount
 // The value a new proposal starts from, when no version is approved yet.
 export const startingValues: Partial<Record<Activity, Record<string, unknown>>> = {
   claim_filing_limit: { calendar_days: 90, relief_days: 30 },
+  record_retention: { case_record_years: 6, billing_record_years: 6, custodian: '' },
   rate_modifier: { percent: 4 }
 };
 
@@ -188,7 +193,10 @@ export function toDraft(value: Record<string, unknown> = {}): Draft {
     modifierActivities: (value.activities as string[] | undefined) ?? [],
     modifierModes: (value.modes as string[] | undefined) ?? [],
     system: text('system'),
-    approved: value.approved !== false
+    approved: value.approved !== false,
+    caseYears: text('case_record_years'),
+    billingYears: text('billing_record_years'),
+    custodian: text('custodian')
   };
 }
 
@@ -233,6 +241,8 @@ export function toValue(activity: Activity, draft: Draft): Record<string, unknow
       return { calendar_days: 45, anchor_is_day_one: true };
     case 'claim_filing_limit':
       return { calendar_days: Number(draft.days), relief_days: Number(draft.reliefDays) };
+    case 'record_retention':
+      return { case_record_years: Number(draft.caseYears), billing_record_years: Number(draft.billingYears), custodian: draft.custodian.trim() };
     default:
       return { calendar_days: Number(draft.days), anchor_is_day_one: draft.inclusive };
   }
@@ -275,6 +285,9 @@ export function describe(activity: Activity, value: Record<string, unknown>): st
       return [`${draft.system}: ${draft.approved ? 'approved' : 'not approved'}.`];
     case 'claim_filing_limit':
       return [`${draft.days} days after the service day.`, `After relief: ${draft.reliefDays} days after the written acknowledgment.`];
+    case 'record_retention':
+      return [`Case records: ${draft.caseYears} years after the last service day.`,
+        `Billing records: ${draft.billingYears} years after the last billed service day.`, `Kept by: ${draft.custodian}.`];
     default:
       return [`${draft.days} calendar days. The starting date ${draft.inclusive ? 'is day 1' : 'is not counted'}.`];
   }

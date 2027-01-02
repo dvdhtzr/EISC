@@ -106,6 +106,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Claim steps, approval by a supervisor and release and submission by the biller: [`docs/M26_CLAIM_STEPS.md`](docs/M26_CLAIM_STEPS.md).
 - Claim payments, payer decisions, remittances, deposits and the filing limit of claims: [`docs/M26_CLAIM_PAYMENTS.md`](docs/M26_CLAIM_PAYMENTS.md).
 - Parent inspection requests, their due dates, deliveries and disputes: [`docs/M27_INSPECTION_REQUESTS.md`](docs/M27_INSPECTION_REQUESTS.md).
+- Retention dates of each case and legal holds: [`docs/M27_RETENTION_HOLDS.md`](docs/M27_RETENTION_HOLDS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

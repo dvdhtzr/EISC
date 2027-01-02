@@ -2458,6 +2458,39 @@ async function signedIn(run) {
     await supervisor.screenshot('supervisor-inspection-delivered');
   });
 
+  await run.check('retention and holds: the case shows until when it is kept, and a supervisor places and lifts a hold', async () => {
+    const { page } = coordinator, review = supervisor.page, root = '/cases/DEMO-001';
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Retention and holds' }).click();
+    await page.locator('[data-retention=case_record]').getByText('6 years').waitFor();
+    await coordinator.sees('No retention value is approved, so the New York minimum of six years applies.');
+    assert.equal(await page.getByRole('button', { name: 'Place a legal hold' }).count(), 0);
+    await coordinator.accessible('retention and holds');
+
+    // The hold, saved once through a lost answer, then lifted with its reason.
+    await supervisor.go(`${root}/records`);
+    await supervisor.button('Place a legal hold').click();
+    await review.getByLabel('Why the records are held').fill('Synthetic litigation notice');
+    await supervisor.accessible('legal hold form');
+    await review.route('**/api/workspace/cases/DEMO-001/records/holds', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => supervisor.button('Place the hold').click());
+    await supervisor.alert('The outcome is uncertain.');
+    await supervisor.button('Place the hold').click();
+    await supervisor.sees('The hold was placed.');
+    assert.equal(sql(`SELECT count(*) FROM legal_hold WHERE case_id='DEMO-001'`), '1');
+    await review.locator('[data-held=true]').getByText('On hold.').waitFor();
+    await supervisor.button('Lift the legal hold').click();
+    await review.getByLabel('Why the hold ends').fill('Synthetic matter closed');
+    await supervisor.button('Lift the hold').click();
+    await supervisor.sees('The hold was lifted.');
+    await review.locator('[data-held=false]').waitFor();
+    await supervisor.accessible('legal hold lifted');
+    await supervisor.screenshot('supervisor-legal-hold');
+  });
+
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;

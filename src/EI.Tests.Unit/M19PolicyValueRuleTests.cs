@@ -36,6 +36,7 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("transition", Transition)]
     [InlineData("papone_external_signing", """{"approved":true,"system":"Synthetic signing"}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30}""")]
+    [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":7,"custodian":"Synthetic records office"}""")]
     [InlineData("papone_external_signing", """{"approved":false,"system":"Synthetic signing"}""")]
     public void A_complete_value_keeps_the_shape_that_EISC_reads(string activity, string json)
     {
@@ -60,6 +61,10 @@ public sealed class M19PolicyValueRuleTests
     [InlineData("initial_contact", "null")]
     [InlineData("referral_day_45", """{"calendar_days":44,"anchor_is_day_one":true}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90}""")]
+    [InlineData("record_retention", """{"case_record_years":5,"billing_record_years":6,"custodian":"Synthetic records office"}""")]
+    [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":101,"custodian":"Synthetic records office"}""")]
+    [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":6,"custodian":" "}""")]
+    [InlineData("record_retention", """{"case_record_years":6,"billing_record_years":6}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":0}""")]
     [InlineData("claim_filing_limit", """{"calendar_days":90,"relief_days":30,"anchor_is_day_one":false}""")]
     [InlineData("referral_day_45", """{"calendar_days":45,"anchor_is_day_one":false}""")]
