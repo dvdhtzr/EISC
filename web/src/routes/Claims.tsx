@@ -5,6 +5,7 @@ import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { money } from '../billing';
 import { useCaseSaves } from '../caseSaves';
+import { ClaimPaymentsPanel } from '../ClaimPayments';
 import { holdLabel, nextLabel, stateLabels } from '../claims';
 import type { ClaimableEvaluation, ClaimableVisit, ClaimEvaluator, ClaimProgress, Claims as ClaimData, EvaluationClaim, VisitClaim } from '../claims';
 import { disciplines } from '../plan';
@@ -62,7 +63,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / Claims</p>
     <PageHeading eyebrow={data.caseId} title={`Claims of ${data.childName}`}
-      description="One claim for each evaluation, however many visits it took, and one for each delivered visit. What holds a claim says who must act. EISC sends nothing." />
+      description="One claim for each evaluation, however many visits it took, and one for each delivered visit. What holds a claim says who must act. After its submission, the payer's decisions and remittances are recorded here. EISC sends nothing." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
     {!data.isOpen && <p className="muted">This case is closed. Its claims can be read and not changed.</p>}
@@ -235,7 +236,8 @@ function VisitClaimRow({ claim, isOpen, busy, open, toggle, save, steps }: {
   </article>;
 }
 
-// The steps of one claim: a supervisor approves it, and the biller releases it and records its submission.
+// The steps of one claim: a supervisor approves it, and the biller releases it and records its submission. What the payer
+// decided and paid follows.
 function Steps({ kind, claimId, progress, actingAs, isOpen, today, busy, open, toggle, save }: {
   kind: 'evaluation' | 'visit'; claimId: string; progress: ClaimProgress; actingAs: 'biller' | 'supervisor'; isOpen: boolean;
   today: string; busy: boolean; open: string | null; toggle: (key: string) => void; save: Save;
@@ -264,6 +266,8 @@ function Steps({ kind, claimId, progress, actingAs, isOpen, today, busy, open, t
     {progress.submission && <p>Submitted on {progress.submission.submittedOn}, claim reference {progress.submission.reference},
       recorded by {progress.submission.by}.</p>}
     {action}
+    <ClaimPaymentsPanel claimId={claimId} progress={progress} actingAs={actingAs} isOpen={isOpen} today={today} busy={busy} open={open}
+      toggle={toggle} record={(content, notice) => save('/payments', content, id => ({ id, claimKind: kind, claimId, ...content }), notice)} />
   </div>;
 }
 

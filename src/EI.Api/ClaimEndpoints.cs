@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EI.Agents;
 using EI.Data;
 
@@ -5,6 +6,7 @@ namespace EI.Api;
 
 // Claims of one case: the biller of the case opens one claim for each evaluation and each delivered visit, and withdraws one opened by mistake.
 // A supervisor with the billing review of the case approves a claim; the biller releases it and records its submission.
+// After it, the biller records the payer's decisions and remittances, and the supervisor confirms each remittance.
 internal static class ClaimEndpoints
 {
     private const string Base = "/api/workspace/cases/{caseId}/claims";
@@ -54,6 +56,10 @@ internal static class ClaimEndpoints
             RunAs(http, true, [body.Step == "approval" ? ToolPurpose.Audit : ToolPurpose.Billing],
                 (identity, ct) => repository.RecordClaimStepAsync(identity, caseId, body, ct)));
 
+        app.MapPost(Base + "/payments", (HttpContext http, string caseId, JsonElement body) =>
+            RunAs(http, true, [IsConfirmation(body) ? ToolPurpose.Audit : ToolPurpose.Billing],
+                (identity, ct) => repository.RecordClaimPaymentAsync(identity, caseId, body, ct)));
+
         app.MapGet("/api/workspace/claims", (Func<HttpContext, Task<IResult>>)(http =>
             Run(http, false, (identity, ct) => repository.ReadClaimsQueueAsync(identity, "biller", ct))));
 
@@ -74,4 +80,8 @@ internal static class ClaimEndpoints
             (HttpContext http, string caseId, string claimId, ClaimWithdrawal body) =>
                 Run(http, true, (identity, ct) => repository.WithdrawVisitClaimAsync(identity, caseId, claimId, body, ct)));
     }
+
+    private static bool IsConfirmation(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Object && body.TryGetProperty("kind", out var kind)
+        && kind.ValueKind == JsonValueKind.String && kind.GetString() == "confirmation";
 }

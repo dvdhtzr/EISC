@@ -26,7 +26,10 @@ public sealed partial class ScopedEventRepository
         "evaluation_claim_reused", "evaluation_claimed", "evaluation_not_completed", "evaluation_claim_withdrawn", "claim_case_closed",
         "visit_claim_reused", "visit_claimed", "visit_not_billable", "delivered_visit_voided", "visit_claim_withdrawn",
         "claim_step_reused", "claim_withdrawn", "claim_released", "claim_held", "claim_approved", "claim_reviewer_not_independent",
-        "claim_not_approved", "claim_changed_since_approval", "claim_not_released", "claim_submitted", "claim_reference_used"
+        "claim_not_approved", "claim_changed_since_approval", "claim_not_released", "claim_submitted", "claim_reference_used",
+        "filing_limit_passed", "relief_limit_passed", "claim_payment_reused", "claim_not_submitted", "payer_outcome_nothing_to_correct",
+        "payer_outcome_needs_correction", "claim_no_payment_decision", "remittance_reference_used", "remittance_confirmed",
+        "filing_relief_submitted", "filing_limit_unknown", "filing_relief_recorded"
     ];
 
     public Task<string> ReadClaimsAsync(RepositoryIdentity identity, string caseId, CancellationToken ct = default) =>
@@ -69,6 +72,16 @@ public sealed partial class ScopedEventRepository
         return BillingAuthorityAsync(identity, $"SELECT eisc_claims_step({identity.ActorId},{caseId},{body}::jsonb)::text AS \"Value\"", ct,
             ClaimConflicts);
     }
+
+    /// <summary>
+    /// What happened after a claim's submission: the payer's decision or its correction and a remittance, which its biller
+    /// records, and the remittance's confirmation, which a supervisor records. Relief from the filing limit comes before the
+    /// submission. The database checks the shape of each kind.
+    /// </summary>
+    public Task<string> RecordClaimPaymentAsync(RepositoryIdentity identity, string caseId, JsonElement body, CancellationToken ct = default) =>
+        BillingAuthorityAsync(identity,
+            $"SELECT eisc_claims_payment({identity.ActorId},{caseId},CAST({body.GetRawText()} AS jsonb))::text AS \"Value\"", ct,
+            ClaimConflicts);
 
     /// <summary>The claims of the cases the actor bills, or reviews the billing of.</summary>
     public Task<string> ReadClaimsQueueAsync(RepositoryIdentity identity, string role, CancellationToken ct = default) =>
