@@ -2491,6 +2491,60 @@ async function signedIn(run) {
     await supervisor.screenshot('supervisor-legal-hold');
   });
 
+  await run.check('amendment and disposal: a refused amendment keeps the hearing notice, and an administrator approves a disposal once', async () => {
+    const { page } = coordinator, review = supervisor.page, root = '/cases/DEMO-001';
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/records`);
+    await coordinator.button('Record an amendment request').click();
+    await page.getByLabel('Amendment request received on').fill(day(-1));
+    await page.getByLabel("Asked by (not the child's name)").fill('Parent of the child');
+    await page.getByLabel('Record the parent names').fill('Evaluation summary');
+    await page.getByLabel('Change the parent asks for').fill('Remove the motor finding');
+    await coordinator.accessible('amendment request form');
+    await coordinator.button('Record the amendment request').click();
+    await coordinator.sees('The amendment request was recorded.');
+    const requestId = sql(`SELECT id FROM amendment_request WHERE case_id='DEMO-001'`);
+
+    await supervisor.go(`${root}/records`);
+    const request = review.locator(`[data-amendment="${requestId}"]`);
+    await request.getByRole('button', { name: 'Decide on the amendment of Evaluation summary' }).click();
+    await request.getByLabel('Decision').selectOption('refused');
+    await request.getByLabel('Decided on').fill(day(0));
+    await request.getByLabel('Reason').fill('The finding matches the signed report');
+    await request.getByLabel('Parent told of the right to a hearing on').fill(day(0));
+    await supervisor.accessible('amendment decision form');
+    await supervisor.button('Record the decision').click();
+    await supervisor.sees('The decision was recorded.');
+    await request.getByText(`parent was told of the right to a hearing on ${day(0)}`, { exact: false }).waitFor();
+    assert.equal(await request.getAttribute('data-amendment-status'), 'refused');
+    await supervisor.accessible('amendment refused');
+
+    // A closed case referred 20 years ago, with no service, may be disposed of. The first answer is lost.
+    sql(`INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
+      VALUES ('AGY-A','SYN-OLD-CHILD','child',true,'Synthetic Elder','2006-02-03','TEST',now());
+      INSERT INTO "case" SELECT (jsonb_populate_record(c,jsonb_build_object('id','SYN-OLD','child_id','SYN-OLD-CHILD','ei_number','SYN-EI-OLD',
+        'referral_date',(current_date-7305)::text,'status','closed'))).* FROM "case" c WHERE c.id='DEMO-001'`);
+    await admin.go('/admin/disposals');
+    const closed = admin.page.locator('[data-disposal-case=SYN-OLD]');
+    await closed.getByRole('button', { name: 'Approve the disposal of case SYN-OLD' }).click();
+    await closed.getByLabel('Why it may be disposed of').selectOption('retention_reached');
+    await closed.getByLabel('What you checked').fill('Synthetic retention review');
+    await admin.accessible('disposal approval form');
+    await admin.page.route('**/api/admin/disposals', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await admin.expecting(/ERR_CONNECTION_RESET/, () => admin.button('Approve the disposal').click());
+    await admin.alert('The outcome is uncertain.');
+    await admin.button('Approve the disposal').click();
+    await admin.sees('The disposal of case SYN-OLD was approved. A second person carries it out.');
+    assert.equal(sql(`SELECT count(*) FROM disposal_approval WHERE case_id='SYN-OLD'`), '1');
+    assert.equal(await closed.getAttribute('data-disposal'), 'approved');
+    await admin.accessible('disposal approved');
+    await admin.screenshot('admin-disposal-approved');
+  });
+
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;

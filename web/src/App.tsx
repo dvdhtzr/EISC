@@ -164,6 +164,8 @@ function Workspace() {
               <NavLink to="/admin/emergency">Emergency grants</NavLink>}
             {session.roles.includes('admin') &&
               <NavLink to="/admin/assignments">Case assignments</NavLink>}
+            {session.roles.includes('admin') &&
+              <NavLink to="/admin/disposals">Disposals</NavLink>}
             {(session.roles.includes('admin') || session.roles.includes('supervisor')) &&
               <NavLink to="/policy-values">Policy values</NavLink>}
             {(session.roles.includes('admin') || session.roles.includes('supervisor')) &&
