@@ -54,6 +54,14 @@ public static class PolicyValueRules
         public required int ReliefDays { get; init; }
     }
 
+    // How long records are kept after the last service day. New York requires at least six years (10 NYCRR 69-4.26).
+    private sealed record Retention
+    {
+        public required int CaseRecordYears { get; init; }
+        public required int BillingRecordYears { get; init; }
+        public required string Custodian { get; init; }
+    }
+
     private sealed record Signing
     {
         public required bool Approved { get; init; }
@@ -83,6 +91,9 @@ public static class PolicyValueRules
                 "rate_modifier" => Write<RateModifierTerms>(value, Camel, ClaimRateRules.IsValid),
                 "claim_filing_limit" => Write<FilingLimit>(value, Snake, x =>
                     x.CalendarDays is > 0 and <= 3660 && x.ReliefDays is > 0 and <= 3660),
+                "record_retention" => Write<Retention>(value, Snake, x =>
+                    x.CaseRecordYears is >= 6 and <= 100 && x.BillingRecordYears is >= 6 and <= 100 &&
+                    x.Custodian is { Length: > 0 and <= 200 } && x.Custodian.Trim() == x.Custodian),
                 "papone_external_signing" => Write<Signing>(value, Snake, x =>
                     x.System is not null && x.System.Length is > 0 and <= 200 && x.System.Trim() == x.System),
                 _ => throw Invalid()

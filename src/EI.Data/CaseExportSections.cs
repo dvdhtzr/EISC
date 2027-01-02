@@ -99,6 +99,8 @@ public static class CaseExportSections
             ["inspection_request"] = "inspection_request",
             ["inspection_delivery"] = "inspection_delivery",
             ["inspection_dispute"] = "inspection_dispute",
+            ["legal_hold"] = "legal_hold",
+            ["legal_hold_release"] = "legal_hold_release",
             ["service_resumption"] = "service_resumption",
             ["transition_notice"] = "transition_notice",
             ["transition_objection"] = "transition_objection",

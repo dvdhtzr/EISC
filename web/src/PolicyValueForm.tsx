@@ -132,6 +132,19 @@ function ValueFields({ activity, draft, change, fixedSystem }: {
           reliefDays => change({ reliefDays }), { min: 1, max: 3660 })}
       </div>;
 
+    case 'record_retention':
+      return <>
+        <div className="form-columns">
+          {number('policy-case-years', 'Years to keep case records', draft.caseYears, caseYears => change({ caseYears }), { min: 6, max: 100 })}
+          {number('policy-billing-years', 'Years to keep billing records', draft.billingYears,
+            billingYears => change({ billingYears }), { min: 6, max: 100 })}
+        </div>
+        <label htmlFor="policy-custodian">Who keeps the records</label>
+        <input id="policy-custodian" required maxLength={200} value={draft.custodian} autoComplete="off"
+          onChange={event => change({ custodian: event.target.value })} />
+        <p className="muted">Counted from the last service day. New York requires at least six years.</p>
+      </>;
+
     case 'service_coordination_rate':
       return number('policy-amount', 'Dollars for each unit', draft.amount, amount => change({ amount }),
         { step: 0.01, max: 100000 });

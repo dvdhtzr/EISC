@@ -28,6 +28,7 @@ public sealed partial class ScopedEventRepository
     private static readonly string[] DocumentConflicts =
     [
         "inspection_reused", "inspection_delivered", "inspection_export_required",
+        "legal_hold_reused", "legal_hold_in_place", "legal_hold_lifted",
         "document_save_reused", "document_case_closed", "document_already_filed", "document_integrity_blocked",
         "document_received_too_early", "document_changed", "document_not_opened", "document_kind_mismatch",
         "document_request_not_sent", "document_request_withdrawn", "document_request_completed",

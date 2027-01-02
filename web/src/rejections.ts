@@ -7,6 +7,9 @@ const reasons: Record<string, string> = {
   case_closed: 'The case is closed, so nothing new can be recorded on it.',
   inspection_reused: 'This entry was already saved with other details. Refresh to see what was recorded.',
   inspection_delivered: 'This request was already delivered. Refresh to see the delivery.',
+  legal_hold_reused: 'This hold was already saved with another reason. Refresh to see what was recorded.',
+  legal_hold_in_place: 'This case is already on hold. Refresh to see the hold.',
+  legal_hold_lifted: 'This hold was already lifted. Refresh to see the current state.',
   inspection_export_required:
     'Choose a reviewer export of this case prepared for parent inspection after the request arrived. Prepare one on the exports page first.',
   task_already_closed: 'This task is already closed. Refresh to see the closing evidence.',
