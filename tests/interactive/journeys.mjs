@@ -2407,6 +2407,57 @@ async function signedIn(run) {
     await biller.screenshot('biller-claim-payments');
   });
 
+  await run.check('inspection requests: the coordinator records a request, and a supervisor delivers it through a parent inspection export', async () => {
+    const { page } = coordinator, review = supervisor.page, root = '/cases/DEMO-001';
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    await coordinator.go(`${root}/coordinator`);
+    await page.getByRole('link', { name: 'Inspection requests of this case' }).click();
+    await coordinator.sees('No inspection request recorded.');
+    await coordinator.accessible('inspection requests');
+
+    // The request, saved once through a lost answer. It is due 10 days after it was received.
+    await coordinator.button('Record an inspection request').click();
+    await page.getByLabel('Request received on').fill(day(-2));
+    await page.getByLabel('Asked by').fill('Parent of the child');
+    await page.getByLabel('What the parent asked to see').fill('The evaluation reports');
+    await coordinator.accessible('inspection request form');
+    await page.route('**/api/workspace/cases/DEMO-001/inspections', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await coordinator.expecting(/ERR_CONNECTION_RESET/, () => coordinator.button('Record the request').click());
+    await coordinator.alert('The outcome is uncertain.');
+    await coordinator.button('Record the request').click();
+    await coordinator.sees('The request was recorded.');
+    assert.equal(sql(`SELECT count(*) FROM inspection_request WHERE case_id='DEMO-001'`), '1');
+    const requestId = sql(`SELECT id FROM inspection_request WHERE case_id='DEMO-001'`);
+    const request = page.locator(`[data-inspection="${requestId}"]`);
+    await request.getByText(`Due by ${day(8)}, in 8 days.`).waitFor();
+    assert.equal(await request.getByRole('button', { name: /^Record the delivery/ }).count(), 0);
+    await coordinator.go('/inspections');
+    await page.locator(`[data-inspection="${requestId}"]`).getByText('Case DEMO-001: The evaluation reports').waitFor();
+    await coordinator.accessible('inspection queue');
+
+    // The supervisor prepares a parent inspection export and records its delivery, with what was withheld.
+    await supervisor.go(`${root}/exports`);
+    await prepareExport(supervisor, 'Parent inspection', 'Parent of the child');
+    await supervisor.go(`${root}/inspections`);
+    const delivered = review.locator(`[data-inspection="${requestId}"]`);
+    await delivered.getByRole('button', { name: 'Record the delivery of The evaluation reports' }).click();
+    await delivered.getByLabel('Reviewer export given to the parent').selectOption({ index: 1 });
+    await delivered.getByLabel('Delivered on').fill(day(0));
+    await delivered.getByLabel('How it was delivered').selectOption('in_person');
+    await delivered.getByLabel('What was withheld and why, if anything').fill("Another child's name in a shared note");
+    await supervisor.accessible('inspection delivery form');
+    await supervisor.button('Record the delivery').click();
+    await supervisor.sees('The delivery was recorded. The request is closed.');
+    await delivered.getByText(`Delivered on ${day(0)}.`).waitFor();
+    assert.equal(await delivered.getAttribute('data-inspection-status'), 'delivered');
+    await supervisor.accessible('inspection delivered');
+    await supervisor.screenshot('supervisor-inspection-delivered');
+  });
+
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;

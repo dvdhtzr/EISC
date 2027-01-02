@@ -696,6 +696,11 @@ function CaseWorkspace({ caseId }: { caseId: string }) {
                   : <Notice>Closing requires a separate transition assignment.</Notice>}
               </Panel>}
 
+            <Panel title="Parent inspection">
+              <p><Link to={`/cases/${encodeURIComponent(caseId)}/inspections`}>Inspection requests of this case</Link> records a
+                parent&apos;s request to see the record, its due date and its delivery.</p>
+            </Panel>
+
             <Panel title="Plans and consents">
               <details>
                 <summary>Plan records ({snapshot.scopes.includes('plans')

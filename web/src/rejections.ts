@@ -5,6 +5,10 @@ const reasons: Record<string, string> = {
   contact_already_corrected:
     'This note was already corrected, possibly in another window. Refresh, then correct the current version.',
   case_closed: 'The case is closed, so nothing new can be recorded on it.',
+  inspection_reused: 'This entry was already saved with other details. Refresh to see what was recorded.',
+  inspection_delivered: 'This request was already delivered. Refresh to see the delivery.',
+  inspection_export_required:
+    'Choose a reviewer export of this case prepared for parent inspection after the request arrived. Prepare one on the exports page first.',
   task_already_closed: 'This task is already closed. Refresh to see the closing evidence.',
   commitment_changed:
     'The contact behind this follow-up was corrected and no longer states the same commitment. A supervisor must review it.',
