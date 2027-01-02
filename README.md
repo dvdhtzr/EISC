@@ -111,6 +111,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Carrying out a disposal, and the disposal register that travels with backups: [`docs/M27_DISPOSAL.md`](docs/M27_DISPOSAL.md).
 - The exposure record: stopping access, the viewers, the report deadline and the receipts: [`docs/M27_EXPOSURE.md`](docs/M27_EXPOSURE.md).
 - Encrypted backups, the backup key and the disk check: [`docs/M27_ENCRYPTED_BACKUPS.md`](docs/M27_ENCRYPTED_BACKUPS.md).
+- Clean logs and addresses, and why EISC needs no expiring file links: [`docs/M27_CLEAN_LOGS.md`](docs/M27_CLEAN_LOGS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { format } from 'node:util';
 import { createRequire } from 'node:module';
 import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
@@ -147,9 +148,16 @@ export class Api {
 
 export class Run {
   constructor(name, api) {
-    Object.assign(this, { name, api, people: [], unexplained: [], accessibility: [], outside: [], checked: new Set(), step: 'startup' });
+    Object.assign(this, { name, api, people: [], unexplained: [], accessibility: [], outside: [], checked: new Set(), step: 'startup',
+      addresses: new Set() });
     this.output = setting('EISC_INTERACTIVE_RESULTS');
     mkdirSync(this.output, { recursive: true });
+    // What the walkthrough prints is kept as a log, which the run scans for child details afterwards (M27 part 6).
+    const log = join(this.output, `walkthrough-${name}.log`);
+    for (const level of ['log', 'error']) {
+      const write = console[level].bind(console);
+      console[level] = (...items) => { appendFileSync(log, format(...items) + '\n'); write(...items); };
+    }
   }
 
   async open() {
@@ -193,6 +201,8 @@ export class Run {
     report('Unexplained browser errors', this.unexplained);
     report('Requests outside EISC', this.outside);
     report('Accessibility findings', this.accessibility);
+    // Every address the browser asked for or showed, for the scan for child details.
+    writeFileSync(join(this.output, `addresses-${this.name}.txt`), [...this.addresses].sort().join('\n') + '\n');
     await this.browser?.close();
     await this.api.close();
     return !failure && !this.unexplained.length && !this.outside.length && !this.accessibility.length;
@@ -211,6 +221,7 @@ export class Person {
     });
     await this.context.route('**/*', route => {
       const url = new URL(route.request().url());
+      this.run.addresses.add(url.href);
       if (url.origin === this.run.api.origin) return route.fallback();
       this.run.outside.push(`${this.label}: ${url.origin}`);
       return route.abort();
@@ -227,6 +238,8 @@ export class Person {
         this.report(`${message.text()} ${pathOf(message.location()?.url)}`.trim());
     });
     page.on('dialog', dialog => dialog.accept());
+    // A route change in the app makes no request, so the address bar is recorded too.
+    page.on('framenavigated', frame => { if (frame === page.mainFrame()) this.run.addresses.add(frame.url()); });
   }
 
   report(text) {

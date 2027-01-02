@@ -51,6 +51,25 @@ function Invoke-Checked([string]$Directory, [string]$Command, [string[]]$Argumen
     }
     finally { Pop-Location }
 }
+# Every invented child and parent name, child birth date and EI number in a database (M27 part 6).
+function Get-ChildDetails([string]$Name) {
+    return @(Invoke-EiscSql $connection $Name @'
+SELECT DISTINCT d FROM (
+    SELECT display_name AS d FROM person WHERE kind IN ('child','parent') AND display_name IS NOT NULL
+    UNION SELECT birth_date::text FROM person WHERE kind='child' AND birth_date IS NOT NULL
+    UNION SELECT ei_number FROM "case" WHERE ei_number IS NOT NULL) x
+WHERE length(d) >= 4;
+'@ | Where-Object { $_ })
+}
+# The lines of the files that hold any of the details, as file: detail.
+function Find-ChildDetails([string[]]$Details, [IO.FileInfo[]]$Files) {
+    foreach ($file in $Files) {
+        $text = [IO.File]::ReadAllText($file.FullName)
+        foreach ($detail in $Details) {
+            if ($text.IndexOf($detail, [StringComparison]::OrdinalIgnoreCase) -ge 0) { "$($file.Name): $detail" }
+        }
+    }
+}
 function New-Secret([int]$Length) {
     $bytes = New-Object byte[] $Length
     $random = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -131,6 +150,8 @@ try {
     $early = (& (Join-Path $scripts 'Backup-EiscRuntime.ps1') @signed -BackupRoot $signedFolders.BackupRoot) -replace '^.* PATH=', ''
     Use-Database $database
     Invoke-Walkthrough 'signed-in'
+    # Read before the restore below, which takes the database back to before the walkthrough added its people.
+    $signedDetails = Get-ChildDetails $database
 
     # After the disposal the audit chain verifies and nothing is outstanding. A restore of the earlier backup lists it.
     $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @signed | Out-String | ConvertFrom-Json
@@ -204,6 +225,29 @@ try {
     Invoke-Walkthrough 'demo-after-restore'
     $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @lifecycle | Out-String | ConvertFrom-Json
     if (-not $status.consistent) { throw 'The restored demo database is not consistent.' }
+
+    # No invented name, birth date or EI number in any log or in any address the browser used (M27 part 6). The
+    # documents and backups hold them by design, so only logs and addresses are read.
+    $details = @(@($signedDetails) + @(Get-ChildDetails $database) + @(Get-ChildDetails $demoDatabase) | Sort-Object -Unique)
+    if ($details -notcontains 'Maya Example' -or $details -notcontains 'Synthetic Leak' -or $details -notcontains 'SYN-EI-LEAK') {
+        throw "The invented details to look for are missing: $($details -join ', ')"
+    }
+    $logs = @(@(Get-ChildItem -LiteralPath $work -Recurse -File -Include '*.log', '*.jsonl' |
+            Where-Object { $_.FullName -notmatch '\\(blobs|signed-in-blobs|backups|signed-in-backups|changed-[^\\]*)\\' }) +
+        @(Get-ChildItem -LiteralPath $results -File -Include 'walkthrough-*.log', 'addresses-*.txt' -Recurse) +
+        @(Get-Item -LiteralPath (Join-Path $scripts 'backups\lifecycle-audit.jsonl') -ErrorAction SilentlyContinue))
+    if (@($logs | Where-Object Name -eq 'api.log').Count -eq 0 -or @($logs | Where-Object Name -like 'addresses-*').Count -lt 4) {
+        throw "The logs to scan are missing: $($logs.Name -join ', ')"
+    }
+    # The scan must find a detail that is there.
+    $canary = Join-Path $work 'canary.log'
+    Set-Content -LiteralPath $canary -Value "GET /api/workspace/cases?child=$($details[0])"
+    if (@(Find-ChildDetails $details @(Get-Item -LiteralPath $canary)).Count -ne 1) { throw 'The scan missed a planted detail.' }
+    Remove-Item -LiteralPath $canary
+    $found = @(Find-ChildDetails $details $logs)
+    if ($found.Count -gt 0) { throw "Child details are in logs or addresses:`n$($found -join "`n")" }
+    $addresses = @($logs | Where-Object Name -like 'addresses-*' | ForEach-Object { Get-Content -LiteralPath $_.FullName }).Count
+    Write-Host "M27_CLEAN_LOGS_PASS: $($details.Count) details, $($logs.Count) files, $addresses addresses" -ForegroundColor Green
     $completed = $true
 }
 finally {
