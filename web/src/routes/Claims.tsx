@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { money } from '../billing';
 import { useCaseSaves } from '../caseSaves';
-import { holdLabel } from '../claims';
-import type { ClaimableEvaluation, ClaimableVisit, ClaimEvaluator, Claims as ClaimData, EvaluationClaim, VisitClaim } from '../claims';
+import { holdLabel, nextLabel, stateLabels } from '../claims';
+import type { ClaimableEvaluation, ClaimableVisit, ClaimEvaluator, ClaimProgress, Claims as ClaimData, EvaluationClaim, VisitClaim } from '../claims';
 import { disciplines } from '../plan';
 import { ErrorState, LoadingState, PageHeading } from '../WorkspaceComponents';
 
@@ -15,9 +16,9 @@ type Save = ReturnType<typeof useCaseSaves<ClaimData>>['save'];
 export default function Claims() {
   const { caseId = '' } = useParams();
   const context = useOutletContext<Context>();
-  return context.session.roles.includes('biller')
+  return context.session.roles.includes('biller') || context.session.roles.includes('supervisor')
     ? <Workspace key={`${context.session.actorId}:${caseId}`} caseId={caseId} {...context} />
-    : <ErrorState message="Biller access required." />;
+    : <ErrorState message="Biller or supervisor access required." />;
 }
 
 const evaluationName = (item: { evaluation: string; requestId: string | null }, data: ClaimData) => {
@@ -50,10 +51,14 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
 
   useEffect(() => { void load(); }, [load]);
 
-  if (denied) return <PageHeading eyebrow={caseId} title="Claims" description="You need billing access to this case." />;
+  if (denied) return <PageHeading eyebrow={caseId} title="Claims" description="You need billing access, or the billing review, of this case." />;
   if (!data) return error ? <ErrorState message={error} retry={() => void load()} /> : <LoadingState />;
 
   const toggle = (key: string) => setOpen(open === key ? null : key);
+  // A supervisor reads the claims and approves them; only the biller opens, withdraws, releases and submits.
+  const billing = data.isOpen && data.actingAs === 'biller';
+  const view = { ...data, isOpen: billing };
+  const steps = { actingAs: data.actingAs, isOpen: data.isOpen, today: data.today, busy, open, toggle, save };
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / Claims</p>
     <PageHeading eyebrow={data.caseId} title={`Claims of ${data.childName}`}
@@ -64,24 +69,26 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
     <section className="panel" aria-labelledby="claim-evaluations">
       <h2 id="claim-evaluations">Evaluations</h2>
       {data.evaluations.map(item =>
-        <Evaluation key={item.requestId ?? 'core'} item={item} data={data} busy={busy} open={open} toggle={toggle} save={save} />)}
+        <Evaluation key={item.requestId ?? 'core'} item={item} data={view} busy={busy} open={open} toggle={toggle} save={save} />)}
     </section>
     <section className="panel" aria-labelledby="claim-list">
       <h2 id="claim-list">Evaluation claims</h2>
       {data.claims.length === 0 && <p>No claim is open yet.</p>}
       {data.claims.map(claim =>
-        <Claim key={claim.id} claim={claim} data={data} busy={busy} open={open} toggle={toggle} save={save} />)}
+        <Claim key={claim.id} claim={claim} data={view} busy={busy} open={open} toggle={toggle} save={save}
+          steps={<Steps kind="evaluation" claimId={claim.id} progress={claim.progress} {...steps} />} />)}
     </section>
     <section className="panel" aria-labelledby="claim-visits">
       <h2 id="claim-visits">Delivered visits</h2>
       {data.visits.length === 0 && <p>No delivered visit is recorded yet.</p>}
-      {data.visits.map(visit => <Visit key={visit.id} visit={visit} isOpen={data.isOpen} busy={busy} save={save} />)}
+      {data.visits.map(visit => <Visit key={visit.id} visit={visit} isOpen={billing} busy={busy} save={save} />)}
     </section>
     <section className="panel" aria-labelledby="claim-visit-list">
       <h2 id="claim-visit-list">Visit claims</h2>
       {data.visitClaims.length === 0 && <p>No visit claim is open yet.</p>}
       {data.visitClaims.map(claim =>
-        <VisitClaimRow key={claim.id} claim={claim} isOpen={data.isOpen} busy={busy} open={open} toggle={toggle} save={save} />)}
+        <VisitClaimRow key={claim.id} claim={claim} isOpen={billing} busy={busy} open={open} toggle={toggle} save={save}
+          steps={<Steps kind="visit" claimId={claim.id} progress={claim.progress} {...steps} />} />)}
     </section>
   </>;
 }
@@ -128,8 +135,9 @@ function OpenForm({ item, evaluators, busy, onSubmit }: {
   </form>;
 }
 
-function Claim({ claim, data, busy, open, toggle, save }: {
+function Claim({ claim, data, busy, open, toggle, save, steps }: {
   claim: EvaluationClaim; data: ClaimData; busy: boolean; open: string | null; toggle: (key: string) => void; save: Save;
+  steps: ReactNode;
 }) {
   const facts = claim.facts;
   const name = evaluationName(claim, data);
@@ -149,9 +157,10 @@ function Claim({ claim, data, busy, open, toggle, save }: {
           {holds.map(hold => <li key={hold.code}>{holdLabel(hold)}</li>)}
         </ul>}
     </> : <p className="muted">The evaluation is no longer completed.</p>}
+    {steps}
     {claim.withdrawal
       ? <p>Withdrawn by {claim.withdrawal.by}: {claim.withdrawal.reason}</p>
-      : data.isOpen && <>
+      : data.isOpen && !claim.progress.release && <>
         <button type="button" className="secondary-button" aria-expanded={open === key} disabled={busy}
           onClick={() => toggle(key)}>Withdraw the claim: {name.toLowerCase()}</button>
         {open === key && <WithdrawForm claimId={claim.id} busy={busy}
@@ -195,8 +204,9 @@ function Visit({ visit, isOpen, busy, save }: { visit: ClaimableVisit; isOpen: b
   </div>;
 }
 
-function VisitClaimRow({ claim, isOpen, busy, open, toggle, save }: {
+function VisitClaimRow({ claim, isOpen, busy, open, toggle, save, steps }: {
   claim: VisitClaim; isOpen: boolean; busy: boolean; open: string | null; toggle: (key: string) => void; save: Save;
+  steps: ReactNode;
 }) {
   const facts = claim.facts;
   const name = visitName({ discipline: facts.discipline, visitedOn: facts.serviceOn });
@@ -213,13 +223,71 @@ function VisitClaimRow({ claim, isOpen, busy, open, toggle, save }: {
       : <ul aria-label={`Holds of the claim for the ${name.toLowerCase()}`}>
         {facts.holds.map(hold => <li key={hold.code}>{holdLabel(hold)}</li>)}
       </ul>}
+    {steps}
     {claim.withdrawal
       ? <p>Withdrawn by {claim.withdrawal.by}: {claim.withdrawal.reason}</p>
-      : isOpen && <>
+      : isOpen && !claim.progress.release && <>
         <button type="button" className="secondary-button" aria-expanded={open === key} disabled={busy}
           onClick={() => toggle(key)}>Withdraw the claim: {name.toLowerCase()}</button>
         {open === key && <WithdrawForm claimId={claim.id} busy={busy}
           onSubmit={content => save(`/visits/${claim.id}/withdrawal`, content, () => content, 'The claim was withdrawn.')} />}
       </>}
   </article>;
+}
+
+// The steps of one claim: a supervisor approves it, and the biller releases it and records its submission.
+function Steps({ kind, claimId, progress, actingAs, isOpen, today, busy, open, toggle, save }: {
+  kind: 'evaluation' | 'visit'; claimId: string; progress: ClaimProgress; actingAs: 'biller' | 'supervisor'; isOpen: boolean;
+  today: string; busy: boolean; open: string | null; toggle: (key: string) => void; save: Save;
+}) {
+  const step = (name: string, extra: Record<string, string | null>, done: string) =>
+    save('/steps', { kind, claimId, step: name, ...extra }, id => ({ id, kind, claimId, step: name, note: null, submittedOn: null,
+      reference: null, ...extra }), done);
+  const key = `submit:${claimId}`;
+  let action: ReactNode = null;
+  if (isOpen && actingAs === 'supervisor' && progress.next === 'approve') action = <ApproveForm claimId={claimId} busy={busy}
+    onSubmit={note => step('approval', { note }, 'The claim was approved.')} />;
+  else if (isOpen && actingAs === 'biller' && progress.next === 'release') action = <button type="button" className="primary-button"
+    disabled={busy} onClick={() => step('release', {}, 'The claim was released.')}>Release the claim</button>;
+  else if (isOpen && actingAs === 'biller' && progress.next === 'submit') action = <>
+    <button type="button" className="secondary-button" aria-expanded={open === key} disabled={busy} onClick={() => toggle(key)}>
+      Record the submission</button>
+    {open === key && <SubmitForm claimId={claimId} today={today} busy={busy}
+      onSubmit={(submittedOn, reference) => step('submission', { submittedOn, reference }, 'The submission was recorded.')} />}
+  </>;
+  return <div className="claim-steps" data-claim-state={progress.state}>
+    <p><strong>{stateLabels[progress.state]}.</strong> Next: {nextLabel(progress.next, progress.who)}.</p>
+    {progress.approval && <p>Approved by {progress.approval.by} for {money(progress.approval.amount)}
+      {progress.approval.note ? `: ${progress.approval.note}` : ''}.
+      {progress.changedSinceApproval && ' The records changed since, so it needs a new approval.'}</p>}
+    {progress.release && <p>Released by {progress.release.by} on {new Date(progress.release.at).toLocaleString()}.</p>}
+    {progress.submission && <p>Submitted on {progress.submission.submittedOn}, claim reference {progress.submission.reference},
+      recorded by {progress.submission.by}.</p>}
+    {action}
+  </div>;
+}
+
+function ApproveForm({ claimId, busy, onSubmit }: { claimId: string; busy: boolean; onSubmit: (note: string | null) => void }) {
+  const [note, setNote] = useState('');
+  return <form className="operational-form" onSubmit={event => { event.preventDefault(); onSubmit(note.trim() || null); }}>
+    <label htmlFor={`approve-${claimId}`}>What you checked (optional)</label>
+    <input id={`approve-${claimId}`} minLength={3} maxLength={500} autoComplete="off" value={note} disabled={busy}
+      onChange={e => setNote(e.target.value)} />
+    <div className="action-row"><button type="submit" className="primary-button" disabled={busy}>Approve the claim</button></div>
+  </form>;
+}
+
+function SubmitForm({ claimId, today, busy, onSubmit }: {
+  claimId: string; today: string; busy: boolean; onSubmit: (submittedOn: string, reference: string) => void;
+}) {
+  const [day, setDay] = useState(today);
+  const [reference, setReference] = useState('');
+  return <form className="operational-form" onSubmit={event => { event.preventDefault(); onSubmit(day, reference.trim()); }}>
+    <label htmlFor={`submitted-${claimId}`}>Submitted on</label>
+    <input id={`submitted-${claimId}`} type="date" required max={today} value={day} disabled={busy} onChange={e => setDay(e.target.value)} />
+    <label htmlFor={`reference-${claimId}`}>Claim reference from the payer</label>
+    <input id={`reference-${claimId}`} required pattern="[A-Za-z0-9\-]{3,40}" autoComplete="off" value={reference} disabled={busy}
+      onChange={e => setReference(e.target.value)} />
+    <div className="action-row"><button type="submit" className="primary-button" disabled={busy}>Record the submission</button></div>
+  </form>;
 }

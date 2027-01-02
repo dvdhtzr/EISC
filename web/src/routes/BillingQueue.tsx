@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
 import { lineLink, money, stateLabel, stepLabel } from '../billing';
+import { ClaimQueue } from '../ClaimQueue';
 import type { BillingCandidate, BillingOverviewLine } from '../billing';
 import { rejectionMessage } from '../rejections';
 import { EmptyState, ErrorState, LoadingState, PageHeading, Panel } from '../WorkspaceComponents';
@@ -129,6 +130,8 @@ export default function BillingQueue() {
             </table>
           </div>}
       </Panel>
+      <ClaimQueue path="/api/workspace/claims" title="Evaluation and visit claims" revision={retry}
+        onSessionExpired={onSessionExpired} />
       <Panel title="Days not calculated yet">
         {data.candidates.length === 0
           ? <EmptyState message="Every day with billable activity has a billing line." />

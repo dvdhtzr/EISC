@@ -103,6 +103,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Delivered visits from signed session notes, and therapy providers: [`docs/M26_DELIVERED_VISITS.md`](docs/M26_DELIVERED_VISITS.md).
 - Evaluation claims, one for each evaluation, with their holds: [`docs/M26_EVALUATION_CLAIMS.md`](docs/M26_EVALUATION_CLAIMS.md).
 - Visit claims, one for each delivered visit from a session note, with their holds: [`docs/M26_VISIT_CLAIMS.md`](docs/M26_VISIT_CLAIMS.md).
+- Claim steps, approval by a supervisor and release and submission by the biller: [`docs/M26_CLAIM_STEPS.md`](docs/M26_CLAIM_STEPS.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).

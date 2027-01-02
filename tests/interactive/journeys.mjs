@@ -2129,7 +2129,7 @@ async function signedIn(run) {
     }
 
     await biller.expecting(refused(403, '/claims'), () => biller.go(`${root}/claims`));
-    await biller.sees('You need billing access to this case.');
+    await biller.sees('You need billing access, or the billing review, of this case.');
     await admin.go('/admin/assignments');
     await admin.page.getByLabel('Exact case ID').fill(caseId);
     await admin.button('Open case').click();
@@ -2284,6 +2284,63 @@ async function signedIn(run) {
     await visitClaim.getByText('Who acts:', { exact: false }).first().waitFor();
     await biller.accessible('visit claim with holds');
     await biller.screenshot('biller-visit-claims');
+  });
+
+  await run.check('claim steps: a supervisor approves, the biller releases once and records the submission once', async () => {
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
+    const claimId = sql(`SELECT id FROM visit_claim WHERE case_id='${caseId}'`);
+    // An invented visit rate for the days of the visit, and the billing review of the case for the supervisor.
+    sql(`INSERT INTO policy_rule(agency_id,id,version,jurisdiction,activity,source_doc_id,section,effective_from,effective_to,rule_json,created_by,created_at)
+      VALUES('AGY-A','SYN-VISIT-RATE',1,'SYNTHETIC','direct_service_rate','SYNTHETIC-NOT-AUTHORITATIVE','Invented','${day(-3)}','${day(3)}',
+        '{"currency":"USD","visits":[{"discipline":"speech","mode":"home","amountPerVisit":83.78,"caregiverLogRequired":false}]}','TEST',now());
+      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      VALUES('AGY-A','SYN-ASGN-BILLING-REVIEW','${caseId}','DEMO-REVIEWER','supervisor','billing_review',now()-interval '1 minute',
+        'DEMO-REVIEWER','TEST',now()-interval '1 minute');
+      INSERT INTO "authorization" SELECT (jsonb_populate_record(z,jsonb_build_object('version',z.version+1,
+        'start_date','${day(-3)}','end_date','${day(30)}','balance_units',12))).*
+        FROM "authorization" z JOIN visit_claim k ON k.id='${claimId}' JOIN service_visit_delivery d ON d.id=k.visit_id
+        JOIN service s ON s.id=d.service_id WHERE z.id=s.authorization_id ORDER BY z.version DESC LIMIT 1`);
+    const holds = sql(`SELECT eisc_visit_claim_facts('AGY-A','${caseId}',visit_id,id)->'holds' FROM visit_claim WHERE id='${claimId}'`);
+    assert.equal(holds, '[]', `The visit claim is still held: ${holds}`);
+
+    // The supervisor approves the claim from the supervision queue.
+    await supervisor.go('/queue');
+    await supervisor.page.locator(`[data-queued-claim="${claimId}"]`).getByText('Approve: a supervisor').waitFor();
+    await supervisor.page.locator(`[data-queued-claim="${claimId}"]`).getByRole('link', { name: `Claims of ${caseId}` }).click();
+    const reviewed = supervisor.page.locator(`[data-visit-claim="${claimId}"]`);
+    await reviewed.getByLabel('What you checked (optional)').fill('Compared with the verified session note');
+    await supervisor.accessible('claim approval');
+    await supervisor.button('Approve the claim').click();
+    await supervisor.sees('The claim was approved.');
+    assert.equal(await supervisor.page.getByRole('button', { name: /^Withdraw the claim/ }).count(), 0);
+
+    // The biller releases it. The first answer is lost, and it is released once.
+    await biller.go(`${root}/claims`);
+    const claim = biller.page.locator(`[data-visit-claim="${claimId}"]`);
+    await claim.getByText('Approved.', { exact: false }).waitFor();
+    await biller.page.route(`**/api/workspace/cases/${caseId}/claims/steps`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => biller.button('Release the claim', claim).click());
+    await biller.alert('The outcome is uncertain.');
+    await biller.button('Release the claim', claim).click();
+    await biller.sees('The claim was released.');
+    assert.equal(sql(`SELECT count(*) FROM claim_step WHERE claim_id='${claimId}' AND step='release'`), '1');
+    assert.equal(await claim.getByRole('button', { name: /^Withdraw the claim/ }).count(), 0);
+
+    // The submission made outside EISC, with the payer's claim reference.
+    await claim.getByRole('button', { name: 'Record the submission' }).click();
+    await claim.getByLabel('Claim reference from the payer').fill('SYN-CLM-100');
+    await biller.accessible('claim submission form');
+    await claim.locator('form').getByRole('button', { name: 'Record the submission' }).click();
+    await biller.sees('The submission was recorded.');
+    await claim.getByText('claim reference SYN-CLM-100', { exact: false }).waitFor();
+    await biller.go('/queue');
+    await biller.page.locator(`[data-queued-claim="${claimId}"]`).getByText('Submitted').waitFor();
+    await biller.accessible('claims in the billing queue');
+    await biller.screenshot('biller-claim-steps');
   });
 
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
