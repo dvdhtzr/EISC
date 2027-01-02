@@ -121,9 +121,61 @@ function New-EiscMigrationScript {
 }
 
 # Compares recorded blobs with the files on disk by size and SHA-256.
+# The disposals carried out, beside the blob folder. Restores keep the newest entries, so a restored older backup
+# can show which disposals it does not hold. The application uses the same path.
+function Get-EiscDisposalRegisterPath([string]$BlobRoot) {
+    return ([IO.Path]::GetFullPath($BlobRoot)).TrimEnd('\', '/') + '-disposal-register.jsonl'
+}
+
+function Read-EiscDisposalRegister([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    return @(Get-Content -LiteralPath $Path | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+}
+
+# Adds the entries of another register that this one lacks. Nothing is removed.
+function Merge-EiscDisposalRegister([string]$From, [string]$To) {
+    $known = @{}
+    foreach ($entry in Read-EiscDisposalRegister $To) { $known[$entry.id] = $true }
+    $added = 0
+    foreach ($line in @(if (Test-Path -LiteralPath $From) { Get-Content -LiteralPath $From })) {
+        if (-not $line.Trim()) { continue }
+        $entry = $line | ConvertFrom-Json
+        if ($known.ContainsKey($entry.id)) { continue }
+        Add-Content -LiteralPath $To -Value $line -Encoding ascii
+        $known[$entry.id] = $true; $added++
+    }
+    return $added
+}
+
+# The cases whose disposal the register names but the database does not hold, as after a restore of an older backup.
+function Get-EiscOutstandingDisposals($Connection, [string]$Database, [string]$BlobRoot) {
+    $entries = @(Read-EiscDisposalRegister (Get-EiscDisposalRegisterPath $BlobRoot))
+    if ($entries.Count -eq 0) { return @() }
+    $agency = Invoke-EiscSql $Connection $Database 'SELECT id FROM agency;'
+    $done = @{}
+    if ((Invoke-EiscSql $Connection $Database "SELECT to_regclass('public.disposal_record') IS NOT NULL;") -eq 't') {
+        foreach ($case in @(Invoke-EiscSql $Connection $Database 'SELECT case_id FROM disposal_record;')) { if ($case) { $done[$case] = $true } }
+    }
+    return @($entries | Where-Object { $_.agencyId -eq $agency -and -not $done.ContainsKey($_.caseId) } |
+        ForEach-Object { $_.caseId } | Sort-Object -Unique)
+}
+
 function Get-EiscBlobReport($Connection, [string]$Database, [string]$BlobRoot) {
     $expected = @{}
     $missing = @(); $damaged = @(); $orphaned = @(); $verified = 0
+
+    # A disposal removes these files on purpose. One that is back, such as after a restore, is listed.
+    $disposed = @{}; $disposedPresent = @()
+    if ((Invoke-EiscSql $Connection $Database "SELECT to_regclass('public.disposal_record') IS NOT NULL;") -eq 't') {
+        foreach ($row in @(Invoke-EiscSql $Connection $Database @'
+SELECT DISTINCT f->>'bucket'||'/'||(f->>'sha256') FROM disposal_record d CROSS JOIN LATERAL jsonb_array_elements(d.files) f;
+'@)) {
+            if (-not $row) { continue }
+            $disposed[$row] = $true
+            $bucket, $hash = $row -split '/'
+            if (Test-Path -LiteralPath (Join-Path (Join-Path $BlobRoot $bucket) $hash)) { $disposedPresent += $row }
+        }
+    }
 
     # Reviewer exports are recorded by their own receipts. Receipts from before the
     # reviewer export have no size, so only their name and hash are compared.
@@ -139,6 +191,7 @@ CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(files) WHEN 'array' TH
 '@)) {
         if (-not $row) { continue }
         $bucket, $hash, $length = $row -split '/'
+        if ($disposed.ContainsKey("$bucket/$hash")) { continue }
         $expected["$bucket/$hash"] = $true
         $file = Join-Path (Join-Path $BlobRoot $bucket) $hash
         if (-not (Test-Path -LiteralPath $file)) { $missing += "$bucket/$hash" }
@@ -151,14 +204,16 @@ CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(files) WHEN 'array' TH
         $folder = Join-Path $BlobRoot $bucket
         if (Test-Path -LiteralPath $folder) {
             foreach ($file in Get-ChildItem -LiteralPath $folder -File -Force) {
-                if (-not $expected.ContainsKey("$bucket/$($file.Name)")) { $orphaned += "$bucket/$($file.Name)" }
+                if (-not $expected.ContainsKey("$bucket/$($file.Name)") -and -not $disposed.ContainsKey("$bucket/$($file.Name)")) {
+                    $orphaned += "$bucket/$($file.Name)"
+                }
             }
         }
     }
 
     return [pscustomobject]@{
         root = $BlobRoot; recorded = $expected.Count; verified = $verified
-        missing = $missing; damaged = $damaged; orphaned = $orphaned
+        missing = $missing; damaged = $damaged; orphaned = $orphaned; disposedPresent = $disposedPresent
     }
 }
 

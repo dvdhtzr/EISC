@@ -5,7 +5,8 @@ Reports migrations, seed, audit chain and blob consistency of one database.
 .DESCRIPTION
 Changes nothing. Prints JSON and exits with code 1 if migrations are missing,
 the audit chain is broken, or a recorded blob is missing or damaged. Orphaned
-files are reported but are not a failure.
+files, files of a disposal that are back and disposals the database does not
+hold (after a restore of an older backup) are reported but are not a failure.
 #>
 [CmdletBinding()]
 param(
@@ -36,6 +37,8 @@ if ($applied.Count -gt 0) {
     $scope = "$agency".Replace("'", "''")
     $result.auditChainValid = (Invoke-EiscSql $connection $Database "SET eisc.agency_id='$scope'; SELECT eisc_verify_audit_chain();") -eq 't'
     $result.blobs = Get-EiscBlobReport $connection $Database $BlobRoot
+    # Reported, not a failure: the disposal is carried out again from the Disposals page.
+    $result.outstandingDisposals = @(Get-EiscOutstandingDisposals $connection $Database $BlobRoot)
     $healthy = $healthy -and $result.auditChainValid -and
         $result.blobs.missing.Count -eq 0 -and $result.blobs.damaged.Count -eq 0
 }

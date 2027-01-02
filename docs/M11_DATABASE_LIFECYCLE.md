@@ -32,6 +32,9 @@ password, so they run on the server computer and never in the browser. Add
   dropped only when the new one is complete.
 - Restore checks the backup's checksum before changing anything. Blob files are
   added back and never removed.
+- Backups carry the disposal register. A restore keeps every entry and lists
+  the disposals that the restored database does not hold, so they are carried
+  out again. See [`M27_DISPOSAL.md`](M27_DISPOSAL.md).
 - Every action, including failures, is appended to
   `deploy/windows-native/backups/lifecycle-audit.jsonl` with the time and the
   Windows user. It is a file because a reset replaces the history inside the

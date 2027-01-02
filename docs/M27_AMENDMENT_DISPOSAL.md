@@ -3,8 +3,8 @@
 A parent may ask to amend a record, or to have the records destroyed. EISC records each request and the decision,
 and an administrator approves the disposal of a closed case once it may be disposed of. This is the first half of the
 third part of M27 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md), from page 17 of the design
-("Records need a lifecycle"; 34 CFR 303.410 and 303.416). Nothing is removed in this half: carrying out the
-disposal, by a second person, with the disposal register that travels with backups, comes in the second half.
+("Records need a lifecycle"; 34 CFR 303.410 and 303.416). A supervisor then carries the disposal out: see
+[carrying out a disposal](M27_DISPOSAL.md).
 
 ## The records
 

@@ -70,6 +70,10 @@ export default function Disposals() {
       description="A closed case can be disposed of once every retention date has passed and no legal hold is in place. You approve it here; a second person carries it out. Nothing is removed automatically." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
+    {(data.outstanding ?? []).length > 0 && <div className="error-message" role="alert" data-outstanding>
+      This database does not hold {data.outstanding!.length === 1 ? 'a disposal' : 'disposals'} that the register lists, as after a
+      restore of an older backup: case {data.outstanding!.map(item => item.caseId).join(', ')}. Approve and carry out
+      {data.outstanding!.length === 1 ? ' it' : ' them'} again before the records are used.</div>}
     <Panel title="Closed cases">
       {data.cases.length === 0 && <EmptyState message="No case is closed." />}
       {data.cases.map(item => <section className="commitment-row" key={item.caseId} data-disposal-case={item.caseId}
@@ -77,6 +81,7 @@ export default function Disposals() {
         <h3>Case {item.caseId}</h3>
         <p>Case record kept until {item.caseKeepUntil}{item.billingKeepUntil && `, billing records until ${item.billingKeepUntil}`}.
           {' '}{item.blockedBy ? disposalBlocks[item.blockedBy] : 'Its disposal may be approved.'}</p>
+        {item.record && <p>Disposed of on {item.record.at.slice(0, 10)} by {item.record.carriedOutBy}.</p>}
         {item.destructionRequests.length > 0 && <p>Destruction requested by the parent on
           {' '}{item.destructionRequests.map(request => request.receivedOn).join(', ')}.</p>}
         {!item.blockedBy && <div className="action-row">

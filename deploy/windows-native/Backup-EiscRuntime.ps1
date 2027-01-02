@@ -36,6 +36,9 @@ $path = Invoke-EiscLifecycleAction 'backup' $Database {
     if (Test-Path -LiteralPath $BlobRoot) {
         Copy-Item -LiteralPath $BlobRoot -Destination (Join-Path $destination 'blobs') -Recurse
     }
+    # The disposal register travels with the backup. A restore keeps the newest register, not this copy alone.
+    $register = Get-EiscDisposalRegisterPath $BlobRoot
+    if (Test-Path -LiteralPath $register) { Copy-Item -LiteralPath $register -Destination (Join-Path $destination 'disposal-register.jsonl') }
 
     [ordered]@{
         schema = 'eisc.backup.v1'

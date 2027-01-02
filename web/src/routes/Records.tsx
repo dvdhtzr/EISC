@@ -88,7 +88,7 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
   return <>
     <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / <Link to={`${pages}/inspections`}>Inspection requests of
       this case</Link> / Records</p>
-    <PageHeading eyebrow={data.caseId} title={`Records of ${data.childName}`}
+    <PageHeading eyebrow={data.caseId} title={data.childName ? `Records of ${data.childName}` : 'Records of a disposed case'}
       description="How long the records of this case are kept, and any legal hold. Nothing is removed while a hold is in place." />
     {error && <div className="error-message" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
@@ -139,12 +139,25 @@ function Workspace({ caseId, session, onSessionExpired }: Context & { caseId: st
         ? disposalBlocks[data.disposal.blockedBy] : 'An administrator may approve the disposal of this case.'}</p>
       {data.disposal.approval && <p>Approved by {data.disposal.approval.approvedBy} on {data.disposal.approval.at.slice(0, 10)}:
         {' '}{data.disposal.approval.reason}.</p>}
+      {data.disposal.record && <p data-disposal-record={data.disposal.record.id}>Carried out by {data.disposal.record.carriedOutBy} on
+        {' '}{data.disposal.record.at.slice(0, 10)}: {data.disposal.record.reason}. {data.disposal.record.removedRows} records and
+        {' '}{data.disposal.record.files} files were removed; their hashes and the audit history are kept.</p>}
+      {data.disposal.blockedBy === 'approved' && data.disposal.approval && data.holds && <>
+        <p>Carrying it out deletes the records of this case and its document files, and blanks the child&apos;s name, birth date and
+          EI number. It cannot be undone. The person who approved it may not carry it out.</p>
+        <div className="action-row">{button('carry', 'Carry out the disposal')}</div>
+        {open === 'carry' && <ReasonForm id="disposal-reason" label="What you checked before carrying it out" submit="Dispose of the records"
+          busy={busy} onSubmit={reason => save('/disposal', { reason }, id => ({ id, approvalId: data.disposal.approval?.id, reason }),
+            'The disposal was carried out.')} />}
+      </>}
+      {data.disposal.blockedBy === 'approved' && !data.holds && <p className="muted">A supervisor with the case&apos;s reviewer export
+        carries it out.</p>}
       {data.destructions.length > 0 && <ul>{data.destructions.map(item => <li key={item.id} data-destruction={item.id}>
         Destruction request received {item.receivedOn} from {item.requestedBy}: {item.scope}.</li>)}</ul>}
       <p className="muted">EISC keeps records until the retention dates above have passed, even when a parent asks for them to be
         destroyed sooner. An administrator then approves the disposal.</p>
-      <div className="action-row">{button('destruction', 'Record a destruction request')}</div>
-      {open === 'destruction' && <DestructionForm today={data.today} busy={busy}
+      {!data.disposal.record && <div className="action-row">{button('destruction', 'Record a destruction request')}</div>}
+      {!data.disposal.record && open === 'destruction' && <DestructionForm today={data.today} busy={busy}
         onSubmit={content => save('/requests', content, id => ({ kind: 'destruction', id, ...content }), 'The destruction request was recorded.')} />}
     </Panel>
   </>;

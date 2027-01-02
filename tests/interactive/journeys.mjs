@@ -2,7 +2,7 @@
 // prepares disposable synthetic databases and starts this once per part.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Api, Run, localInput, setting, sql } from './harness.mjs';
 
@@ -2491,6 +2491,11 @@ async function signedIn(run) {
     await supervisor.screenshot('supervisor-legal-hold');
   });
 
+  const oldNote = (() => {
+    const bytes = Buffer.from(`Synthetic note of an old case ${randomBytes(8).toString('hex')}`);
+    const hash = createHash('sha256').update(bytes).digest('hex'), folder = join(work, 'signed-in-blobs', 'originals');
+    return { bytes, hash, folder, path: join(folder, hash) };
+  })();
   await run.check('amendment and disposal: a refused amendment keeps the hearing notice, and an administrator approves a disposal once', async () => {
     const { page } = coordinator, review = supervisor.page, root = '/cases/DEMO-001';
     const day = offset => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
@@ -2519,11 +2524,21 @@ async function signedIn(run) {
     assert.equal(await request.getAttribute('data-amendment-status'), 'refused');
     await supervisor.accessible('amendment refused');
 
-    // A closed case referred 20 years ago, with no service, may be disposed of. The first answer is lost.
+    // A closed case referred 20 years ago, with no service and one document, may be disposed of. The first answer is lost.
+    mkdirSync(oldNote.folder, { recursive: true });
+    writeFileSync(oldNote.path, oldNote.bytes);
     sql(`INSERT INTO person(agency_id,id,kind,verified_identity,display_name,birth_date,created_by,created_at)
       VALUES ('AGY-A','SYN-OLD-CHILD','child',true,'Synthetic Elder','2006-02-03','TEST',now());
       INSERT INTO "case" SELECT (jsonb_populate_record(c,jsonb_build_object('id','SYN-OLD','child_id','SYN-OLD-CHILD','ei_number','SYN-EI-OLD',
-        'referral_date',(current_date-7305)::text,'status','closed'))).* FROM "case" c WHERE c.id='DEMO-001'`);
+        'referral_date',(current_date-7305)::text,'status','closed'))).* FROM "case" c WHERE c.id='DEMO-001';
+      INSERT INTO assignment(agency_id,id,case_id,agency_user_id,role,scope,"start",approver_id,created_by,created_at)
+      VALUES ('AGY-A','SYN-OLD-AUDIT','SYN-OLD','DEMO-REVIEWER','supervisor','audit_export',now()-interval '1 day','DEMO-REVIEWER',
+        'TEST',now()-interval '1 day');
+      INSERT INTO blob(agency_id,id,bucket,hash,length_bytes,content_type,created_by,created_at)
+      VALUES ('AGY-A','SYN-OLD-NOTE','originals','${oldNote.hash}',${oldNote.bytes.length},'text/plain','TEST',now());
+      INSERT INTO event SELECT (jsonb_populate_record(e,jsonb_build_object('id','SYN-OLD-CALL','case_id','SYN-OLD',
+        'source_blob_id','SYN-OLD-NOTE','prev_event_id',null))).* FROM event e
+        WHERE e.id=(SELECT min(id) FROM event WHERE case_id='DEMO-001' AND source_blob_id IS NOT NULL)`);
     await admin.go('/admin/disposals');
     const closed = admin.page.locator('[data-disposal-case=SYN-OLD]');
     await closed.getByRole('button', { name: 'Approve the disposal of case SYN-OLD' }).click();
@@ -2543,6 +2558,29 @@ async function signedIn(run) {
     assert.equal(await closed.getAttribute('data-disposal'), 'approved');
     await admin.accessible('disposal approved');
     await admin.screenshot('admin-disposal-approved');
+  });
+
+  await run.check('disposal: a second person carries it out once, and the document and the records of the case are gone', async () => {
+    const { page } = supervisor;
+    await supervisor.go('/cases/SYN-OLD/records');
+    await supervisor.button('Carry out the disposal').click();
+    await page.getByLabel('What you checked before carrying it out').fill('Synthetic retention and hold check');
+    await supervisor.accessible('disposal carry-out form');
+    await page.route('**/api/workspace/cases/SYN-OLD/records/disposal', async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await supervisor.expecting(/ERR_CONNECTION_RESET/, () => supervisor.button('Dispose of the records').click());
+    await supervisor.alert('The outcome is uncertain.');
+    await supervisor.button('Dispose of the records').click();
+    await supervisor.sees('The disposal was carried out.');
+    await supervisor.sees('Records of a disposed case');
+    assert.equal(sql(`SELECT count(*) FROM disposal_record WHERE case_id='SYN-OLD'`), '1');
+    assert.equal(sql(`SELECT count(*) FROM event WHERE case_id='SYN-OLD'`), '0');
+    assert.equal(sql(`SELECT count(*) FROM person WHERE id='SYN-OLD-CHILD' AND display_name IS NULL`), '1');
+    assert.equal(existsSync(oldNote.path), false, 'The document file of the disposed case is still there.');
+    await supervisor.accessible('disposal carried out');
+    await supervisor.screenshot('supervisor-disposal-carried-out');
   });
 
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {

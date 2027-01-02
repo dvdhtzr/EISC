@@ -108,6 +108,7 @@ application. See [README-EI-Review-Harness.md](README-EI-Review-Harness.md).
 - Parent inspection requests, their due dates, deliveries and disputes: [`docs/M27_INSPECTION_REQUESTS.md`](docs/M27_INSPECTION_REQUESTS.md).
 - Retention dates of each case and legal holds: [`docs/M27_RETENTION_HOLDS.md`](docs/M27_RETENTION_HOLDS.md).
 - Amendment and destruction requests, and approving a disposal: [`docs/M27_AMENDMENT_DISPOSAL.md`](docs/M27_AMENDMENT_DISPOSAL.md).
+- Carrying out a disposal, and the disposal register that travels with backups: [`docs/M27_DISPOSAL.md`](docs/M27_DISPOSAL.md).
 - Assignment check, insurance and notices: [`docs/M20_ASSIGNMENT_CHECK.md`](docs/M20_ASSIGNMENT_CHECK.md).
 - Family record: name corrections, address, caregivers and language: [`docs/M20_FAMILY_RECORD.md`](docs/M20_FAMILY_RECORD.md).
 - Reviewer export of a case: [`docs/M18_REVIEWER_EXPORT.md`](docs/M18_REVIEWER_EXPORT.md).
