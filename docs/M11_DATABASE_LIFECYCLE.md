@@ -8,7 +8,8 @@ password, so they run on the server computer and never in the browser. Add
 | --- | --- | --- |
 | `Get-EiscDatabaseStatus.ps1` | Reports missing migrations, the seed, the audit chain and blob consistency. Changes nothing. | any EISC database |
 | `Update-EiscDatabase.ps1` | Backs up, applies the missing migrations, then the runtime grants. | any EISC database |
-| `Backup-EiscRuntime.ps1` | Saves the database, its blobs and a checksum. | any EISC database |
+| `New-EiscBackupKey.ps1` | Creates the key that encrypts backups. Keep it apart from them. | |
+| `Backup-EiscRuntime.ps1` | Saves the database, its blobs and a checksum, encrypted with the backup key. | any EISC database |
 | `Restore-EiscRuntime.ps1` | Backs up, then replaces the database with a backup of it. | any EISC database |
 | `Reset-EiscDemoDatabase.ps1` | Backs up, then rebuilds from migrations and reseeds DEMO-001. | `eisc_demo`, `eisc_demo_*` |
 | `Clear-EiscOrphanBlobs.ps1` | Moves files the database does not record into the backup folder. | `eisc_demo`, `eisc_demo_*` |
@@ -19,7 +20,7 @@ password, so they run on the server computer and never in the browser. Add
 
 .\deploy\windows-native\Reset-EiscDemoDatabase.ps1 -AdminPassword $adminPassword -RuntimePassword $runtimePassword -Confirmation 'RESET eisc_demo'
 
-.\deploy\windows-native\Restore-EiscRuntime.ps1 -AdminPassword $adminPassword -BackupPath <folder> -ConfirmDestructiveRestore
+.\deploy\windows-native\Restore-EiscRuntime.ps1 -AdminPassword $adminPassword -BackupPath <folder> -KeyPath <key file> -ConfirmDestructiveRestore
 ```
 
 ## Safety
@@ -30,8 +31,10 @@ password, so they run on the server computer and never in the browser. Add
   again afterwards.
 - Reset and restore build the new database beside the old one. The old one is
   dropped only when the new one is complete.
-- Restore checks the backup's checksum before changing anything. Blob files are
-  added back and never removed.
+- Restore checks the backup's checksum, and every encrypted file against the
+  key, before changing anything. Blob files are added back and never removed.
+- Backups are encrypted, and need the key to restore. A lost key means a lost
+  backup. See [`M27_ENCRYPTED_BACKUPS.md`](M27_ENCRYPTED_BACKUPS.md).
 - Backups carry the disposal register. A restore keeps every entry and lists
   the disposals that the restored database does not hold, so they are carried
   out again. See [`M27_DISPOSAL.md`](M27_DISPOSAL.md).

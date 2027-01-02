@@ -121,6 +121,10 @@ try {
     Set-Setting 'EISC_ACCEPTANCE_DATABASE' $database
     Set-Setting 'EISC_M2_DB_PASSWORD' $AdminPassword
     Invoke-Checked $repo 'dotnet' @($fixture, '--prepare-interactive')
+    # Every backup from here on is encrypted with a key kept apart from the backups.
+    $keyPath = Join-Path $work 'backup-key\backup.key'
+    $null = New-EiscBackupKeyFile $keyPath
+    Set-Setting 'EISC_BACKUP_KEY' $keyPath
     # Taken before the walkthrough carries out a disposal, to show that a restore of it reports the disposal.
     $signed = @{ AdminPassword = $AdminPassword; Database = $database; PostgresBin = $connection.Bin; BlobRoot = (Join-Path $work 'signed-in-blobs') }
     $signedFolders = @{ BackupRoot = (Join-Path $work 'signed-in-backups'); RuntimeDirectory = (Join-Path $work 'runtime') }
@@ -131,12 +135,42 @@ try {
     # After the disposal the audit chain verifies and nothing is outstanding. A restore of the earlier backup lists it.
     $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @signed | Out-String | ConvertFrom-Json
     if (-not $status.auditChainValid -or @($status.outstandingDisposals).Count -ne 0) { throw 'The database after the disposal is wrong.' }
+    # The backup cannot be read without its key: no plain dump, no plain file, and a restore without the key, with
+    # another key or from a changed copy is refused before the database is touched (M27 part 5).
+    $recorded = Get-Content -LiteralPath (Join-Path $early 'backup.json') -Raw | ConvertFrom-Json
+    $sealed = @(Get-ChildItem -LiteralPath $early -Recurse -File | Where-Object Name -ne 'backup.json')
+    if (-not $recorded.encrypted -or $recorded.keyId -ne (Read-EiscBackupKey $keyPath).Id -or
+        @($sealed | Where-Object { $_.Extension -ne '.enc' -or -not (Get-EiscBackupFileKeyId $_.FullName) }).Count -ne 0) {
+        throw "The backup is not encrypted throughout: $($sealed.Name -join ', ')"
+    }
+    $before = Invoke-EiscSql $connection $database 'SELECT count(*) FROM disposal_record;'
+    $otherKey = Join-Path $work 'other-key\backup.key'
+    $null = New-EiscBackupKeyFile $otherKey
+    $changed = Join-Path $work 'changed-backup'
+    Copy-Item -LiteralPath $early -Destination $changed -Recurse
+    $dump = Join-Path $changed "$database.dump.enc"
+    $bytes = [IO.File]::ReadAllBytes($dump); $bytes[60] = $bytes[60] -bxor 1; [IO.File]::WriteAllBytes($dump, $bytes)
+    $refusals = @(
+        @{ Reason = 'This backup is encrypted'; Path = $early; Key = '' },
+        @{ Reason = 'needs backup key'; Path = $early; Key = $otherKey },
+        @{ Reason = 'does not match its recorded checksum'; Path = $changed; Key = $keyPath })
+    foreach ($case in $refusals) {
+        $message = ''
+        $env:EISC_BACKUP_KEY = $case.Key
+        try { & (Join-Path $scripts 'Restore-EiscRuntime.ps1') @signed @signedFolders -BackupPath $case.Path -ConfirmDestructiveRestore -KeyPath $case.Key | Out-Null }
+        catch { $message = $_.Exception.Message }
+        finally { $env:EISC_BACKUP_KEY = $keyPath }
+        if ($message -notlike "*$($case.Reason)*") { throw "A restore was not refused for '$($case.Reason)': $message" }
+    }
+    if ((Invoke-EiscSql $connection $database 'SELECT count(*) FROM disposal_record;') -ne $before) { throw 'A refused restore changed the database.' }
+    Write-Host 'M27_ENCRYPTED_BACKUP_REFUSED_PASS' -ForegroundColor Green
     $restored = @(& (Join-Path $scripts 'Restore-EiscRuntime.ps1') @signed @signedFolders -BackupPath $early -ConfirmDestructiveRestore 3>$null)
     $status = & (Join-Path $scripts 'Get-EiscDatabaseStatus.ps1') @signed | Out-String | ConvertFrom-Json
     if ($restored -notcontains 'OUTSTANDING_DISPOSALS=1' -or @($status.outstandingDisposals) -notcontains 'SYN-OLD' -or -not $status.auditChainValid) {
         throw "A restore of a backup from before the disposal does not list it: $($restored -join ' ')"
     }
     Write-Host 'M27_DISPOSAL_RESTORE_PASS' -ForegroundColor Green
+    Write-Host 'M27_ENCRYPTED_BACKUP_RESTORE_PASS' -ForegroundColor Green
 
     $blobs = Join-Path $work 'blobs'
     $lifecycle = @{ AdminPassword = $AdminPassword; Database = $demoDatabase; PostgresBin = $connection.Bin; BlobRoot = $blobs }
@@ -146,6 +180,21 @@ try {
     Use-Database $demoDatabase
     Invoke-Walkthrough 'demo-before'
     $backup = (& (Join-Path $scripts 'Backup-EiscRuntime.ps1') @lifecycle -BackupRoot $folders.BackupRoot) -replace '^.* PATH=', ''
+    # The demo documents are in the backup, each encrypted, with no plain copy.
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $backup 'blobs') -Recurse -File)
+    if ($files.Count -eq 0 -or @($files | Where-Object { $_.Extension -ne '.enc' -or -not (Get-EiscBackupFileKeyId $_.FullName) }).Count -ne 0) {
+        throw 'The documents in the backup are not encrypted.'
+    }
+    # A changed document stops the restore before anything changes.
+    $changed = Join-Path $work 'changed-demo-backup'
+    Copy-Item -LiteralPath $backup -Destination $changed -Recurse
+    $blob = @(Get-ChildItem -LiteralPath (Join-Path $changed 'blobs') -Recurse -File)[0].FullName
+    $bytes = [IO.File]::ReadAllBytes($blob); $bytes[60] = $bytes[60] -bxor 1; [IO.File]::WriteAllBytes($blob, $bytes)
+    $message = ''
+    try { & (Join-Path $scripts 'Restore-EiscRuntime.ps1') @lifecycle @folders -BackupPath $changed -ConfirmDestructiveRestore | Out-Null }
+    catch { $message = $_.Exception.Message }
+    if ($message -notlike '*changed or damaged*') { throw "A changed document did not stop the restore: $message" }
+    Write-Host 'M27_ENCRYPTED_BLOBS_PASS' -ForegroundColor Green
     & (Join-Path $scripts 'Reset-EiscDemoDatabase.ps1') @lifecycle @folders -RuntimePassword $RuntimePassword `
         -Confirmation "RESET $demoDatabase" | Out-Null
     # The lifecycle scripts clear the connection string that they use themselves.
