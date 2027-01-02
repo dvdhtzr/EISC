@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, browserRequest } from '../auth';
 import type { Session } from '../auth';
-import { lineLink, money } from '../billing';
+import { money } from '../billing';
 import { routeLabels } from '../billingAuthority';
 import type { PayerRoute } from '../billingAuthority';
+import { sourceOf } from '../deposits';
 import type { Deposit, DepositsPage } from '../deposits';
 import { rejectionReason } from '../rejections';
 import { DateField, Submit } from '../TransitionForms';
@@ -70,7 +71,7 @@ function MatchForm({ deposit, page, busy, onSubmit }: {
       {offered.map(r => <label key={r.evidenceId} className="confirm-line">
         <input type="checkbox" checked={chosen.includes(r.evidenceId)} disabled={busy}
           onChange={e => setChosen(list => e.target.checked ? [...list, r.evidenceId] : list.filter(x => x !== r.evidenceId))} />
-        {money(r.amount)}, {r.remittanceId}, line {r.lineId}
+        {money(r.amount)}, {r.remittanceId}, {r.lineId ? `line ${r.lineId}` : sourceOf(r).label}
       </label>)}
     </fieldset>
     <Submit label={busy ? 'Saving...' : 'Match the remittances'} busy={busy} />
@@ -149,7 +150,7 @@ function DepositWorkspace({ session, onSessionExpired }: Context) {
         </tr></thead><tbody>{page.deposits.map(d => <tr key={d.id}>
           <td>{d.depositedOn}</td><td>{d.bankReference}</td><td>{routeLabels[d.route]}</td><td>{money(d.amount)}</td>
           <td>{money(d.remitted)}{d.matches.map(m => <div key={m.evidenceId}>
-            <Link to={lineLink(m.lineId)}>{m.lineId}</Link> {money(m.amount)}</div>)}</td>
+            <Link to={sourceOf(m).to}>{sourceOf(m).label}</Link> {money(m.amount)}</div>)}</td>
           <td>{d.status === 'matched' ? 'Matched'
             : `Unmatched: ${money(Math.abs(d.difference))} ${d.difference < 0 ? 'below' : 'above'} its remittances`}</td>
           <td>{d.status === 'unmatched' && <button type="button" className="secondary-button" disabled={busy}
@@ -166,7 +167,7 @@ function DepositWorkspace({ session, onSessionExpired }: Context) {
     <Panel title="Confirmed remittances without a deposit">
       {page.remittances.length === 0 ? <EmptyState message="Every confirmed remittance is in a deposit." />
         : <ul>{page.remittances.map(r => <li key={r.evidenceId}>
-          {money(r.amount)}, {r.remittanceId}, <Link to={lineLink(r.lineId)}>{r.lineId}</Link>,{' '}
+          {money(r.amount)}, {r.remittanceId}, <Link to={sourceOf(r).to}>{sourceOf(r).label}</Link>,{' '}
           {r.route ? routeLabels[r.route] : 'no route'}</li>)}</ul>}
     </Panel>
   </section>;

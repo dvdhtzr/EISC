@@ -190,7 +190,7 @@ internal static partial class Program
             progress = await Progress(reviewer, first);
             Check(progress.GetProperty("state").GetString() == "submitted" &&
                 progress.GetProperty("submission").GetProperty("reference").GetString() == "SYN-CLM-1", $"The submission is wrong: {progress}");
-            Check((await Queue(biller, "/api/workspace/claims")).SequenceEqual(["submitted:-", "released:biller", "held:coordinator"]),
+            Check((await Queue(biller, "/api/workspace/claims")).SequenceEqual(["submitted:biller", "released:biller", "held:coordinator"]),
                 "The biller's queue does not follow the steps.");
 
             // The reviewer export holds every step.

@@ -2343,6 +2343,70 @@ async function signedIn(run) {
     await biller.screenshot('biller-claim-steps');
   });
 
+  await run.check('claim payments: the payer pays, the remittance is saved once, confirmed by a supervisor and matched to a deposit', async () => {
+    const { page } = biller;
+    const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;
+    const claimId = sql(`SELECT id FROM visit_claim WHERE case_id='${caseId}'`);
+    const amount = Number(sql(`SELECT amount FROM claim_step WHERE claim_id='${claimId}' AND step='approval' ORDER BY created_at DESC LIMIT 1`));
+    await biller.go(`${root}/claims`);
+    const claim = page.locator(`[data-visit-claim="${claimId}"]`);
+
+    // The payer's decision, as received.
+    await claim.getByRole('button', { name: "Record the payer's decision" }).click();
+    await claim.getByLabel("The payer's decision").selectOption('paid');
+    await claim.getByLabel("Payer's reference").fill('SYN-PAYER-100');
+    await biller.accessible('payer decision form');
+    await claim.getByRole('button', { name: 'Record the decision' }).click();
+    await biller.sees("The payer's decision was recorded.");
+    await claim.getByText('Paid on', { exact: false }).first().waitFor();
+
+    // The remittance. The first answer is lost, and it is saved once.
+    await claim.getByRole('button', { name: 'Record a remittance' }).click();
+    await claim.getByLabel('Amount paid').fill(amount.toFixed(2));
+    await claim.getByLabel('Remittance reference').fill('SYN-RA-100');
+    await page.route(`**/api/workspace/cases/${caseId}/claims/payments`, async route => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await biller.expecting(/ERR_CONNECTION_RESET/, () => claim.getByRole('button', { name: 'Record the remittance' }).click());
+    await biller.alert('The outcome is uncertain.');
+    await claim.getByRole('button', { name: 'Record the remittance' }).click();
+    await biller.sees('The remittance was recorded.');
+    assert.equal(sql(`SELECT count(*) FROM claim_remittance WHERE claim_id='${claimId}'`), '1');
+    await claim.getByText('Remittance to confirm.', { exact: false }).waitFor();
+
+    // A supervisor who did not post it confirms it against the remittance advice.
+    await supervisor.go(`${root}/claims`);
+    const reviewed = supervisor.page.locator(`[data-visit-claim="${claimId}"]`);
+    await reviewed.getByRole('button', { name: 'Confirm the remittance SYN-RA-100' }).click();
+    await reviewed.getByLabel('Remittance advice you checked').fill('SYN-ADVICE-100');
+    await supervisor.accessible('remittance confirmation');
+    await reviewed.locator('form').getByRole('button', { name: 'Confirm the remittance' }).click();
+    await supervisor.sees('The remittance was confirmed.');
+    await reviewed.getByText('Paid.', { exact: false }).waitFor();
+
+    // The biller matches the confirmed remittance to its bank deposit.
+    const route = sql(`SELECT route FROM eisc_billing_claim_remittances('AGY-A') WHERE claim_id='${claimId}'`);
+    await biller.go('/billing/deposits');
+    await biller.button('Add a deposit').click();
+    await page.getByLabel('Deposited on').fill(new Date().toLocaleDateString('en-CA'));
+    await page.getByLabel('Amount').fill(amount.toFixed(2));
+    await page.getByLabel('Route').selectOption(route);
+    await page.getByLabel('Bank reference').fill('SYN-BANK-CLAIM-1');
+    await biller.button('Record the deposit').click();
+    await biller.sees(`Deposit SYN-BANK-CLAIM-1 is recorded and still unmatched by $${amount.toFixed(2)}.`);
+    await biller.button('Match remittances to SYN-BANK-CLAIM-1').click();
+    await page.getByLabel(/SYN-RA-100, visit claim/).check();
+    await biller.accessible('claim remittance match form');
+    await biller.button('Match the remittances').click();
+    await biller.sees('Deposit SYN-BANK-CLAIM-1 is matched.');
+    assert.equal(sql(`SELECT count(*) FROM claim_deposit_match WHERE case_id='${caseId}'`), '1');
+    await biller.go(`${root}/claims`);
+    await claim.getByText('In deposit SYN-BANK-CLAIM-1', { exact: false }).waitFor();
+    await biller.accessible('claim paid and deposited');
+    await biller.screenshot('biller-claim-payments');
+  });
+
   await run.check('transition: the notice starts 30 days, and a written objection blocks only the notification (T07)', async () => {
     const { page } = coordinator, review = supervisor.page;
     const caseId = sql(`SELECT id FROM "case" WHERE ei_number='SYN-EI-100'`), root = `/cases/${caseId}`;

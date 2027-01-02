@@ -2,8 +2,8 @@
 
 A supervisor approves an evaluation claim or a visit claim, and the biller releases it and records its submission.
 This is the first half of the fifth part of M26 in the [design gap closure plan](DESIGN_GAP_CLOSURE_PLAN.md), and
-follows page 14 of the design. Payer decisions, remittances, deposits and the filing limit for these claims come in
-the second half. EISC sends nothing.
+follows page 14 of the design. Payer decisions, remittances, deposits and the filing limit for these claims are in
+[the second half](M26_CLAIM_PAYMENTS.md). EISC sends nothing.
 
 Evaluation and visit claims have steps of their own, not coordination billing lines: a coordination line is one per
 child and day, counted from minutes into units, and the design keeps testing time and visits out of that calculator.

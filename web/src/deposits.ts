@@ -1,7 +1,10 @@
 import type { PayerRoute } from './billingAuthority';
 
-export interface DepositMatch {
-  evidenceId: string; remittanceId: string; caseId: string; lineId: string; amount: number; recordedBy: string; at: string;
+// A remittance is of a coordination line, or of an evaluation or visit claim.
+interface Source { caseId: string; lineId: string | null; claimKind: 'evaluation' | 'visit' | null; claimId: string | null }
+
+export interface DepositMatch extends Source {
+  evidenceId: string; remittanceId: string; amount: number; recordedBy: string; at: string;
 }
 
 export interface Deposit {
@@ -10,10 +13,15 @@ export interface Deposit {
   matches: DepositMatch[];
 }
 
-export interface Remittance {
-  evidenceId: string; remittanceId: string; caseId: string; lineId: string; amount: number; route: PayerRoute | null;
+export interface Remittance extends Source {
+  evidenceId: string; remittanceId: string; amount: number; route: PayerRoute | null;
   paidAt: string; reference: string | null;
 }
+
+// Where the remittance came from, and the page that shows it.
+export const sourceOf = (item: Source) => item.lineId
+  ? { label: item.lineId, to: `/billing/lines/${encodeURIComponent(item.lineId)}` }
+  : { label: `${item.claimKind} claim of ${item.caseId}`, to: `/cases/${encodeURIComponent(item.caseId)}/claims` };
 
 export interface DepositsPage { today: string; deposits: Deposit[]; remittances: Remittance[] }
 

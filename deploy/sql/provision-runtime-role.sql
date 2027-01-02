@@ -630,6 +630,12 @@ GRANT EXECUTE ON FUNCTION eisc_claims_visit(text,text,jsonb),eisc_claims_visit_v
 REVOKE ALL ON claim_step FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_claims_step(text,text,jsonb),eisc_claims_queue(text,text) TO eisc_runtime;
 
+-- M26 part 5: claim payments. The biller records the payer's decisions, remittances and filing relief; a supervisor
+-- confirms each remittance. Confirmed remittances are matched to deposits through the deposit functions.
+REVOKE ALL ON claim_payer_outcome,claim_remittance,claim_remittance_confirmation,claim_filing_relief,claim_deposit_match
+    FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_claims_payment(text,text,jsonb) TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

@@ -5,8 +5,43 @@ export type HoldOwner = 'coordinator' | 'supervisor' | 'admin';
 
 export interface ClaimHold { code: string; who: HoldOwner }
 
-export type ClaimState = 'held' | 'ready' | 'approved' | 'changed' | 'released' | 'submitted' | 'withdrawn';
-export type ClaimNext = 'clear_holds' | 'approve' | 'release' | 'submit' | 'none';
+export type ClaimState = 'held' | 'ready' | 'approved' | 'changed' | 'released' | 'submitted' | 'withdrawn'
+  | 'late' | 'needs_correction' | 'remittance_recorded' | 'paid';
+export type ClaimNext = 'clear_holds' | 'approve' | 'release' | 'submit' | 'record_relief' | 'record_outcome' | 'correct'
+  | 'confirm_remittance' | 'none';
+
+export type PayerOutcome = 'rejected' | 'accepted' | 'denied' | 'partly_paid' | 'paid' | 'corrected';
+
+// The filing limit of a claim: the day it must be submitted by, and any relief the biller recorded.
+export interface ClaimFiling {
+  today: string;
+  dayLimit: string | null;
+  limit: string | null;
+  daysLeft: number | null;
+  reliefDays: number | null;
+  relief: { id: string; documentation: string; noticeSentOn: string; acknowledgedOn: string; acknowledgment: string; recordedBy: string } | null;
+  holds: ('filing_limit_passed' | 'relief_limit_passed')[];
+}
+
+// What the payer decided and paid after the submission. A remittance counts once a supervisor confirms it.
+export interface ClaimPayments {
+  latest: PayerOutcome | null;
+  latestId: string | null;
+  needsCorrection: boolean;
+  outcomes: {
+    id: string; outcome: PayerOutcome; decidedOn: string; reference: string; reasons: { code: string; text: string }[];
+    responsible: 'coordinator' | 'supervisor' | 'biller' | null; missing: string | null; correction: string | null; recordedBy: string;
+  }[];
+  remittances: {
+    id: string; paidOn: string; amount: number; allowed: number | null; reference: string; postedBy: string;
+    confirmation: { by: string; sourceReference: string } | null;
+    deposit: { id: string; bankReference: string; depositedOn: string } | null;
+  }[];
+  expected: number | null;
+  paid: number;
+  outstanding: number | null;
+  waiting: number;
+}
 
 // Where a claim stands: a supervisor approves it, and its biller releases it and records its submission.
 export interface ClaimProgress {
@@ -17,6 +52,8 @@ export interface ClaimProgress {
   approval: { by: string; at: string; amount: number; note: string | null } | null;
   release: { by: string; at: string } | null;
   submission: { by: string; at: string; submittedOn: string; reference: string } | null;
+  filing: ClaimFiling;
+  payments: ClaimPayments;
 }
 
 export interface QueuedClaim {
@@ -33,11 +70,18 @@ export interface QueuedClaim {
 
 export const stateLabels: Record<ClaimState, string> = {
   held: 'Held', ready: 'Ready for approval', approved: 'Approved', changed: 'Changed since its approval',
-  released: 'Released', submitted: 'Submitted', withdrawn: 'Withdrawn'
+  released: 'Released', submitted: 'Submitted', withdrawn: 'Withdrawn', late: 'Past its filing limit',
+  needs_correction: 'Needs a correction', remittance_recorded: 'Remittance to confirm', paid: 'Paid'
 };
 
 const nextLabels: Record<ClaimNext, string> = {
-  clear_holds: 'Clear the holds', approve: 'Approve', release: 'Release', submit: 'Record the submission', none: 'Nothing'
+  clear_holds: 'Clear the holds', approve: 'Approve', release: 'Release', submit: 'Record the submission',
+  record_relief: 'Record filing relief', record_outcome: "Record the payer's decision", correct: 'Record the correction',
+  confirm_remittance: 'Confirm the remittance', none: 'Nothing'
+};
+
+export const outcomeLabels: Record<PayerOutcome, string> = {
+  rejected: 'Rejected', accepted: 'Accepted', denied: 'Denied', partly_paid: 'Partly paid', paid: 'Paid', corrected: 'Corrected'
 };
 
 export const nextLabel = (next: ClaimNext, who: QueuedClaim['who']) =>
