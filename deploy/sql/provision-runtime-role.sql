@@ -636,6 +636,12 @@ REVOKE ALL ON claim_payer_outcome,claim_remittance,claim_remittance_confirmation
     FROM eisc_runtime,eisc_packet_operator;
 GRANT EXECUTE ON FUNCTION eisc_claims_payment(text,text,jsonb) TO eisc_runtime;
 
+-- M27 part 1: parent inspection requests, recorded by the coordinator or a supervisor with the audit export, and
+-- delivered by that supervisor through a reviewer export.
+REVOKE ALL ON inspection_request,inspection_delivery,inspection_dispute FROM eisc_runtime,eisc_packet_operator;
+GRANT EXECUTE ON FUNCTION eisc_inspection_read(text,text),eisc_inspection_record(text,text,jsonb),eisc_inspection_queue(text)
+    TO eisc_runtime;
+
 -- M15: the runtime reads which kind of database this is and cannot change it.
 -- Demo and acceptance databases are recognised by their reserved names. Any
 -- other database stays unclassified until Set-EiscDatabaseProfile.ps1 labels it.

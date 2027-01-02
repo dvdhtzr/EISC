@@ -17,6 +17,7 @@ import FollowUp from './routes/FollowUp';
 import ServiceVisits from './routes/ServiceVisits';
 import Claims from './routes/Claims';
 import Transition from './routes/Transition';
+import Inspections, { InspectionQueuePage } from './routes/Inspections';
 import Packet from './routes/Packet';
 import Consents from './routes/Consents';
 import Family from './routes/Family';
@@ -63,6 +64,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="cases/:caseId/follow-up" element={<FollowUp />} />
           <Route path="cases/:caseId/service-visits" element={<ServiceVisits />} />
           <Route path="cases/:caseId/transition" element={<Transition />} />
+          <Route path="cases/:caseId/inspections" element={<Inspections />} />
+          <Route path="inspections" element={<InspectionQueuePage />} />
           <Route path="cases/:caseId/evidence" element={<Evidence />} />
           <Route path="cases/:caseId/family" element={<Family />} />
           <Route path="cases/:caseId/plan" element={<Plan />} />

@@ -152,7 +152,8 @@ function ExportWorkspace({ caseId, session, onSessionExpired }: {
   }, 'Unable to download this file.');
 
   return <>
-    <p className="case-breadcrumb"><Link to="/queue">Work queue</Link></p>
+    <p className="case-breadcrumb"><Link to="/queue">Work queue</Link> / <Link
+      to={`/cases/${encodeURIComponent(caseId)}/inspections`}>Inspection requests of this case</Link></p>
     <PageHeading eyebrow="REVIEWER EXPORT" title={`Exports of case ${caseId}`}
       description="Prepare the complete record of this case for an authorized reviewer. Every opening and download is recorded." />
 
